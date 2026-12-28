@@ -34,7 +34,7 @@ class UpgradeTest {
             },
         )
         server.use {
-            workedOut(server)
+            server.settled()
             assertThat(rows(server.db.jdbc)).isEqualTo(before)
 
             val anna = server.signedIn("anna")
@@ -57,7 +57,7 @@ class UpgradeTest {
             phone.sync()
             assertThat(phone.copies.keys).containsExactlyInAnyOrder(FIRST, SECOND)
             assertThat(phone.sync(add(card = moss(1)) + ("at" to noon(0)))).isEmpty()
-            workedOut(server)
+            server.settled()
             assertThat(values(anna).last()).isEqualTo(tuple(day(0), 1480L, 3, 0, 310L, 140L))
             assertThat(phone.sync(alter(FIRST, version = "reverse"))).isEmpty()
 
@@ -66,7 +66,7 @@ class UpgradeTest {
             sync.prices(
                 day(1), price("en/moss-1", 150), price("en/moss-1", 250, "reverse"), price("en/moss-2", 1300), price("en/moss-3", 500),
             )
-            workedOut(server)
+            server.settled()
             // The changed copy is the reverse from today, and the days before stay.
             assertThat(values(anna).takeLast(2)).containsExactly(
                 tuple(day(0), 1480L, 3, 0, 310L, 140L),
@@ -90,14 +90,6 @@ class UpgradeTest {
     }
 
     private fun JsonNode.number(field: String) = get(field)?.asLong()
-
-    private fun workedOut(server: Server) {
-        val end = System.nanoTime() + 10_000_000_000
-        while (server.db.jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_value_work WHERE from_day IS NOT NULL", Int::class.java) != 0) {
-            check(System.nanoTime() < end) { "The values weren't worked out in 10 s" }
-            Thread.sleep(20)
-        }
-    }
 
     private fun rows(jdbc: JdbcTemplate) = mapOf(
         "portfolio_copy" to "user_id, id", "price_point" to "series_id, day", "app_user" to "id",
