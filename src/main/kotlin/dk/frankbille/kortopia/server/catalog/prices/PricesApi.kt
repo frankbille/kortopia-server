@@ -40,7 +40,7 @@ data class PriceHistory(val card: String, val series: List<Series>)
 
 fun ResultSet.amount(column: Int): Long? = getLong(column).takeUnless { wasNull() }
 
-private fun dayText(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).toString()
+fun dayText(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).toString()
 
 private const val COLUMNS = "s.card_id, s.version, s.source, s.currency, s.day, s.market, s.low"
 

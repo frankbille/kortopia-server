@@ -27,6 +27,9 @@ data class PortfolioImported(val added: Int, val known: Int)
 /** What can be changed about a copy. */
 private data class State(val version: String, val condition: String, val removedAt: Long?)
 
+/** What a copy was before a change, as in `portfolio_copy_past`. */
+private class Past(val copy: String, val until: Long, val version: String, val condition: String)
+
 /** What became of the changes, apart from what the rows themselves say. */
 private class Taken(val refused: List<Refused>, val stillRemoved: List<String>)
 
@@ -37,7 +40,9 @@ private class NewCopy(val id: String, val card: SavedCard, val state: State, val
  * and nobody must be able to tell.
  */
 @Component
-class Portfolio(private val db: Database, private val cursors: Cursors, private val json: ObjectMapper, private val clock: Clock) {
+class Portfolio(
+    private val db: Database, private val cursors: Cursors, private val json: ObjectMapper, private val values: Values, private val clock: Clock,
+) {
     private val jdbc = db.jdbc
 
     fun sync(user: String, request: PortfolioSync): PortfolioChanges {
@@ -67,6 +72,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
             }
             after = saved.first
             head = saved.second
+            values.wake()
         }
 
         val first = request.cursor.isNullOrEmpty()
@@ -95,6 +101,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
     }
 
     fun import(user: String, request: PortfolioImport): PortfolioImported {
+        val now = clock.millis()
         if (request.entries.size > MOST_AT_ONCE) throw invalid("At most $MOST_AT_ONCE entries in one import")
         var total = 0
         // By the copy's id, so an entry that is in the request twice isn't made twice.
@@ -105,7 +112,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
                 val id = uuid(entry.id, "id")
                 val card = card(entry.card)
                 val state = State(version(entry.version), "", null)
-                val addedAt = time(entry.addedAt, "addedAt")
+                val addedAt = minOf(time(entry.addedAt, "addedAt"), now)
                 val quantity = entry.quantity?.takeIf { it in 1..1000 } ?: throw invalid("quantity must be from 1 to 1000")
                 total += quantity
                 if (total > MOST_IN_ONE_IMPORT) throw invalid("at most $MOST_IN_ONE_IMPORT copies in one import")
@@ -122,8 +129,9 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
             val new = copies.values.filter { it.id !in known }
             if (new.isNotEmpty() && count(user) + new.size > MOST_COPIES) throw ApiException(HttpStatus.BAD_REQUEST, "too_many", TOO_MANY)
             insert(user, new, change)
+            if (new.isNotEmpty()) values.changed(user, new.minOf { dayOf(it.addedAt) })
             PortfolioImported(new.size, total - new.size)
-        }
+        }.also { values.wake() }
     }
 
     /** One writer at a time for each user, and changes become visible in the order of their numbers, as with `feed`. */
@@ -143,7 +151,8 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
             "SELECT id FROM portfolio_change WHERE user_id = ? AND id ${db.among}", String::class.java, user, db.list(changeIds),
         ).toHashSet<String?>()
         val before = states(user, changes.mapNotNull { sent -> runCatching { uuid(sent.copy, "copy") }.getOrNull() })
-        val copies = Copies(before, if (changes.any { it.type == "add" }) count(user) else 0)
+        val now = clock.millis()
+        val copies = Copies(before, if (changes.any { it.type == "add" }) count(user) else 0, now, lastChanges(user, changes))
 
         val accepted = mutableListOf<String>()
         val refused = mutableListOf<Refused>()
@@ -168,16 +177,27 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
             },
             intArrayOf(Types.VARCHAR, Types.VARCHAR, Types.BIGINT, Types.BIGINT, Types.VARCHAR, Types.VARCHAR),
         )
-        val received = clock.millis()
+        // Two changes at the same moment: what the copy was before the first of them is what counts.
+        jdbc.batchUpdate(
+            "INSERT INTO portfolio_copy_past (user_id, copy_id, until_at, version, condition) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+            copies.past.distinctBy { it.copy to it.until }.map { arrayOf<Any?>(user, it.copy, it.until, it.version, it.condition) },
+            intArrayOf(Types.VARCHAR, Types.VARCHAR, Types.BIGINT, Types.VARCHAR, Types.VARCHAR),
+        )
+        copies.changedFrom?.let { values.changed(user, dayOf(it)) }
         jdbc.batchUpdate(
             "INSERT INTO portfolio_change (user_id, id, received_at) VALUES (?, ?, ?)",
-            accepted.map { arrayOf<Any?>(user, it, received) }, intArrayOf(Types.VARCHAR, Types.VARCHAR, Types.BIGINT),
+            accepted.map { arrayOf<Any?>(user, it, now) }, intArrayOf(Types.VARCHAR, Types.VARCHAR, Types.BIGINT),
         )
         return Taken(refused, copies.addedButRemoved.filter { copies.now.getValue(it).removedAt != null })
     }
 
-    /** The copies a request is about, as they become while its changes are taken in. */
-    private class Copies(before: Map<String, State>, private var count: Int) {
+    /**
+     * The copies a request is about, as they become while its changes are taken in.
+     *
+     * @param received the time now. A phone whose clock is ahead can't do anything later than that
+     * @param lastChanges when a copy that is saved became what it is
+     */
+    private class Copies(before: Map<String, State>, private var count: Int, private val received: Long, lastChanges: Map<String, Long>) {
         val now = HashMap(before)
         val added = LinkedHashMap<String, NewCopy>()
 
@@ -187,6 +207,12 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
          */
         val addedButRemoved = mutableListOf<String>()
 
+        /** What copies were until now, and from when the portfolio is another one. For the value of each day. */
+        val past = mutableListOf<Past>()
+        var changedFrom: Long? = null
+            private set
+        private val lastChanges = HashMap(lastChanges)
+
         /** Throws what is wrong with the change, and then nothing is changed. */
         fun apply(sent: SentChange) {
             when (sent.type) {
@@ -194,7 +220,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
                     val id = uuid(sent.copy, "copy")
                     val card = card(sent.card)
                     val state = State(version(sent.version), text(sent.condition ?: "", "condition", 40), null)
-                    val at = time(sent.at, "at")
+                    val at = minOf(time(sent.at, "at"), received)
                     val there = now[id]
                     if (there != null) { // whatever has happened to it since
                         if (there.removedAt != null) addedButRemoved += id
@@ -203,6 +229,8 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
                     oneMore()
                     now[id] = state
                     added[id] = NewCopy(id, card, state, at)
+                    lastChanges[id] = at
+                    from(at)
                 }
                 "change" -> {
                     val id = uuid(sent.copy, "copy")
@@ -210,22 +238,35 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
                     val version = sent.version?.let(::version)
                     val condition = sent.condition?.let { text(it, "condition", 40) }
                     val state = known(id)
-                    now[id] = state.copy(version = version ?: state.version, condition = condition ?: state.condition)
+                    val changed = state.copy(version = version ?: state.version, condition = condition ?: state.condition)
+                    if (changed == state) return
+                    now[id] = changed
+                    // The last one to arrive wins, so it can't be from before the one that it replaces.
+                    val at = maxOf(sent.at?.takeIf { it in 1..received } ?: received, lastChanges.getValue(id))
+                    lastChanges[id] = at
+                    past += Past(id, at, state.version, state.condition)
+                    from(at)
                 }
                 "remove" -> {
                     val id = uuid(sent.copy, "copy")
-                    val at = time(sent.at, "at")
+                    val at = minOf(time(sent.at, "at"), received)
                     val state = known(id)
                     if (state.removedAt != null) return
                     now[id] = state.copy(removedAt = at)
+                    from(at)
                 }
                 "restore" -> {
                     val id = uuid(sent.copy, "copy")
                     val state = known(id)
                     now[id] = state.copy(removedAt = null)
+                    state.removedAt?.let(::from)
                 }
                 else -> throw invalid("type must be add, change, remove or restore")
             }
+        }
+
+        private fun from(time: Long) {
+            changedFrom = minOf(time, changedFrom ?: time)
         }
 
         private fun known(id: String): State = now[id] ?: throw ApiException(HttpStatus.BAD_REQUEST, "unknown_copy", "There is no such copy")
@@ -244,6 +285,17 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
                 put(rs.getString("id"), State(rs.getString("version"), rs.getString("condition"), removedAt))
             },
             user, db.list(ids),
+        )
+    }
+
+    /** For the copies that are changed in this request. */
+    private fun lastChanges(user: String, changes: List<SentChange>): Map<String, Long> = buildMap {
+        val ids = changes.filter { it.type == "change" }.mapNotNull { sent -> runCatching { uuid(sent.copy, "copy") }.getOrNull() }
+        if (ids.isEmpty()) return@buildMap
+        jdbc.query(
+            """SELECT c.id, COALESCE((SELECT MAX(p.until_at) FROM portfolio_copy_past p WHERE p.user_id = c.user_id AND p.copy_id = c.id), c.added_at)
+               FROM portfolio_copy c WHERE c.user_id = ? AND c.id ${db.among}""",
+            { rs -> put(rs.getString(1), rs.getLong(2)) }, user, db.list(ids),
         )
     }
 

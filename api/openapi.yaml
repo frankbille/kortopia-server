@@ -456,6 +456,28 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
+  /portfolio/values:
+    get:
+      tags: [Portfolio]
+      operationId: getPortfolioValues
+      summary: What the portfolio was worth on each day, as far as it is new or changed since last time
+      description: |
+        Works as `/changes/prices`: without `cursor` all days come, and then only those that are new or have changed. Save them by `source`, `currency` and `day`; one that
+        comes again replaces the old one. A day never goes away. While `more` is true, ask again at once.
+
+        The days of a source begin when a copy first had a price from it, and end with its newest delivery. They are worked out when prices arrive and when the portfolio
+        changes, a moment after the answer to that. If one isn't here yet, it comes next time.
+
+        `410 cursor_expired`: begin again without a cursor, and forget the days from before.
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: "Days in the order they changed", content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioValues" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
   /portfolio/import:
     post:
       tags: [Portfolio]
@@ -978,14 +1000,14 @@ components:
           enum: [add, change, remove, restore]
           description: |
             - `add`: needs `card`, `version` and `at`. May have `condition`.
-            - `change`: `version`, `condition` or both.
+            - `change`: `version`, `condition` or both. May have `at`: the copy counts as changed from then on. Without it, from when the change arrives.
             - `remove`: needs `at`.
-            - `restore`: undoes a removal.
+            - `restore`: undoes a removal, as if the copy had been there all the time.
         copy: { $ref: "#/components/schemas/Uuid" }
         card: { $ref: "#/components/schemas/SavedCard" }
         version: { $ref: "#/components/schemas/Version" }
         condition: { $ref: "#/components/schemas/Condition" }
-        at: { $ref: "#/components/schemas/Time" }
+        at: { $ref: "#/components/schemas/Time", description: "When it was done on the phone. A time in the future is saved as now" }
     PortfolioChanges:
       type: object
       required: [cursor, more, refused, copies, removed]
@@ -1013,6 +1035,29 @@ components:
         version: { $ref: "#/components/schemas/Version" }
         condition: { $ref: "#/components/schemas/Condition" }
         addedAt: { $ref: "#/components/schemas/Time" }
+    PortfolioValues:
+      type: object
+      required: [cursor, more, days]
+      properties:
+        cursor: { type: string }
+        more: { type: boolean }
+        days: { type: array, items: { $ref: "#/components/schemas/PortfolioDay" } }
+    PortfolioDay:
+      type: object
+      description: |
+        The portfolio as it was when the day ended, with the prices of that day. Each source and currency has its own days, and they are never added together. A copy is worth
+        `market`, or else `low`.
+      required: [day, source, currency, value, copies, unpriced, olderPrice]
+      properties:
+        day: { $ref: "#/components/schemas/Day", description: "From midnight to midnight in Central Europe, as the days of the prices" }
+        source: { type: string }
+        currency: { type: string }
+        value: { type: integer, format: int64, minimum: 0, description: "In hundredths of the currency, of the copies that have a price" }
+        copies: { type: integer, minimum: 0, description: "All copies, also those without a price" }
+        unpriced: { type: integer, minimum: 0, description: "Copies without a price. They aren't in `value`" }
+        olderPrice: { type: integer, minimum: 0, description: "Copies that are in `value` with the last price from before, as there was none that day. When a whole day is missing, that is all that have a price" }
+        fromPrices: { type: integer, format: int64, description: "The change in `value` since the day before that came from prices: of copies that had one on both days. Left out on the first day" }
+        fromCards: { type: integer, format: int64, description: "The rest of the change: copies that were added, removed or changed, that got their first price, or that no longer have one. Left out on the first day" }
     PortfolioImport:
       type: object
       additionalProperties: false

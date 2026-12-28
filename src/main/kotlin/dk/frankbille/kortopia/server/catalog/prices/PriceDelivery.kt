@@ -12,6 +12,7 @@ import dk.frankbille.kortopia.server.catalog.refuseUnless
 import dk.frankbille.kortopia.server.catalog.text
 import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.portfolio.Values
 import dk.frankbille.kortopia.server.web.invalid
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.jdbc.core.queryForObject
@@ -39,6 +40,12 @@ private data class NewPoint(val series: Long, val amounts: Amounts)
 /** What one delivery is about. */
 private class Batch(val source: String, val currency: String, val day: Long, var nextId: Long) {
     var good = false
+
+    /** With a price that is new or another. */
+    val cards = HashSet<String>()
+
+    /** The first day without prices until now, if this delivery is newer than all before it. */
+    var newFrom: Long? = null
 }
 
 private val SERIES_TYPES = intArrayOf(
@@ -49,7 +56,7 @@ private val POINT_TYPES = intArrayOf(Types.INTEGER, Types.INTEGER, Types.INTEGER
 
 @RestController
 @RequestMapping("/api/v1/ingest")
-class PriceDelivery(private val db: Database, private val deliveries: Deliveries, private val clock: Clock) {
+class PriceDelivery(private val db: Database, private val deliveries: Deliveries, private val values: Values, private val clock: Clock) {
     @PostMapping("/prices")
     fun deliver(
         @RequestParam source: String,
@@ -79,9 +86,26 @@ class PriceDelivery(private val db: Database, private val deliveries: Deliveries
                     db.jdbc.queryForObject<Long>("SELECT COALESCE(MAX(id), 0) FROM price_series")!! + 1,
                 ).also { batch = it }
                 write(current, change, lines, tally)
-                if (current.good) newest(current)
             },
-        ).answer()
+            last = {
+                batch?.let {
+                    if (it.good) newest(it)
+                    revalue(it)
+                }
+            },
+        ).also { delivery ->
+            if (delivery.saved) {
+                // Once more, now that everybody can see the prices: a card that was being added meanwhile wasn't in any portfolio before.
+                batch?.let { db.write { revalue(it) } }
+                values.wake()
+            }
+        }.answer()
+    }
+
+    /** At the end, because a phone that sends its portfolio has to wait from here on until this is saved. */
+    private fun revalue(batch: Batch) {
+        val newFrom = batch.newFrom
+        if (newFrom != null) values.newDay(newFrom) else if (batch.cards.isNotEmpty()) values.repriced(batch.cards, batch.day)
     }
 
     private fun price(line: PriceLine): NewPrice {
@@ -94,6 +118,11 @@ class PriceDelivery(private val db: Database, private val deliveries: Deliveries
     }
 
     private fun newest(batch: Batch) {
+        val before = db.jdbc.query(
+            "SELECT day FROM price_source WHERE source = ? AND currency = ?", { rs, _ -> rs.getLong(1) }, batch.source, batch.currency,
+        ).firstOrNull()
+        if (before != null && before >= batch.day) return
+        batch.newFrom = if (before == null) batch.day else before + 1
         db.jdbc.update(
             "INSERT INTO price_source (source, currency, day) VALUES (?, ?, ?) ON CONFLICT (source, currency) DO UPDATE SET day = excluded.day " +
                 "WHERE excluded.day > price_source.day",
@@ -132,6 +161,7 @@ class PriceDelivery(private val db: Database, private val deliveries: Deliveries
                 val id = batch.nextId++
                 latest.add(Latest(id, price.card, price.version, batch.day, price.amounts, change.rev))
                 history.add(NewPoint(id, price.amounts))
+                batch.cards.add(price.card)
                 tally.added++
                 continue
             }
@@ -141,6 +171,7 @@ class PriceDelivery(private val db: Database, private val deliveries: Deliveries
             } else {
                 if (point == null) tally.added++ else tally.changed++
                 history.add(NewPoint(old.id, price.amounts))
+                batch.cards.add(price.card)
             }
             // An older day only corrects the history. The phones only hear of an amount that is another, not of a new day.
             if (batch.day >= old.day) {
