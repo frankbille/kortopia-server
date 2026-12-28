@@ -1,0 +1,50 @@
+# For Coolify: paste this as "Docker Compose Empty", see README.md. Coolify makes the database password (SERVICE_PASSWORD_DATABASE)
+# and gives the server its address (SERVICE_URL_APP_8080).
+
+services:
+  app:
+    image: ghcr.io/frankbille/kortopia-server:${KORTOPIA_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      SERVICE_URL_APP_8080:
+      KORTOPIA_DB_URL: jdbc:postgresql://db:5432/kortopia
+      KORTOPIA_DB_USER: kortopia
+      KORTOPIA_DB_PASSWORD: ${SERVICE_PASSWORD_DATABASE}
+      KORTOPIA_ADMIN_USERNAME: ${KORTOPIA_ADMIN_USERNAME:?}
+      KORTOPIA_ADMIN_EMAIL: ${KORTOPIA_ADMIN_EMAIL:-}
+      KORTOPIA_ADMIN_PASSWORD: ${KORTOPIA_ADMIN_PASSWORD:?}
+      KORTOPIA_PUBLIC_URL: ${SERVICE_URL_APP}
+      KORTOPIA_PUBLIC_CATALOG: ${KORTOPIA_PUBLIC_CATALOG:-false}
+      KORTOPIA_SIGN_UP: ${KORTOPIA_SIGN_UP:-false}
+      KORTOPIA_TRUST_PROXY: "true"
+      KORTOPIA_OIDC_MAIN_NAME: ${KORTOPIA_OIDC_MAIN_NAME:-}
+      KORTOPIA_OIDC_MAIN_ISSUER: ${KORTOPIA_OIDC_MAIN_ISSUER:-}
+      KORTOPIA_OIDC_MAIN_CLIENTID: ${KORTOPIA_OIDC_MAIN_CLIENTID:-}
+      KORTOPIA_OIDC_MAIN_CLIENTSECRET: ${KORTOPIA_OIDC_MAIN_CLIENTSECRET:-}
+    volumes:
+      - images:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kortopia
+      POSTGRES_USER: kortopia
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_DATABASE}
+      # Sorts the same way in every version of the image, so an update can't break an index.
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8 --encoding=UTF8
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kortopia", "-d", "kortopia"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  database:
+  images:

@@ -32,7 +32,7 @@ class Attempts(private val clock: Clock) {
             if (count.tried > limit.most) wait = maxOf(wait, count.until - now)
         }
         if (wait > 0) {
-            val seconds = wait / 1000 + 1
+            val seconds = (wait + 999) / 1000
             throw ApiException(
                 HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts", "Too many attempts. Try again in ${(seconds + 59) / 60} minutes",
                 mapOf("Retry-After" to "$seconds"),

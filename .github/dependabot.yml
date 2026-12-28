@@ -1,0 +1,28 @@
+version: 2
+# One pull request a month with all the small updates. Security updates come at once. Waits a week, in case a release turns out to be bad.
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      libraries: { update-types: [minor, patch] }
+    ignore:
+      - dependency-name: "org.jetbrains.kotlin*" # follows Spring Boot, see gradle/libs.versions.toml
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    ignore:
+      - dependency-name: postgres # a new major version needs its data moved by hand, see README.md
+        update-types: ["version-update:semver-major"]

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Goes through a running server from outside: sign-in, delivery, sync, prices and images. Everything it sends is invented.
+
+    KORTOPIA_ADMIN_USERNAME=... KORTOPIA_ADMIN_PASSWORD=... scripts/smoke.py http://localhost:8080
+
+Only for a server to try out: it leaves a set named "Smoke test", and removes the user and the key it made.
+"""
+import gzip, json, os, struct, sys, time, urllib.error, urllib.request, uuid, zlib
+
+BASE = sys.argv[1].rstrip("/")
+DAY = time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def call(method, path, body=None, key=None, headers=None, status=200):
+    headers = {"Accept-Encoding": "gzip", **(headers or {})}
+    if key: headers["Authorization"] = "Bearer " + key
+    if isinstance(body, (dict, list)):
+        body = json.dumps(body).encode()
+        headers.setdefault("Content-Type", "application/json")
+    request = urllib.request.Request(BASE + "/api/v1" + path, body, headers, method=method)
+    try:
+        answer = urllib.request.urlopen(request, timeout=30)
+    except urllib.error.HTTPError as error:
+        answer = error
+    data = answer.read()
+    if answer.headers.get("Content-Encoding") == "gzip": data = gzip.decompress(data)
+    assert answer.status == status, f"{method} {path}: {answer.status}, not {status}: {data[:300]}"
+    return (json.loads(data) if "json" in answer.headers.get("Content-Type", "") and "ndjson" not in answer.headers["Content-Type"] else data), answer.headers
+
+
+def deliver(path, lines, key):
+    return call("POST", path, gzip.compress("\n".join(map(json.dumps, lines)).encode()), key, {"Content-Type": "application/x-ndjson", "Content-Encoding": "gzip"})[0]
+
+
+def picture(shade):
+    """A PNG of 300 x 420, drawn here."""
+    rows = b"".join(b"\0" + bytes((shade, (x * 255) // 300, (y * 255) // 420)[c] for x in range(300) for c in range(3)) for y in range(420))
+    chunk = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 300, 420, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def sign_in(login, password, device):
+    return call("POST", "/auth/sign-in", {"login": login, "password": password, "device": device})[0]["key"]
+
+
+def step(text): print("ok  " + text, flush=True)
+
+
+for _ in range(120):
+    try:
+        urllib.request.urlopen(BASE + "/actuator/health", timeout=5)
+        break
+    except (urllib.error.URLError, ConnectionError, TimeoutError):
+        time.sleep(0.5)
+else:
+    sys.exit("The server didn't start")
+info = call("GET", "/server")[0]
+step(f"the server is up, version {info['version']}")
+
+call("GET", "/me", status=401)
+call("POST", "/auth/sign-in", {"login": os.environ["KORTOPIA_ADMIN_USERNAME"], "password": "a wrong password", "device": "smoke"}, status=401)
+admin = sign_in(os.environ["KORTOPIA_ADMIN_USERNAME"], os.environ["KORTOPIA_ADMIN_PASSWORD"], "smoke")
+name, password = "smoke-" + uuid.uuid4().hex[:8], uuid.uuid4().hex
+user = call("POST", "/admin/users", {"username": name, "password": password}, admin, status=201)[0]
+phone, tablet = sign_in(name, password, "phone"), sign_in(name, password, "tablet")
+sync = call("POST", "/admin/sync-keys", {"name": name}, admin, status=201)[0]
+step("signing in, with a new user and a new sync key")
+
+sets = [{"id": "en/smoke", "name": "Smoke test", "releaseDate": "2020-01-01", "official": 3}]
+cards = [{"id": f"en/smoke-{n:03}", "set": "en/smoke", "name": f"Testling {n}", "number": f"{n:03}", "position": n, "versions": ["normal", "reverse"]} for n in (1, 2, 3)]
+prices = [{"card": card["id"], "version": version, "market": 125 * n, "low": 50} for n, card in enumerate(cards, 1) for version in card["versions"]]
+deliver("/ingest/sets", sets, sync["key"])
+deliver("/ingest/cards", cards, sync["key"])
+deliver(f"/ingest/prices?source=smoke&currency=EUR&day={DAY}", prices, sync["key"])
+before = call("GET", "/changes/cards", key=phone)[0]["cursor"]
+again = [deliver("/ingest/sets", sets, sync["key"]), deliver("/ingest/cards", cards, sync["key"]), deliver(f"/ingest/prices?source=smoke&currency=EUR&day={DAY}", prices, sync["key"])]
+assert [d["unchanged"] for d in again] == [1, 3, 6] and not any(d["added"] + d["changed"] for d in again), again
+assert call("GET", "/changes/cards?cursor=" + before, key=phone)[0]["cards"] == []
+call("POST", "/ingest/cards", {}, phone, status=403)
+step("delivery, and nothing changes when it is sent again")
+
+full, headers = call("GET", "/sets/en/smoke", key=phone)
+assert [c["name"] for c in full["cards"]] == ["Testling 1", "Testling 2", "Testling 3"], full
+call("GET", "/sets/en/smoke", key=phone, headers={"If-None-Match": headers["ETag"]}, status=304)
+assert len(call("GET", "/sets/en/smoke/prices", key=phone)[0]["prices"]) == 6
+history = call("GET", "/cards/en/smoke-002/prices/history", key=phone)[0]["series"]
+assert history[0]["points"][-1] == {"day": DAY, "market": 250, "low": 50}, history
+step("a full set, its prices and the history of a card")
+
+boundary, image = uuid.uuid4().hex, picture(int(time.time()) % 256)
+form = (f'--{boundary}\r\nContent-Disposition: form-data; name="large:en/smoke-001"; filename="1.png"\r\nContent-Type: image/png\r\n\r\n').encode() + image + f"\r\n--{boundary}--\r\n".encode()
+call("POST", "/ingest/images", form, sync["key"], {"Content-Type": "multipart/form-data; boundary=" + boundary})
+changed = call("GET", "/changes/cards?cursor=" + before, key=phone)[0]["cards"]
+assert [c["id"] for c in changed] == ["en/smoke-001"], changed
+large, headers = call("GET", "/images/en/smoke-001/large?v=" + changed[0]["images"]["large"], key=phone)
+assert large == image and "immutable" in headers["Cache-Control"]
+small, headers = call("GET", "/images/en/smoke-001/small", key=phone)
+assert small[:2] == b"\xff\xd8" and headers["Content-Type"] == "image/jpeg"
+call("GET", "/images/en/smoke-001/small", status=200 if info["publicCatalog"] else 401)
+step("a picture, and the small one the server made")
+
+
+def add(n): return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": "normal", "at": int(time.time() * 1000),
+                    "card": {"id": f"en/smoke-{n:03}", "name": f"Testling {n}", "number": f"{n:03}/003", "setID": "smoke", "setName": "Smoke test", "versions": ["normal", "reverse"]}}
+
+
+from_phone, from_tablet = [add(1), add(2)], [add(2), add(3)]
+mine = call("POST", "/portfolio/sync", {"changes": from_phone}, phone)[0]
+call("POST", "/portfolio/sync", {"changes": from_tablet}, tablet)
+call("POST", "/portfolio/sync", {"changes": from_tablet}, tablet)
+theirs = call("POST", "/portfolio/sync", {"changes": [], "cursor": mine["cursor"]}, phone)[0]
+assert {c["id"] for c in mine["copies"] + theirs["copies"]} == {c["copy"] for c in from_phone + from_tablet}
+step("two devices that added cards without a connection have all of them")
+
+call("DELETE", "/admin/users/" + user["id"], key=admin, status=204)
+call("GET", "/me", key=phone, status=401)
+call("DELETE", "/admin/sync-keys/" + sync["id"], key=admin, status=204)
+call("POST", "/ingest/cards", b"", sync["key"], {"Content-Type": "application/x-ndjson"}, status=401)
+step("the user and the key are gone, and no longer work")
+call("POST", "/auth/sign-out", key=admin, status=204)

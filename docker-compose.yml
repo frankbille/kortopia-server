@@ -1,0 +1,53 @@
+# The server and its database, on your own machine or any with Docker. For Coolify, use docker-compose.coolify.yml.
+# Put the passwords in a file named .env, see README.md.
+name: kortopia
+
+services:
+  app:
+    image: ghcr.io/frankbille/kortopia-server:${KORTOPIA_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    ports:
+      # Only for this machine. Phones need https, so put a proxy in front and set KORTOPIA_TRUST_PROXY=true.
+      - "127.0.0.1:${KORTOPIA_PORT:-8080}:8080"
+    environment:
+      KORTOPIA_DB_URL: jdbc:postgresql://db:5432/kortopia
+      KORTOPIA_DB_USER: kortopia
+      KORTOPIA_DB_PASSWORD: ${KORTOPIA_DB_PASSWORD:?Make one with - openssl rand -hex 24}
+      KORTOPIA_ADMIN_USERNAME: ${KORTOPIA_ADMIN_USERNAME:-}
+      KORTOPIA_ADMIN_EMAIL: ${KORTOPIA_ADMIN_EMAIL:-}
+      KORTOPIA_ADMIN_PASSWORD: ${KORTOPIA_ADMIN_PASSWORD:-}
+      KORTOPIA_PUBLIC_URL: ${KORTOPIA_PUBLIC_URL:-}
+      KORTOPIA_PUBLIC_CATALOG: ${KORTOPIA_PUBLIC_CATALOG:-false}
+      KORTOPIA_SIGN_UP: ${KORTOPIA_SIGN_UP:-false}
+      KORTOPIA_TRUST_PROXY: ${KORTOPIA_TRUST_PROXY:-false}
+      KORTOPIA_OIDC_MAIN_NAME: ${KORTOPIA_OIDC_MAIN_NAME:-}
+      KORTOPIA_OIDC_MAIN_ISSUER: ${KORTOPIA_OIDC_MAIN_ISSUER:-}
+      KORTOPIA_OIDC_MAIN_CLIENTID: ${KORTOPIA_OIDC_MAIN_CLIENTID:-}
+      KORTOPIA_OIDC_MAIN_CLIENTSECRET: ${KORTOPIA_OIDC_MAIN_CLIENTSECRET:-}
+    volumes:
+      - images:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kortopia
+      POSTGRES_USER: kortopia
+      POSTGRES_PASSWORD: ${KORTOPIA_DB_PASSWORD:?Make one with - openssl rand -hex 24}
+      # Sorts the same way in every version of the image, so an update can't break an index.
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --builtin-locale=C.UTF-8 --encoding=UTF8
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "kortopia", "-d", "kortopia"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  database:
+  images:

@@ -53,6 +53,7 @@ paths:
         "200": { $ref: "#/components/responses/Session" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/TooMany" }
   /auth/sign-up:
     post:
@@ -78,6 +79,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Session" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /auth/sign-out:
     post:
       tags: [Sign-in]
@@ -86,6 +88,7 @@ paths:
       responses:
         "204": { description: "Ended" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /auth/oidc/{provider}/start:
     get:
       tags: [Sign-in]
@@ -150,6 +153,7 @@ paths:
       responses:
         "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /me/password:
     put:
       tags: [Me]
@@ -174,6 +178,7 @@ paths:
           description: The sessions, the last used first
           content: { application/json: { schema: { type: object, required: [sessions], properties: { sessions: { type: array, items: { $ref: "#/components/schemas/SessionInfo" } } } } } }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
     delete:
       tags: [Me]
       operationId: endOtherSessions
@@ -181,6 +186,7 @@ paths:
       responses:
         "204": { description: "Ended" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /me/sessions/{session}:
     delete:
       tags: [Me]
@@ -190,6 +196,7 @@ paths:
       responses:
         "204": { description: "Ended" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /me/identities:
     post:
@@ -201,6 +208,7 @@ paths:
         "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/TooMany" }
   /me/identities/{identity}:
@@ -212,6 +220,7 @@ paths:
       responses:
         "204": { description: "Removed" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
   /me/delete:
@@ -250,6 +259,7 @@ paths:
         "200": { description: "Changes in order", content: { application/json: { schema: { $ref: "#/components/schemas/CardChanges" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
   /sets:
     get:
@@ -267,6 +277,7 @@ paths:
         "304": { description: "Nothing changed" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /sets/{language}/{set}:
     get:
       tags: [Cards]
@@ -283,6 +294,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/FullSet" } } }
         "304": { description: "Nothing changed" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /cards/{language}/{card}:
     get:
@@ -295,6 +307,7 @@ paths:
       responses:
         "200": { description: "The card", content: { application/json: { schema: { $ref: "#/components/schemas/CardDetails" } } } }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /cards/lookup:
     post:
@@ -308,6 +321,7 @@ paths:
           content: { application/json: { schema: { type: object, required: [cards], properties: { cards: { type: array, items: { $ref: "#/components/schemas/Card" } } } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
 
   # Prices ------------------------------------------------------------------------------------------------------------
   /changes/prices:
@@ -326,6 +340,7 @@ paths:
         "200": { description: "Changes in order", content: { application/json: { schema: { $ref: "#/components/schemas/PriceChanges" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
   /prices/lookup:
     post:
@@ -337,6 +352,7 @@ paths:
         "200": { $ref: "#/components/responses/Prices" }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /sets/{language}/{set}/prices:
     get:
       tags: [Prices]
@@ -348,6 +364,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Prices" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /cards/{language}/{card}/prices:
     get:
@@ -360,6 +377,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/Prices" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
   /cards/{language}/{card}/prices/history:
     get:
@@ -376,6 +394,7 @@ paths:
         "200": { description: "One series for each version and source", content: { application/json: { schema: { $ref: "#/components/schemas/PriceHistory" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
   # Images ------------------------------------------------------------------------------------------------------------
@@ -405,6 +424,7 @@ paths:
             image/webp: { schema: { type: string, format: binary } }
         "304": { description: "Nothing changed" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
   # Portfolio ---------------------------------------------------------------------------------------------------------
@@ -431,6 +451,7 @@ paths:
         "200": { description: "What was saved and what is new", content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioChanges" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "410": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
   /portfolio/import:
@@ -446,6 +467,7 @@ paths:
         "200": { description: "What was added", content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioImported" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
         "413": { $ref: "#/components/responses/Problem" }
 
   # Delivery ----------------------------------------------------------------------------------------------------------
