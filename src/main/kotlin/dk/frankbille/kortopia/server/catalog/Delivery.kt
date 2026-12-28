@@ -1,6 +1,7 @@
 package dk.frankbille.kortopia.server.catalog
 
 import dk.frankbille.kortopia.server.db.Change
+import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.db.Feeds
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
@@ -17,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.type.LogicalType
 import tools.jackson.module.kotlin.kotlinModule
+import java.time.Clock
 
 data class Refused(val line: Int, val id: String?, val code: String, val detail: String)
 
@@ -89,15 +91,21 @@ class Numbered<T>(val line: Int, val id: String, val value: T)
 
 /** What deliveries of sets, cards, prices and pictures share. */
 @Component
-class Deliveries(private val feeds: Feeds) {
-    /** All of [work] is saved, or nothing of it. */
-    fun save(feed: String, strict: Boolean, allowRemovals: Int, work: (Change, Tally) -> Unit): Delivery {
+class Deliveries(private val feeds: Feeds, private val db: Database, private val clock: Clock) {
+    /**
+     * All of [work] is saved, or nothing of it.
+     *
+     * @param kind what is delivered, as in `last_delivery`
+     */
+    fun save(kind: String, feed: String, strict: Boolean, allowRemovals: Int, work: (Change, Tally) -> Unit): Delivery {
         val tally = Tally()
         val delivery = try {
             feeds.write(feed) { change ->
                 work(change, tally)
                 tally.endOfChunk()
                 tally.objection(strict, allowRemovals)?.let { throw NotSaved(it) }
+                // Also when nothing was new: it says that the program that delivers is still at it.
+                if (tally.lines > 0) arrived(kind)
                 tally.delivery(null)
             }
         } catch (e: NotSaved) {
@@ -110,6 +118,10 @@ class Deliveries(private val feeds: Feeds) {
         return delivery
     }
 
+    private fun arrived(kind: String) {
+        db.jdbc.update("INSERT INTO last_delivery (kind, at) VALUES (?, ?) ON CONFLICT (kind) DO UPDATE SET at = excluded.at", kind, clock.millis())
+    }
+
     /**
      * A delivery of NDJSON.
      *
@@ -120,6 +132,7 @@ class Deliveries(private val feeds: Feeds) {
      */
     fun <T : Any> lines(
         request: HttpServletRequest,
+        kind: String,
         feed: String,
         strict: Boolean,
         allowRemovals: Int,
@@ -129,7 +142,7 @@ class Deliveries(private val feeds: Feeds) {
         last: () -> Unit = {},
     ): Delivery = Delivered.receive(request).use { delivered ->
         delivered.read { lines ->
-            save(feed, strict, allowRemovals) { change, tally ->
+            save(kind, feed, strict, allowRemovals) { change, tally ->
                 val seen = HashSet<String>()
                 for (chunk in lines.chunked(CHUNK)) {
                     tally.lines += chunk.size
