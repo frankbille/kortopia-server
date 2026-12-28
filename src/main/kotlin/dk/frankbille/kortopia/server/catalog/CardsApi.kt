@@ -56,7 +56,7 @@ class CardsApi(
 
         val sets = rows(
             "SELECT rev, id, body, removed FROM card_set", asked, head, withRemoved,
-            if (afterCards) Position(from.rev + 1, "") else from, from.key.drop(1),
+            if (afterCards) Position(from.rev + 1, "") else from, if (afterCards) "" else from.key.drop(1),
         ) { rs -> Changed(rs.getLong(1), false, rs.getString(2), rs.getString(3).takeUnless { rs.getBoolean(4) }) }
         val cards = rows(
             "SELECT rev, id, body, removed, small_image, large_image FROM card", asked, head, withRemoved,

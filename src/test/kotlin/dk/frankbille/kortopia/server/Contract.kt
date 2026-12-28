@@ -44,7 +44,7 @@ object Contract {
         }
         val type = contentType?.substringBefore(';')
         val media = content.get(type) ?: error("$method $template answers $status as $type, and the contract says ${content.properties().map { it.key }}")
-        if (type == null || !type.endsWith("json")) return
+        if (type == null || !(type.endsWith("/json") || type.endsWith("+json"))) return // not the lines of NDJSON
         validate("$method $template $status", media.get("schema"), String(body))
     }
 

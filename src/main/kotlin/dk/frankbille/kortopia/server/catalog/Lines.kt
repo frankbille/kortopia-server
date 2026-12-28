@@ -26,21 +26,14 @@ data class Limits(val bytes: Long = 1L shl 30, val line: Int = 256 * 1024, val l
  */
 class Delivered private constructor(private val file: Path, private val zipped: Boolean, private val limits: Limits) : AutoCloseable {
     /** The lines that aren't blank. */
-    fun <T> read(work: (Sequence<Line>) -> T): T = try {
-        Files.newInputStream(file).use { raw ->
-            (if (zipped) GZIPInputStream(raw, 64 * 1024) else raw).use { work(lines(it, limits)) }
-        }
-    } catch (e: ZipException) {
-        throw brokenGzip()
-    } catch (e: EOFException) {
-        throw brokenGzip()
+    fun <T> read(work: (Sequence<Line>) -> T): T = Files.newInputStream(file).use { raw ->
+        val input = if (!zipped) raw else unpacking { GZIPInputStream(raw, 64 * 1024) }
+        input.use { work(lines(it, limits)) }
     }
 
     override fun close() {
         Files.deleteIfExists(file)
     }
-
-    private fun brokenGzip() = invalid("The gzip data is broken or cut off")
 
     companion object {
         fun receive(request: HttpServletRequest, limits: Limits = Limits()): Delivered {
@@ -62,6 +55,17 @@ class Delivered private constructor(private val file: Path, private val zipped: 
             }
             return Delivered(file, zipped, limits)
         }
+
+        /** At once, and not as a checked exception out of the transaction that reads the lines. */
+        private fun <T> unpacking(work: () -> T): T = try {
+            work()
+        } catch (e: ZipException) {
+            throw brokenGzip()
+        } catch (e: EOFException) {
+            throw brokenGzip()
+        }
+
+        private fun brokenGzip() = invalid("The gzip data is broken or cut off")
 
         fun tooLarge(detail: String) = ApiException(HttpStatus.CONTENT_TOO_LARGE, "too_large", detail)
 
@@ -102,7 +106,7 @@ class Delivered private constructor(private val file: Path, private val zipped: 
             }
 
             while (true) {
-                val count = input.read(buffer)
+                val count = unpacking { input.read(buffer) }
                 if (count < 0) break
                 total += count
                 if (total > limits.bytes) throw tooLarge("At most ${limits.bytes / (1024 * 1024)} MB unpacked in a delivery")
