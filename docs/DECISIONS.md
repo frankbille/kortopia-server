@@ -180,7 +180,7 @@ A row is small, because card, version, source and currency are in a list of thei
 - **Two phones that add offline** make two ids, so both cards are there afterwards. Sending one again changes nothing, because the id is known.
 - **Two phones that remove the same copy** remove it once. With a quantity, "3 becomes 2" from two phones can't be told from two cards removed.
 - **Condition, trades and value per day fit**: copies of a card can have different conditions, a trade takes certain copies out, and since a copy
-  knows when it came and went, the value on any day can be worked out from the prices.
+  knows when it came and went, the value on any day can be worked out from the prices. See below.
 - **As it is on a phone today**: the server takes the app's entries as they are, and makes the copies itself, with ids worked out from the entry's id. So a
   phone can send its portfolio twice without getting it twice.
 - A quantity is the number of copies. When the user goes from 3 to 2, the app says which copy goes: the newest, as it does today.
@@ -190,6 +190,33 @@ asks for it back.
 
 Turned down: **one row with a quantity, and a list of plus and minus**. That also works, and is closer to the app today. But a condition would split the
 rows, and "remove one" doesn't say which.
+
+## The value of each day
+
+The server works it out when prices arrive or a portfolio changes, and the app gets it like prices: what is new or changed since last time. [API.md](API.md#the-value-of-each-day) says what the
+numbers are.
+
+- **The portfolio as it was when the day ended, with the prices of that day.** A card that is added and removed on the same day is in no day.
+- **A day begins at midnight in Central Europe.** Cardmarket makes its prices at night and dates them there, and it is the owner's time too. With UTC, a card added just after midnight would count on the day before.
+  It is one constant in `ValueCalculation.kt`, not a setting: another zone would make all days that are there already wrong.
+- **The days begin when a copy first had a price, and end with the newest delivery.** Before that there would only be zeros that look like a value. A day that is skipped is filled in when the next prices
+  arrive, with the last prices from before, and `olderPrice` says so. The same goes for a single card that is missing one day.
+- **A copy is worth the usual price, else the lowest offer**, as in the app.
+- **Each source and currency has its own days.** Two sources aren't added together, not even in the same currency: nobody has said which of them to use for a card that both have.
+- **Only a price that went up or down counts as a change from prices.** A card that gets its first price, or no longer has one, counts with the cards that were added and removed. Otherwise the portfolio would seem to
+  have become dearer by itself on the day a new set got its prices.
+
+**What is remembered of a copy**
+
+- **A changed version or condition counts from the day it was changed**, and the days before keep what it was. The server can't know whether the card was swapped or a mistake was corrected. If it was a mistake, the
+  earlier days are a little wrong. The other way, where a change counts for all days, would rewrite the past each time a card gets more worn, and the graph would no longer show what the user saw then.
+- **The time comes from the phone** (`at` on a `change`, which is new and can be left out), else it is when the change arrives. It is never before the change that it replaces, and never in the future.
+- **Bringing a removed copy back undoes the removal**, as the contract always said: the days in between have it again.
+- **Copies from before the server remembered this** count as having always been what they are now. Their earlier changes were never saved, so nothing better is known. All their days are worked out when the new version
+  starts for the first time.
+
+Turned down: **working it out when the app asks** (slow for years of prices, and not there offline), **a row in the portfolio's own sync** (an old app would get something it didn't ask for), and
+**doing it inside the delivery** (one large portfolio would hold up the prices for everybody).
 
 ## Bulk updates
 

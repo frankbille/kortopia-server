@@ -35,16 +35,19 @@ class ValueCalculation(private val db: Database) {
             changes.merge(day, count, Int::plus)
         }
 
-        /** How many there are at the end of each day. The first place is for [before] and everything earlier. */
-        fun counts(before: Long, size: Int): IntArray {
-            val counts = IntArray(size)
-            for ((day, count) in changes) {
+    }
+
+    /** How many there are of all of these at the end of each day. The first place is for [before] and everything earlier. */
+    private fun counts(holdings: Iterable<Holding>, before: Long, size: Int): IntArray {
+        val counts = IntArray(size)
+        for (holding in holdings) {
+            for ((day, count) in holding.changes) {
                 val place = maxOf(0, day - before)
                 if (place < size) counts[place.toInt()] += count
             }
-            for (i in 1 until size) counts[i] += counts[i - 1]
-            return counts
         }
+        for (i in 1 until size) counts[i] += counts[i - 1]
+        return counts
     }
 
     private class Series(val id: Long, val source: Pair<String, String>, val holdings: List<Holding>)
@@ -97,8 +100,7 @@ class ValueCalculation(private val db: Database) {
             for (one in part) add(one, points.getValue(one.id), before, sums.getOrPut(one.source) { Sums(size) })
         }
 
-        val copies = IntArray(size)
-        for (holding in holdings.values.flatten()) holding.counts(before, size).forEachIndexed { i, count -> copies[i] += count }
+        val copies = counts(holdings.values.flatten(), before, size)
 
         return lastDays.flatMap { (source, lastDay) ->
             val known = firstKnown[source]
@@ -119,7 +121,7 @@ class ValueCalculation(private val db: Database) {
 
     private fun add(series: Series, points: Points, before: Long, sums: Sums) {
         for (holding in series.holdings) {
-            val counts = holding.counts(before, sums.value.size)
+            val counts = counts(listOf(holding), before, sums.value.size)
             var yesterday: Int? = null
             for (i in counts.indices) {
                 val worth = if (points.there[i]) {
