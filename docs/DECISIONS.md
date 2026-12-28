@@ -235,7 +235,9 @@ them. Showing them to the family is one thing, handing them out to everybody on 
 - **A Docker image on `eclipse-temurin:25-jre-alpine`**, for amd64 and arm64. Not root, and no build tools. **Distroless** is about as big, and has nothing to do a health check with.
 - **In Coolify, paste the compose file as a service** instead of connecting the repository. Coolify can only back up the PostgreSQL inside a compose file when it was made that way.
 - **Built on GitHub's own arm64 and amd64 machines**, which are free for public repositories.
+- **GitHub tells Coolify to update**, after the image is published. The token is stored in GitHub and can only deploy this one service. Coolify 4.8's trusted publishers need no stored token, but are still being tested.
+- **The deploy job is a short script with curl**, not somebody else's action: it holds the token. It fails if a secret is missing, as a green job that did nothing would look like a delivery. In a fork it is skipped.
 - **Dependabot** suggests updates. It is part of GitHub.
 
-Links: [compose in Coolify](https://coolify.io/docs/knowledge-base/docker/compose), [the missing backups](https://github.com/coollabsio/coolify/issues/7528),
+Links: [compose in Coolify](https://coolify.io/docs/knowledge-base/docker/compose), [the missing backups](https://github.com/coollabsio/coolify/issues/7528), [deploy webhooks](https://coolify.io/docs/core/automation/deploy-webhooks),
 [GitHub's machines](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [images for several platforms](https://docs.docker.com/build/ci/github-actions/multi-platform/).

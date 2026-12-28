@@ -1,7 +1,8 @@
 name: Build
 
 # Tests everything on both databases. A push to main or a version tag also publishes the image, once the tests have passed.
-# A pull request can never publish: its token can only read, and the jobs that publish don't run. Never use pull_request_target here.
+# After a push to main, the owner's server then updates itself.
+# A pull request can never publish or deploy: its token can only read, and those jobs don't run. Never use pull_request_target here.
 on:
   pull_request:
   push:
@@ -10,7 +11,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # A newer push to a pull request replaces the older one. What is being published is finished.
+  # A newer push to a pull request replaces the older one. What is being published and deployed is finished before the next push
+  # to main starts, so an older version can't overtake a newer one.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -91,7 +93,7 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-  # The only job that can write anything. It runs no code from the repository: it publishes exactly the images that were tried above.
+  # The only job that can write to GitHub. It runs no code from the repository: it publishes exactly the images that were tried above.
   publish:
     name: Publish
     if: github.event_name == 'push'
@@ -127,3 +129,71 @@ jobs:
           docker buildx imagetools create "${tags[@]}" "${parts[@]}"
           docker buildx imagetools inspect "$IMAGE:sha-${SHA:0:12}" | tee -a "$GITHUB_STEP_SUMMARY"
           docker logout ghcr.io
+
+  # Asks Coolify to fetch `latest` and start it, and waits until the server says that it runs this commit. README.md says how to set it up.
+  # The logs are public, so nothing here may show an address: no messages from curl, no answers from Coolify, and no `url` on the environment.
+  deploy:
+    name: Deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'frankbille/kortopia-server'
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read # to ask GitHub which of two commits is the newer
+    steps:
+      - name: Update the server, and wait for the new version
+        shell: bash
+        env:
+          COOLIFY_DEPLOY_URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+          SERVER_URL: ${{ secrets.SERVER_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          WAIT_SECONDS: 300
+        run: |
+          fail() { echo "::error title=Not deployed::$1"; exit 1; }
+          for name in COOLIFY_DEPLOY_URL COOLIFY_TOKEN SERVER_URL; do
+            [ -n "${!name}" ] || fail "The secret $name is missing in the environment 'production'. README.md, 'Update by itself', says how to make it."
+          done
+          answer=$(mktemp)
+
+          # ask <address> <token or nothing> [options of curl]: prints the status, 000 if there was no answer. The answer itself is in $answer.
+          # curl reads the address and the token from its input, because everybody on a machine can see the arguments of a program.
+          ask() {
+            : > "$answer"
+            { printf 'url = "%s"\n' "$1"; [ -z "$2" ] || printf 'header = "Authorization: Bearer %s"\n' "$2"; } |
+              curl --config - --silent --proto =https --max-time 20 --output "$answer" --write-out '%{http_code}' "${@:3}" 2>/dev/null || true
+          }
+
+          # Sets $status and $version to what the server says now. Succeeds if that is this commit or a newer one.
+          arrived() {
+            status=$(ask "${SERVER_URL%/}/api/v1/server" "")
+            version=$(jq -r '.version | strings' "$answer" 2>/dev/null || true)
+            [[ $status = 200 && $version =~ ^[A-Za-z0-9.-]{1,64}$ ]] || { version=; return 1; }
+            [ "$version" != "$GITHUB_SHA" ] || { echo "The server runs this version."; return 0; }
+            [ "$(ask "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$version" "$GITHUB_TOKEN")" = 200 ] || return 1
+            [ "$(jq -r .status "$answer" 2>/dev/null)" = ahead ] || return 1
+            echo "::notice::The server runs $version, which is newer than this one. That is fine."
+          }
+
+          # When an old run is started again, this keeps it from taking a newer server back.
+          if arrived; then echo "Nothing to deploy."; exit 0; fi
+
+          status=$(ask "$COOLIFY_DEPLOY_URL" "$COOLIFY_TOKEN" --request POST --max-time 60 --retry 3 --retry-connrefused --retry-max-time 120)
+          case $status in
+            2??) echo "Coolify has started the update." ;;
+            000) fail "Coolify didn't answer. Is it running, can it be reached from the internet, and does COOLIFY_DEPLOY_URL start with https?" ;;
+            401) fail "Coolify doesn't know the token (401). It may have expired: make a new one and save it as COOLIFY_TOKEN." ;;
+            403) fail "Coolify refused (403). Is API access on, does the token have the permission 'deploy', and do its Allowed IPs let GitHub in?" ;;
+            404) fail "Coolify found nothing to deploy (404). Is COOLIFY_DEPLOY_URL the whole deploy webhook, and may the token deploy that service?" ;;
+            *) fail "Coolify answered $status. Look at the service in Coolify." ;;
+          esac
+
+          # The server is away for a moment while it restarts, so only the time decides when to give up.
+          until arrived; do
+            if [ "$SECONDS" -ge "$WAIT_SECONDS" ]; then
+              [ -z "$version" ] || fail "The server still runs $version. Look at the last deployment in Coolify, and whether KORTOPIA_VERSION is set there."
+              fail "The server doesn't answer as it should (status $status). Look at the log of 'app' in Coolify, and whether SERVER_URL is right. To go back, set KORTOPIA_VERSION to an older sha-... tag there and deploy."
+            fi
+            sleep 5
+          done

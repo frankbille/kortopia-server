@@ -80,6 +80,9 @@ written down fails the test. `ContractTest` checks that the addresses are the sa
 GitHub (`.github/workflows/build.yml`) runs all tests on both databases, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
 images that were tried are then published. Pull requests do everything but publish.
 
+After a push to `main`, the job `deploy` asks Coolify to start the new `latest`, and waits until `/api/v1/server` has this commit in `version`. A newer commit is fine too. One push to `main` is finished before
+the next one starts, so they can't overtake each other, and an old run that is started again leaves a newer server alone. The job writes no addresses, as its log is public. How to set it up is in the README.
+
 **A release**: push a tag such as `v1.2.3`.
 
 ## Pitfalls

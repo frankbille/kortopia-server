@@ -53,11 +53,36 @@ curl -s localhost:8080/api/v1/admin/sync-keys -H 'Authorization: Bearer kps_...'
 4. **Volumes**: there are two, `database` and `images`. Both are made by themselves. Never delete them.
 5. **Deploy**, and look at `https://cards.example.org/api/v1/server`.
 6. **Backup**: see below. Turn on Coolify's scheduled backup of `db`, and choose a place that isn't the same machine.
-7. **Update**: "Pull latest images and restart". To stay on one version, set `KORTOPIA_VERSION` to a tag such as `sha-0123456789ab`.
+7. **Update**: "Pull latest images and restart", or let it happen by itself, see below. To stay on one version, set `KORTOPIA_VERSION` to a tag such as `sha-0123456789ab`.
+
+Make the service by hand, as above, also if you otherwise use Coolify's API: a token that is limited to one project can't put the first service on a server.
 
 A delivery has to be received within 60 seconds, which is the limit of the proxy in Coolify. That is enough for all cards or a day's prices, but on a slow connection, send fewer pictures at a time.
 
-These steps follow Coolify's documentation of December 2026. The file has been started with plain Docker, but not in a real Coolify yet.
+The file runs in a real Coolify 4.7.13, with https and with sign-in through a provider set up (December 2026).
+
+### Update by itself
+
+When a change reaches `main`, the tests have passed and the image is published, the last job in [build.yml](.github/workflows/build.yml) asks Coolify to fetch `latest` and start it.
+It then waits up to 5 minutes for the server to say that it runs that commit, or a newer one, and fails with what to look at if it doesn't. Set it up once the service runs:
+
+1. **Coolify, Settings > Advanced**: turn on **API access**. GitHub must be able to reach Coolify over https. Leave **Allowed IPs** open, as GitHub's machines have no fixed addresses.
+2. **Coolify, Keys & Tokens > API Tokens > New token**: only the permission `deploy` (clear `read`), and under **Access** only this one service. Copy the token, as it is shown only once.
+   When it expires, the job fails and says so.
+3. **Coolify, the service's Webhooks**: copy the **Deploy Webhook (auth required)**.
+4. **GitHub, Settings > Environments**: make `production`, and let only the branch `main` deploy to it.
+5. **In that environment**, add three secrets. Not variables: the logs of a public repository can be read by anybody.
+
+   | Secret | What it is |
+   |---|---|
+   | `COOLIFY_DEPLOY_URL` | The whole deploy webhook |
+   | `COOLIFY_TOKEN` | The token |
+   | `SERVER_URL` | The server's address, such as `https://cards.example.org`, without a slash at the end |
+
+6. In Coolify, `KORTOPIA_VERSION` must be empty or `latest`. If it is set to one version, the server stays there and the job fails.
+
+The job only runs in this repository. In a fork it is skipped; change the name in its `if` to use it there, and `IMAGE` too.
+Coolify 4.8 will have "trusted publishers", which need no stored token ([coolify-action](https://github.com/coollabsio/coolify-action)): the better way once it is out of testing.
 
 ## Settings
 
