@@ -1,0 +1,92 @@
+# Architecture
+
+Kotlin, Spring Boot and plain SQL. One program, one database (PostgreSQL, or SQLite to get started) and one folder with pictures. Why it is like that is in [DECISIONS.md](DECISIONS.md).
+
+```
+kortopia-sync (another repo) --- sync key ---> /ingest   \
+                                                           >  database + pictures
+the app ---------------- a person's key ---> everything else /
+```
+
+| Package (`dk.frankbille.kortopia.server`) | What is in it |
+|---|---|
+| `catalog` | Sets and cards: delivering them, and giving them out. `Lines` and `Delivery` are what all deliveries share |
+| `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
+| `portfolio` | The copies of each user, and their sync |
+| `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
+| `db` | The connection, and `Feeds`: how changes get their numbers |
+| `web` | Errors, limits on size, the log of requests, caching |
+| the package itself | `Settings`, `Passwords`, `Housekeeping` |
+
+`api/openapi.yaml` is the contract. `V1__first_version.sql` explains the tables.
+
+## How sync works
+
+**Every change gets the next number.** `feed` has the last number for cards and for prices, and each user has one for their portfolio (`app_user.portfolio_rev`). Rows have the number of
+their last change in `rev`. A cursor is a place in that order, and "what changed" is the rows after it.
+
+- **A writer takes the row in `feed` first and keeps it until it commits.** So there is one writer at a time for each feed, and numbers become visible in order. With an ordinary sequence, change 8
+  could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `Feeds.write` or `Portfolio.write`.
+- **A reader asks for the last number first, and then for nothing newer than that.** Then it doesn't matter that it needs several queries.
+- The number is only raised if something was written (`Change.rev` was asked for).
+- A row has only its last change. A phone that was away for a year gets each card once, not every change.
+- **The epoch** is a random text in `server_state` and in every cursor. A new one makes all cursors useless, which is needed after a restore: the numbers then begin again from an earlier place, and would be
+  given out a second time.
+- Removed cards, sets and copies stay as rows with a mark, so that phones can hear of it.
+
+**Prices**: `price_point` has all days. `price_series` has the latest, and only gets a new `rev` when an amount changes, not because it is another day.
+
+**Cards are stored as the JSON the app gets** (`body`), and answers are that text put together. It makes answers fast, comparing simple, and a new field needs no migration. What the server
+itself needs to search by has a column. The order of fields in the text must stay the same: if it changes, every card counts as changed at the next delivery.
+
+## Room for what is coming
+
+- **Japanese and Chinese cards**: the language is in every id and row, and sets and cards have `names` for other languages. Nothing is known about any source; references are only stored.
+- **The condition of a card**: every copy has one, as text. Prices for each condition would be a new column in `price_series`.
+- **Trade mode**: a trade is one request to `/portfolio/sync`.
+- **The value of a portfolio every day**: copies know when they came and went (`added_at`, `removed_at`), and `price_point` has the prices of each day. Changing the version or condition of a copy isn't kept as history.
+- **More sources of prices**: `source` and `currency` are part of what a price is for.
+- **Other ways to sign in**: add to `users`; a session is the same however it began.
+
+## Security
+
+- `Security.kt`: what isn't mentioned is refused. A sync key can only deliver. Every statement about a portfolio has `user_id = ?`, from the session and never from the request.
+- An administrator can't read a portfolio through the API. But they can give a user a new password and sign in as them, and whoever runs the server can read the database. Don't promise more than that.
+- Sessions and keys are random and stored as SHA-256. Passwords are Argon2id, at most two at a time because each takes 19 MB.
+- Limits on attempts are in memory (`Attempts`), which is right as long as there is one server.
+- The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.
+- Providers: the steps, and what protects each of them, are described at `Providers`.
+
+## Development
+
+Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java 25 itself.
+
+| Command | What it does |
+|---|---|
+| `./gradlew test` | All tests on SQLite |
+| `./gradlew testPostgres` | The same tests on PostgreSQL, in a container that comes and goes by itself |
+| `./gradlew test --tests '*Portfolio*'` | Some of them |
+| `./gradlew bootRun` | Starts the server, with the two `KORTOPIA_ADMIN_` variables set |
+| `docker build -t ghcr.io/frankbille/kortopia-server:try .` | The image. `KORTOPIA_VERSION=try docker compose up -d` starts it |
+| `scripts/smoke.py http://localhost:8080` | Goes through a running server from outside |
+| `scripts/measure.py postgres ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data, or with `sqlite` |
+
+**How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
+written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. Time stands still in the tests until they move it (`TestClock`).
+
+GitHub (`.github/workflows/build.yml`) runs all tests on both databases, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
+images that were tried are then published. Pull requests do everything but publish.
+
+**A release**: push a tag such as `v1.2.3`.
+
+## Pitfalls
+
+- **SQL has to work on both databases.** `testPostgres` finds what SQLite accepts and PostgreSQL doesn't, such as names that are reserved. Lists go in with `db.among` and `db.list`.
+- **SQLite lets one writer in at a time.** Reading needs no transaction, and must not have one: it would wait for the writer. A write transaction must never wait for the network or for an upload.
+- `batchUpdate` on PostgreSQL turns many inserts into one, so the same key can't be in a batch twice.
+- Give the types to `batchUpdate` when a value may be null. Otherwise the driver asks the database for each one.
+- **Settings as environment variables**: a dash becomes an underscore, except in what comes after a provider's name, which has none: `KORTOPIA_OIDC_MAIN_CLIENTID`.
+- A card id can have a `%` in it, so `%25` in an address is allowed. An id must never be part of a file's name.
+- A migration that has been released is never edited. Add a new one, with SQL for both databases.
+- Kotlin's version follows Spring Boot's.
+- Spring Boot's own user with a password in the log is turned off in `Application`. Keep it so.
