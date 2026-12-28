@@ -1,0 +1,240 @@
+# Decisions
+
+What was chosen for the first version, why, and what was turned down. Looked up on 28 December 2026. Change a decision by changing this file
+in the same pull request.
+
+## In short
+
+| Question | Choice | The reason in one line |
+|---|---|---|
+| Platform | Kotlin, Spring Boot 4.2, Java 25 | The owner knows it, and sign-in, migrations and the database come ready and maintained |
+| App to server | Our own small sync over plain HTTP and JSON, described in OpenAPI | The speed comes from a local copy and "what changed since", not from a query language |
+| Main database | PostgreSQL 18 | Better bulk updates than MySQL, and the closest relative of the embedded one |
+| Embedded database | SQLite | The same SQL, so the same migrations and the same tests run on both |
+| Images | A folder on a volume | Simple, and easy to back up. The code has one small place to change for S3 later |
+| Old prices | One row per card, version, source and day | About 2 to 3 GB a year at the most. Simple beats clever |
+| Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
+| Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
+| Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
+
+## Platform: Kotlin with Spring Boot
+
+Spring Boot 4.2.1 with Kotlin 2.4 (the version it manages) and Java 25. Free support for 4.2 ends 31 December 2027, and a new version comes every
+half year. Java 25 from Temurin is supported until at least September 2033.
+
+| | Spring Boot 4.2 | Ktor 3.6 | Go 1.27 |
+|---|---|---|---|
+| Start | 2 to 4 s | Faster, but no trustworthy measurement was found | Under a second |
+| Memory | About 190 MB for a small app, more with a database | Less, same remark | 10 to 50 MB |
+| Password hashing, limits, headers | Ready | Our own code | Our own code and libraries |
+| OIDC | Ready, long in use | New, and marked experimental | A good library |
+| Migrations, connection pool, health, settings | Ready | Put together by hand | Put together by hand |
+| The owner knows it | Yes | Kotlin, yes | No |
+
+- **Why**: this server is mostly sign-in, SQL and JSON. Everything that is dangerous to write yourself is ready in Spring, and one person has to
+  look after it. The price is memory. What it really uses is measured in [MEASUREMENTS.md](MEASUREMENTS.md).
+- **Ktor** saves some memory, but moves security and OIDC into our own code.
+- **Go** is best on memory and start time by far. It would be right if the server had to run on a very small machine.
+- **GraalVM native** starts in a tenth of a second, but builds slowly and breaks in its own ways, with SQLite's native code among other things.
+- Plain SQL through JDBC, no JPA: bulk updates are the heart of this server, and those have to be written in SQL anyway.
+
+Links: [Spring Boot versions](https://endoflife.date/spring-boot), [system requirements](https://docs.spring.io/spring-boot/system-requirements.html),
+[Temurin support](https://adoptium.net/support), [start and memory, measured by others](https://ankurm.com/spring-boot-jdk-aot-cache-jep-514-515-startup-benchmarks/),
+[Ktor releases](https://ktor.io/docs/releases.html), [Ktor OIDC](https://ktor.io/docs/server-oidc.html), [Go releases](https://go.dev/doc/devel/release).
+
+## How the app talks to the server
+
+**Our own sync over plain HTTP.** Three ideas do the work:
+
+1. **What changed since last time.** Every change gets the next number in a row. The app keeps the last one it saw (a "cursor") and asks for
+   what came after. Nothing new is an answer of a few bytes.
+2. **Whole sets that can be cached.** A set is one compressed answer with an ETag. Asking again costs almost nothing.
+3. **A queue on the phone.** Changes to the portfolio are saved on the phone first and sent when there is a connection. Each has its own id, so
+   sending it twice does nothing.
+
+The view to be tested was that Linear is fast because of the local copy, and not because of its query language. **It holds.** Linear describes a
+full first load into a local database, a number for the last change seen, and a queue of its own changes. GraphQL isn't what makes it fast.
+
+| | Swift | Offline and "what changed" | What it costs |
+|---|---|---|---|
+| **Our own over HTTP** (chosen) | URLSession, or a client generated from the contract | Exactly what is needed | We own the code, a few hundred lines on each side |
+| GraphQL | Apollo iOS 2.6, good | Has a cache, but no queue of changes and no "changes since" | We would build the same sync on top of it, and lose ordinary HTTP caching |
+| gRPC / Connect | grpc-swift 2 and connect-swift, good | None | Smaller messages, but harder to look at and to cache. Connect has no Kotlin server |
+| PowerSync | Official and mature | Good | One more service and its storage. Brings its own SQLite, and the support for GRDB, which the app uses, is alpha |
+| ElectricSQL | No official client | Reading only | We would write the Swift client and all writing |
+| Zero | None | Refuses writes while offline | Out |
+| Turso sync | Only an old alpha | Last one wins | Its own sync server is for development only |
+| Jazz, Syncular | Experimental, or before 1.0 | Good on paper | Needs a server in TypeScript |
+| Couchbase Lite | Mature | Good | A heavy server, and parts of it aren't open source |
+| SQLiteData | Built on GRDB | Good | Only through Apple's CloudKit |
+| Realm | - | - | Its sync closed in September 2025 |
+
+- **Why not a ready-made engine**: PowerSync is the only one that fits at all. It solves the hard case, where many people edit the same data.
+  Here one user has a few thousand rows, and the rest is only read. That doesn't pay for another service to run and update.
+- **Is there something newer and better than GraphQL?** For this job, yes: sync engines. But not one that is ready for Swift with your own small
+  server. If that changes, the data model here fits one: rows with ids made on the phone, and changes in order.
+- **JSON with gzip**, not a binary format. The sizes are in [MEASUREMENTS.md](MEASUREMENTS.md). Everyone can read it with `curl`.
+- **iOS decides when an app may work in the background**, for about 30 seconds at a time, and never promises it. So a sync has to be short, and
+  must be able to stop halfway and go on later. Cursors do that. The app should sync when it opens, and see the background as a bonus.
+- Not built: pushing changes to an app that is open. Asking again when the app comes to the front is enough for one family.
+
+Links: [Linear on its sync](https://linear.app/now/rebuilding-delta-sync-read-path), [how it works, taken apart](https://github.com/wzhudev/reverse-linear-sync-engine),
+[PowerSync and GRDB](https://docs.powersync.com/client-sdks/orms/swift/grdb.md), [running PowerSync](https://docs.powersync.com/maintenance-ops/self-hosting/coolify.md),
+[ElectricSQL](https://electric-sql.com/docs/sync/api/http), [Zero offline](https://zero.rocicorp.dev/docs/connection),
+[Turso sync](https://docs.turso.tech/sync/usage.md), [Jazz for Swift](https://github.com/garden-co/jazz-swift), [Syncular](https://github.com/syncular/syncular),
+[Realm's end](https://www.mongodb.com/docs/atlas/device-sdks/deprecation/), [Connect](https://connectrpc.com/docs/introduction),
+[Apollo iOS](https://github.com/apollographql/apollo-ios), [Swift client from OpenAPI](https://github.com/apple/swift-openapi-generator),
+[work in the background](https://developer.apple.com/documentation/backgroundtasks/bgprocessingtask).
+
+### The contract
+
+`src/main/resources/openapi.yaml` is written by hand and is the truth. The tests check every answer of the server against it, and fail if one of them has
+something the other doesn't.
+
+**Old apps and a newer server**: the address has a version, `/api/v1`. Within a version we only add: new fields, new addresses, new optional
+input. Nothing is renamed, removed or given another meaning. The app must ignore fields and values it doesn't know. What can't be done that way
+becomes `/api/v2`, next to the old one, for as long as somebody has the old app.
+
+## Database: PostgreSQL, and SQLite to get started
+
+- **PostgreSQL 18** (supported until November 2030). It can insert or update thousands of rows in one statement, and leave the ones that didn't
+  change alone (`ON CONFLICT ... DO UPDATE ... WHERE`). **MySQL** has no `WHERE` there and can't return what it changed.
+  PostgreSQL 19 came in November 2026. Flyway, which runs our migrations, is only confirmed up to 18, and nothing in 19 is needed here.
+- **SQLite** in the same process, in one file. Its `ON CONFLICT` and `RETURNING` are written like PostgreSQL's.
+- **H2** is the usual choice with Spring. But it only has `ON CONFLICT DO NOTHING`, so every bulk update would have to be written twice.
+- **Embedded PostgreSQL** (zonky) has no difference at all, but it starts another program, can't run as root, and is made for tests.
+
+**What two databases cost**: we only use SQL that both understand. There is one set of migrations, and all tests run on both. The rules that make it work:
+
+- Times are whole numbers (milliseconds), days are text such as `2026-12-28`, and structures are JSON in a text column.
+- Ids are made by the program, not by the database.
+- One small piece of code differs per database: how a long list of ids is given to a query.
+
+SQLite is good enough for a family. It lets one writer in at a time, so a big delivery makes other writers wait for a moment. Use PostgreSQL when more people use it.
+
+Links: [PostgreSQL versions](https://endoflife.date/postgresql), [MySQL insert or update](https://dev.mysql.com/doc/refman/9.7/en/insert-on-duplicate.html),
+[H2 and PostgreSQL](https://h2database.com/html/features.html), [SQLite insert or update](https://sqlite.org/lang_upsert.html),
+[what Flyway supports](https://documentation.red-gate.com/fd/supported-databases-and-versions-143754067.html), [zonky](https://github.com/zonkyio/embedded-postgres).
+
+## What the real sources look like
+
+Checked against TCGdex's repository and Cardmarket's price file of 28 December 2026. Only read, and deleted afterwards.
+
+| | English and other Western | Asian (`data-asia`) |
+|---|---|---|
+| Cards, without the digital game | 21,541 | 18,797 |
+| With a Cardmarket id | 20,745 (96%) | 11,257 (60%) |
+| All its ids are in the price file | 20,742 | 11,257 |
+| With a price | 20,739 | 11,246 |
+| Price rows a day (a card's version with a price of its own) | about 32,000 | about 12,000 |
+
+**The reference holds.** The price file has 81,950 products, 76,634 of them single cards; the rest are such as boxes. All amounts are in euro with two decimals.
+
+What the sync and the data model have to handle:
+
+- **The id is on the card, or on each of its versions.** 5,868 Western cards have it on the card, 15,091 on versions.
+- **A product has two sets of prices**: the plain fields (`trend`, `low`...) and the same with `-holo`. For a card in normal and reverse, the plain
+  ones are for normal and `-holo` is for reverse. That fits: of the products with both versions, 9,053 have both prices and 9 don't.
+- **`-holo` doesn't mean holo.** A holo card has its price in the plain fields. The `-holo` fields then often hold a number too
+  (3,302 products without a reverse version), and it is **not** a price for that card. Read it only for a reverse version.
+- **0 means no price**, just like null. `trend` is 0 for 3,086 products and `trend-holo` for 41,897.
+- **Versions share products.** On 9,160 Western cards at least two versions have the same id. For normal and reverse that is right. For others, such as
+  first edition and shadowless, it means that nobody knows the difference: the app gives the price to the most ordinary version only.
+- **Cards share products too**: 690 products are on more than one card, which looks like mistakes in the data.
+- Cardmarket has **one price for all Western languages** of a card. A Japanese card is a product of its own.
+- **Set ids aren't unique across languages.** `neo1` to `neo4` and `miscp` are both a Western and an Asian set, and 27 are if you ignore upper and lower case, such as `sv10`
+  and `SV10`. 253 card ids are in both parts. So the language is part of every id, as in the app, and pictures aren't saved under names made of ids.
+- Two ids have odd characters: `exu-!` and `exu-%3F`. They have to survive in an address.
+- The app's card list has 375 different versions, so a version is a text and never a fixed list.
+
+**So the sync decides which price belongs to which version**, and the server stores the answer: card, version, source, currency, day and amounts. The
+rules are about TCGdex and Cardmarket, they will change, and another source has other ones. The server knows nothing about them.
+
+The sync should keep the files it fetched. If a rule was wrong, the prices can then be worked out again and sent for those days.
+
+## Prices over time
+
+One row for each card, version, source, currency and day. Each has the ordinary price (`market`: Cardmarket's trend, TCGplayer's market price) and the
+lowest offer (`low`), in whole cents. A price is never turned into another currency.
+
+| | Rows a day | Rows a year |
+|---|---|---|
+| English, Cardmarket | 32,000 | 12 million |
+| All languages, Cardmarket | 44,000 | 16 million |
+| All languages, and a second source | about 80,000 | 29 million |
+
+A row is small, because card, version, source and currency are in a list of their own and the row only has its number. The size on disk is measured in
+[MEASUREMENTS.md](MEASUREMENTS.md).
+
+- **Only storing changes** would save perhaps half. But then a missing row could mean "the same price" or "no delivery that day", and correcting one day would change
+  the days after it. Not worth it.
+- **A database for time series, or dividing the table up**: more to look after, and not needed for this size. Days older than some years can be
+  thinned to one a week later, if it is ever needed.
+- **Cardmarket's averages for 1, 7 and 30 days aren't stored.** They can be worked out from the days, and they change every day.
+
+## The portfolio
+
+**One row for each physical copy**, and the phone makes its id. The app has one entry per card and version with a quantity today.
+
+- **Two phones that add offline** make two ids, so both cards are there afterwards. Sending one again changes nothing, because the id is known.
+- **Two phones that remove the same copy** remove it once. With a quantity, "3 becomes 2" from two phones can't be told from two cards removed.
+- **Condition, trades and value per day fit**: copies of a card can have different conditions, a trade takes certain copies out, and since a copy
+  knows when it came and went, the value on any day can be worked out from the prices.
+- **As it is on a phone today**: the server takes the app's entries as they are, and makes the copies itself, with ids worked out from the entry's id. So a
+  phone can send its portfolio twice without getting it twice.
+- A quantity is the number of copies. When the user goes from 3 to 2, the app says which copy goes: the newest, as it does today.
+
+When the same copy is changed on two phones, the last change to reach the server wins, for each field on its own. A removed copy stays removed unless somebody
+asks for it back.
+
+Turned down: **one row with a quantity, and a list of plus and minus**. That also works, and is closer to the app today. But a condition would split the
+rows, and "remove one" doesn't say which.
+
+## Bulk updates
+
+- **One line for each thing (NDJSON), compressed, in one request.** The server reads it as it comes. A day's prices are one request.
+- **A bad line doesn't stop the good ones.** The answer lists each line that was refused, and why. One strange card shouldn't cost a day of prices.
+  But if more than 10% are refused, something is wrong with the delivery, and nothing is saved. `strict=true` means all or nothing.
+- **Missing means nothing.** A card is only removed when a line says so. So an empty or broken delivery can't remove anything, and one that removes
+  more than 100 cards is refused unless the request says how many it expects. A removed card is only marked, and comes back when it is sent again.
+- **Only what differs is written.** Everything else is counted as unchanged and never reaches the phones.
+- **Pictures are sent as many files in one request.** The server can list what it has, with checksums, so that only the missing ones are sent.
+
+## Images
+
+- **A folder on a volume.** The name of a file is the checksum of its content, so a card id is never part of a path, and no name can point out of the folder.
+- **S3-compatible storage isn't built.** All use of files is behind one small class, so it can be added. One more service isn't worth it for about 3 GB.
+- **Two sizes**: `small` for lists and `large` for the card screen. The sync may send both, as TCGdex has both. If it only sends the large one, the server makes the
+  small one, as a JPEG. Java can't write WebP by itself, and the libraries that can bring native code.
+- Pictures are cached for good by the phone, because the address changes when the picture does.
+
+## Users and sign-in
+
+- **Passwords**: Argon2id with 19 MB of memory and two rounds, which is what OWASP recommends.
+- **Sessions are random keys, not JWT.** The server only stores a checksum of the key. A session belongs to a device, and is over the moment it is ended. With JWT it would live on until it ran out.
+- **One key per session, renewed along the way**, instead of a pair of access and refresh tokens. The old key works until the new one has been used, so
+  a phone that loses its connection in the middle isn't signed out.
+- **OIDC goes through the server.** The app opens an address on the server in the system's sign-in window, the server does the exchange with the provider (with PKCE),
+  and the app gets a code that works once and only together with a secret that never left the phone. So any standard provider works, also those that want a client
+  secret, and a new provider is only a setting on the server. The other way, where the app talks to the provider itself, needs changes in the app for each one.
+- **A user is found by the provider's id for them**, never by email alone. Accounts are joined when a signed-in user asks for it. It also happens by itself,
+  but only if the provider says that it has verified the email, an administrator wrote that email on the account, and the account isn't an administrator's.
+- **The sync has a key of its own** that can only deliver. It can't read a portfolio or sign in.
+
+Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [sign-in for native apps](https://www.rfc-editor.org/rfc/rfc8252),
+[OAuth security](https://www.rfc-editor.org/rfc/rfc9700), [lost answers when renewing](https://supabase.com/docs/guides/auth/sessions).
+
+## Who can read cards, prices and pictures
+
+`KORTOPIA_PUBLIC_CATALOG` is `false` by default: you must be signed in. The pictures belong to The Pokémon Company, and the data and the prices to those who collected
+them. Showing them to the family is one thing, handing them out to everybody on the internet is another. Portfolios are private whatever the setting is.
+
+## Deployment
+
+- **A Docker image on `eclipse-temurin:25-jre-alpine`**, for amd64 and arm64. Not root, and no build tools. **Distroless** is about as big, and has nothing to do a health check with.
+- **In Coolify, paste the compose file as a service** instead of connecting the repository. Coolify can only back up the PostgreSQL inside a compose file when it was made that way.
+- **Built on GitHub's own arm64 and amd64 machines**, which are free for public repositories.
+- **Dependabot** suggests updates. It is part of GitHub.
+
+Links: [compose in Coolify](https://coolify.io/docs/knowledge-base/docker/compose), [the missing backups](https://github.com/coollabsio/coolify/issues/7528),
+[GitHub's machines](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [images for several platforms](https://docs.docker.com/build/ci/github-actions/multi-platform/).
