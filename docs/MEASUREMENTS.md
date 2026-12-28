@@ -45,4 +45,4 @@ What it means:
 **Starting faster was tried and turned down.** With Java's AOT cache the server started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.
 The cache also has to be made on each platform. A server that starts once a week doesn't need it.
 
-Measure again: `scripts/measure.py postgres` or `sqlite`, about a minute each. It starts its own containers on port 18099 and removes them.
+Measure again: `scripts/measure.py postgres` or `sqlite`, about a minute each. It starts its own containers on port 18099 (SQLite: 18098) and removes them. A third argument is the number of days of prices: `scripts/measure.py sqlite <image> 1095` for three years, where only the cards of the portfolio have prices further back than a year.
