@@ -3,6 +3,68 @@
 <body>
 <main>
   <h1>Overview</h1>
+
+  <p class="ok" th:if="${status.problems.isEmpty()}"><span class="icon" aria-hidden="true">✓</span> All is well</p>
+  <div class="notice" th:unless="${status.problems.isEmpty()}">
+    <h2><span class="icon" aria-hidden="true">!</span> Something looks wrong</h2>
+    <ul>
+      <li th:each="problem : ${status.problems}" th:text="${problem}">What is wrong</li>
+    </ul>
+  </div>
+
+  <h2>What is here</h2>
+  <dl class="tiles">
+    <div><dt>Sets</dt><dd th:text="${format.number(status.sets)}">0</dd></div>
+    <div><dt>Cards</dt><dd th:text="${format.number(status.cards)}">0</dd></div>
+    <div><dt>Pictures</dt><dd th:text="${format.number(status.pictures)}">0</dd></div>
+    <div><dt>Prices now</dt><dd th:text="${format.number(status.prices)}">0</dd></div>
+    <div><dt>Prices over all days</dt><dd th:text="${status.history.text}">0</dd></div>
+    <div>
+      <dt>Users</dt>
+      <dd th:text="${format.number(status.users)}">0</dd>
+      <dd class="more" th:if="${status.turnedOff > 0}" th:text="${format.number(status.turnedOff)} + ' turned off'">1 turned off</dd>
+    </div>
+  </dl>
+
+  <h2>Last delivery</h2>
+  <dl class="list">
+    <div th:each="arrival : ${status.arrivals}">
+      <dt th:text="${arrival.what}">Cards</dt>
+      <dd th:if="${arrival.at != null}">
+        <span th:text="${format.time(arrival.at)}">15 June 2030, 14:00</span>
+        <span class="more" th:text="${format.ago(arrival.at, status.now)}">3 hours ago</span>
+      </dd>
+      <dd th:if="${arrival.at == null}" th:text="${arrival.otherwise}">Never</dd>
+    </div>
+  </dl>
+
+  <h2>Newest prices</h2>
+  <p th:if="${status.sources.isEmpty()}">Not yet.</p>
+  <div class="table" th:unless="${status.sources.isEmpty()}" tabindex="0">
+    <table>
+      <thead>
+        <tr><th>Source</th><th>Currency</th><th class="number">Newest day</th></tr>
+      </thead>
+      <tbody>
+        <tr th:each="source : ${status.sources}" th:classappend="${source.old} ? 'old'">
+          <td th:text="${source.source}">cardmarket</td>
+          <td th:text="${source.currency}">EUR</td>
+          <td class="number">
+            <span th:text="${format.day(source.day)}">14 June 2030</span>
+            <strong th:if="${source.old}" th:text="${format.count(source.age, 'day')} + ' old'">3 days old</strong>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Space</h2>
+  <dl class="list">
+    <div><dt>Database</dt><dd th:text="${format.size(status.databaseBytes)}">1.2 GB</dd></div>
+    <div><dt>Pictures</dt><dd th:text="${format.size(status.pictureBytes)}">1.2 GB</dd></div>
+    <div><dt>Free on the disk</dt><dd th:text="${format.size(status.freeBytes)} + ' of ' + ${format.size(status.diskBytes)}">12.0 GB of 40.0 GB</dd></div>
+    <div><dt>Server version</dt><dd th:text="${status.version}">dev</dd></div>
+  </dl>
 </main>
 </body>
 </html>
