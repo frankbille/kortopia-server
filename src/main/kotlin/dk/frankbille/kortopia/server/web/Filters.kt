@@ -52,6 +52,12 @@ class RequestLimits(private val json: ObjectMapper) : OncePerRequestFilter() {
             response.setHeader("Connection", "close")
             return response.problem(json, HttpStatus.CONTENT_TOO_LARGE, "too_large", "At most ${limit / 1024} KB is allowed here")
         }
+        // Files are written to the disk before anything else looks at them, and don't pass through the stream below.
+        val files = request.contentType?.trim()?.startsWith("multipart/", ignoreCase = true) == true
+        if (files && request.requestURI != "/api/v1/ingest/images") {
+            response.setHeader("Connection", "close")
+            return response.problem(json, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "invalid", "Files can't be sent here")
+        }
         chain.doFilter(object : HttpServletRequestWrapper(request) {
             private val limited by lazy { Limited(request.inputStream, limit) }
             override fun getInputStream(): ServletInputStream = limited

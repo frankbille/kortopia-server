@@ -50,10 +50,13 @@ fun card(sent: SentCard?): SavedCard {
     if (!CARD_ID.matches(id)) throw invalid("card.id isn't the id of a card")
     val versions = sent.versions ?: throw invalid("card.versions is missing")
     if (versions.size > 100) throw invalid("card.versions has at most 100 versions")
-    return SavedCard(
+    val card = SavedCard(
         id, text(sent.name, "card.name", 200), text(sent.number, "card.number", 40), text(sent.setID, "card.setID", 120),
         text(sent.setName, "card.setName", 200), sent.image?.let { text(it, "card.image", 500) }, versions.map(::version),
     )
+    // It is saved with every copy of the card.
+    if (card.name.length + card.setName.length + card.versions.sumOf { it.length + 3 } > 2000) throw invalid("card is too large")
+    return card
 }
 
 private val UUID = Regex("[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}")

@@ -23,7 +23,6 @@ import java.time.Duration
 
 data class SignIn(val login: String, val password: String, val device: String)
 data class SignUp(val username: String, val email: String?, val password: String, val device: String)
-data class ProviderCode(val code: String, val verifier: String)
 data class ProviderCodeSignIn(val code: String, val verifier: String, val device: String)
 data class SessionAnswer(val key: String, val expiresAt: Long, val user: Me)
 
@@ -41,12 +40,13 @@ class SignInApi(
     fun signIn(@RequestBody body: SignIn, request: HttpServletRequest): SessionAnswer {
         if (body.login.length > 254 || body.password.length > Passwords.LONGEST) throw wrong()
         checkDevice(body.device)
-        val limits = Attempts.signIn(Users.key(body.login), request.address())
+        val login = Users.key(body.login)
+        val limits = attempts.signIn(login, request.address())
         attempts.begin(*limits)
         val user = users.byLogin(body.login)
         val right = passwords.matches(body.password, user?.passwordHash) // also without a user, so that it takes as long
         if (user == null || !right || user.disabled) throw wrong()
-        attempts.succeeded(*limits)
+        attempts.signedIn(login, request.address(), limits)
         return begin(user, body.device)
     }
 
@@ -96,7 +96,7 @@ class SignInApi(
     }
 
     private fun begin(user: User, device: String): SessionAnswer {
-        val key = sessions.begin(user.id, device)
+        val key = sessions.begin(user, device) ?: throw wrong()
         return SessionAnswer(key.key, key.expiresAt, users.me(user))
     }
 

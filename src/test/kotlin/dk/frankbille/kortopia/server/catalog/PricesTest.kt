@@ -252,6 +252,6 @@ class PricesTest {
         assertThat(day("2030-06-15", 20)).containsExactly(40_000, 0, 0, 0)
         assertThat(day("2030-06-15", 30)).containsExactly(0, 40_000, 0, 0)
         assertThat(server.db.jdbc.queryForObject<Long>("SELECT COUNT(*) FROM price_point")).isEqualTo(120_000)
-        assertThat(user.get("/changes/prices?limit=50000")["prices"].size()).isEqualTo(40_000)
+        assertThat(user.get("/changes/prices?limit=10000")["prices"].size()).isEqualTo(10_000)
     }
 }

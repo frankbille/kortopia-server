@@ -85,7 +85,7 @@ class Server(vararg settings: String) : AutoCloseable {
     fun signedIn(username: String, device: String = "test"): Client {
         val users = bean<Users>()
         val user = users.byLogin(username) ?: users.create(username, null, null, administrator = false, emailTrusted = false)
-        return Client(this, bean<Sessions>().begin(user.id, device).key)
+        return Client(this, bean<Sessions>().begin(user, device)!!.key)
     }
 
     fun admin() = signedIn(ADMIN)

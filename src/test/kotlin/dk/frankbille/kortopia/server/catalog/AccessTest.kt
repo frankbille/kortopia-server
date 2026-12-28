@@ -59,7 +59,8 @@ class AccessTest {
         val sync = server.sync()
 
         for (path in READING + "/me" + "/admin/users") assertThat(sync.get(path).status).describedAs(path).isEqualTo(403)
-        for (path in LOOKUPS + "/portfolio/sync") assertThat(sync.post(path, mapOf("ids" to listOf("en/mh-1"))).status).describedAs(path).isEqualTo(403)
+        assertThat(sync.lookups()).containsOnly(403)
+        assertThat(sync.post("/portfolio/sync", mapOf("changes" to emptyList<Any>())).status).isEqualTo(403)
     }
 
     @Test

@@ -41,8 +41,8 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
     private val jdbc = db.jdbc
 
     fun sync(user: String, request: PortfolioSync): PortfolioChanges {
-        val limit = request.limit ?: 2000
-        if (limit !in 1..MOST_AT_ONCE) throw invalid("limit must be from 1 to $MOST_AT_ONCE")
+        val limit = request.limit ?: MOST_IN_AN_ANSWER
+        if (limit !in 1..MOST_IN_AN_ANSWER) throw invalid("limit must be from 1 to $MOST_IN_AN_ANSWER")
         if (request.changes.size > MOST_AT_ONCE) throw invalid("At most $MOST_AT_ONCE changes in one request")
         val changes = request.changes.map { it ?: throw invalid("A change can't be null") }
 
@@ -250,7 +250,10 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
     /** Removed ones count too: they are kept, and must not be a way to fill the disk. */
     private fun count(user: String): Int = jdbc.queryForObject<Int>("SELECT COUNT(*) FROM portfolio_copy WHERE user_id = ?", user)!!
 
-    private fun insert(user: String, copies: List<NewCopy>, change: Change) {
+    /** In parts: an import can be small and still become very many rows. */
+    private fun insert(user: String, copies: List<NewCopy>, change: Change) = copies.chunked(1000).forEach { insertPart(user, it, change) }
+
+    private fun insertPart(user: String, copies: List<NewCopy>, change: Change) {
         val rows = copies.map {
             arrayOf<Any?>(
                 user, it.id, it.card.id, json.writeValueAsString(it.card), it.state.version, it.state.condition, it.addedAt, it.state.removedAt,
@@ -280,6 +283,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
 
     private companion object {
         const val MOST_AT_ONCE = 5000
+        const val MOST_IN_AN_ANSWER = 2000
         const val MOST_IN_ONE_IMPORT = 50_000
         const val MOST_COPIES = 200_000
         const val TOO_MANY = "A portfolio has at most $MOST_COPIES copies, with those that were removed"

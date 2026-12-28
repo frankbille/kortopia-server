@@ -186,6 +186,7 @@ class PortfolioSyncTest {
             add(card = pebblit() + ("name" to "x".repeat(201))),
             add(card = pebblit() + ("id" to "Moss Hollow")),
             add(card = pebblit() + ("versions" to listOf("normal", null))),
+            add(card = pebblit() + ("versions" to List(60) { "v".repeat(100 - it % 2) })),
             add() + ("type" to "burn"),
             add() - "type",
             alter(good.copyId),
@@ -222,7 +223,7 @@ class PortfolioSyncTest {
         val one = phone()
         val good = add()
         for (body in listOf(
-            "{", "{}", """{"changes":null}""", """{"changes":[null]}""", """{"changes":[],"limit":0}""", """{"changes":[],"limit":5001}""",
+            "{", "{}", """{"changes":null}""", """{"changes":[null]}""", """{"changes":[],"limit":0}""", """{"changes":[],"limit":2001}""",
             """{"changes":[],"user":"b"}""",
         )) {
             val answer = one.client.post("/portfolio/sync", body, wrong = true)

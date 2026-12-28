@@ -124,11 +124,11 @@ class ProvidersTest {
     fun `a user who is signed in can add a provider, and take it away again`() {
         user("mira", null, trusted = false)
         val mira = server.signedIn("mira")
-        val added = mira.post("/me/identities", mapOf("code" to code(), "verifier" to verifier))
+        val added = mira.post("/me/identities", mapOf("code" to code(), "verifier" to verifier, "password" to "seven green teapots"))
         assertThat(added["identities"].size()).isEqualTo(1)
         assertThat(finish(code())["user"].get("username").asString()).isEqualTo("mira")
         val other = server.signedIn("other")
-        assertThat(other.post("/me/identities", mapOf("code" to code(), "verifier" to verifier)).status).isEqualTo(409)
+        assertThat(other.post("/me/identities", mapOf("code" to code(), "verifier" to verifier, "password" to "seven green teapots")).status).isEqualTo(409)
         val identity = added["identities"].single().get("id").asString()
         assertThat(other.delete("/me/identities/$identity").status).isEqualTo(404)
         assertThat(mira.delete("/me/identities/$identity").status).isEqualTo(204)
@@ -136,9 +136,21 @@ class ProvidersTest {
     }
 
     @Test
+    fun `somebody with only the key of a session can't add a way in of their own`() {
+        user("mira", null, trusted = false)
+        val mira = server.signedIn("mira")
+        for (password in listOf(null, "a guess")) {
+            val answer = mira.post("/me/identities", mapOf("code" to code(), "verifier" to verifier) + (password?.let { mapOf("password" to it) } ?: emptyMap()))
+            assertThat(answer.status).isEqualTo(403)
+            assertThat(answer["code"].asString()).isEqualTo("wrong_password")
+        }
+        assertThat(mira.get("/me")["identities"].size()).isZero()
+    }
+
+    @Test
     fun `the last way to sign in can't be taken away`() {
         val only = server.signedIn("only")
-        val identity = only.post("/me/identities", mapOf("code" to code(), "verifier" to verifier))["identities"].single().get("id").asString()
+        val identity = only.post("/me/identities", mapOf("code" to code(), "verifier" to verifier, "password" to "seven green teapots"))["identities"].single().get("id").asString()
         assertThat(only.delete("/me/identities/$identity")["code"].asString()).isEqualTo("last_way_in")
     }
 

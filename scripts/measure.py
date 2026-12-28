@@ -104,8 +104,9 @@ def fill():
     first, last = TODAY - DAYS - 1, TODAY - 2
     amount = "(CAST(s.market AS BIGINT) * (80 + ((s.id * 7 + d.day * 13) % 40)) / 100)"
     if KIND == "postgres":
-        sql = f"INSERT INTO price_point SELECT s.id, d.day, {amount}, {amount} / 2 FROM generate_series({first}, {last}) d(day) CROSS JOIN price_series s; VACUUM ANALYZE price_point;"
-        sh("docker", "exec", DB, "psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", "-c", sql.split("; ")[0], "-c", sql.split("; ")[1])
+        sql = f"INSERT INTO price_point SELECT s.id, d.day, {amount}, {amount} / 2 FROM generate_series({first}, {last}) d(day) CROSS JOIN price_series s"
+        sh("docker", "exec", DB, "psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", "-c", "SET session_replication_role = replica", "-c", "ALTER TABLE price_point DROP CONSTRAINT price_point_pkey", "-c", sql,
+           "-c", "SET maintenance_work_mem = '1GB'", "-c", "ALTER TABLE price_point ADD PRIMARY KEY (series_id, day)", "-c", "VACUUM ANALYZE price_point")
         out = sh("docker", "exec", DB, "psql", "-At", "-U", "kortopia", "-c", "SELECT count(*), pg_total_relation_size('price_point') FROM price_point")
         rows, size = map(int, out.strip().split("|"))
     else:

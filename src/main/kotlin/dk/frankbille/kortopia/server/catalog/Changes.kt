@@ -9,7 +9,7 @@ data class Asked(val languages: List<String>, val limit: Int, val scope: String)
 fun asked(feed: String, language: List<String>?, limit: Int?): Asked {
     val languages = languages(language)
     val most = limit ?: 5000
-    if (most !in 1..50_000) throw invalid("limit must be from 1 to 50000")
+    if (most !in 1..10_000) throw invalid("limit must be from 1 to 10000")
     return Asked(languages, most, "$feed:${languages.joinToString(",")}")
 }
 

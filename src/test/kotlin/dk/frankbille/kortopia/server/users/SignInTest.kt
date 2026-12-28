@@ -7,6 +7,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.net.URI
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
 
 class SignInTest {
     private val server = Server.shared
@@ -90,6 +93,32 @@ class SignInTest {
     fun `signing in correctly doesn't use up attempts`() {
         user()
         repeat(15) { assertThat(signIn("mira").status).isEqualTo(200) }
+    }
+
+    @Test
+    fun `a session doesn't begin when an administrator changed the user meanwhile`() {
+        user()
+        val users = server.bean<Users>()
+        val sessions = server.bean<Sessions>()
+        val before = users.byLogin("mira")!!
+        users.change(before.id, null, "eight blue kettles", null, null)
+        assertThat(sessions.begin(before, "iPhone")).isNull()
+        val after = users.byLogin("mira")!!
+        assertThat(sessions.begin(after, "iPhone")).isNotNull()
+        users.change(after.id, null, null, null, disabled = true)
+        assertThat(sessions.begin(after, "iPhone")).isNull()
+    }
+
+    @Test
+    fun `files can't be sent to other addresses than the one for pictures`() {
+        for (path in listOf("/auth/sign-in", "/portfolio/sync", "/ingest/cards", "/ingest/images/")) {
+            val answer = Server.http.send(
+                HttpRequest.newBuilder(URI("http://localhost:${server.port}/api/v1$path")).header("Content-Type", "Multipart/form-data; boundary=x")
+                    .POST(HttpRequest.BodyPublishers.ofString("--x--")).build(),
+                HttpResponse.BodyHandlers.ofString(),
+            )
+            assertThat(answer.statusCode()).describedAs(path).isEqualTo(415)
+        }
     }
 
     @Test

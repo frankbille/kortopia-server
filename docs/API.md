@@ -108,7 +108,7 @@ With a provider (`GET /server` lists them):
 1. Make a random `verifier` (43 to 128 characters) and `state`, and open
    `/auth/oidc/main/start?challenge=<SHA-256 of the verifier, base64url>&state=<state>` in `ASWebAuthenticationSession`, with the callback scheme `dk.frankbille.kortopia`.
 2. It ends at `dk.frankbille.kortopia:/signed-in?code=...&state=...`, or with `error=cancelled` or `error=failed`. Check that `state` is yours.
-3. `POST /auth/oidc/finish` with `code`, `verifier` and `device` within two minutes. The answer is as when signing in with a password. For a user who is signed in already, `POST /me/identities` adds the provider to them instead.
+3. `POST /auth/oidc/finish` with `code`, `verifier` and `device` within two minutes. The answer is as when signing in with a password. For a user who is signed in already, `POST /me/identities` with `code`, `verifier` and the user's `password` adds the provider to them instead.
 
 `403 no_user`: the provider knows them, but there is no user here. An administrator makes one with the same email, or they sign in with a password and add the provider.
 

@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.users
 
+import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import org.assertj.core.api.Assertions.assertThat
@@ -31,6 +32,20 @@ class MeTest {
         assertThat(tablet.get("/me").status).isEqualTo(401)
         assertThat(canSignIn("eight blue kettles")).isTrue()
         assertThat(canSignIn(password)).isFalse()
+    }
+
+    @Test
+    fun `a new key that somebody else asked for ends with the old password`() {
+        for (end in listOf<(Client) -> Answer>(
+            { it.put("/me/password", mapOf("current" to password, "new" to "eight blue kettles")) }, { it.delete("/me/sessions") },
+        )) {
+            server.reset()
+            val mira = server.signedIn("mira")
+            val stolen = Client(server, mira.post("/auth/renew")["key"].asString())
+            assertThat(end(mira).status).isEqualTo(204)
+            assertThat(stolen.get("/me").status).isEqualTo(401)
+            assertThat(mira.get("/me").status).isEqualTo(200)
+        }
     }
 
     @Test

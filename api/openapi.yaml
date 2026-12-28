@@ -203,7 +203,7 @@ paths:
       tags: [Me]
       operationId: addIdentity
       summary: Be able to sign in with a provider too
-      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProviderCode" } } } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewIdentity" } } } }
       responses:
         "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
         "400": { $ref: "#/components/responses/Problem" }
@@ -676,7 +676,7 @@ components:
       schema: { type: array, items: { $ref: "#/components/schemas/Language" } }
       style: form
       explode: true
-    Limit: { name: limit, in: query, description: "The most to get in one answer", schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 } }
+    Limit: { name: limit, in: query, description: "The most to get in one answer", schema: { type: integer, minimum: 1, maximum: 10000, default: 5000 } }
     Language: { name: language, in: path, required: true, schema: { $ref: "#/components/schemas/Language" } }
     Set: { name: set, in: path, required: true, description: "The part of the id after the slash", schema: { type: string } }
     Card: { name: card, in: path, required: true, description: "The part of the id after the slash", schema: { type: string } }
@@ -764,13 +764,14 @@ components:
         lastUsedAt: { $ref: "#/components/schemas/Time", description: "To the nearest hour" }
         expiresAt: { $ref: "#/components/schemas/Time" }
         current: { type: boolean }
-    ProviderCode:
+    NewIdentity:
       type: object
       additionalProperties: false
       required: [code, verifier]
       properties:
         code: { type: string, maxLength: 200 }
         verifier: { type: string, minLength: 43, maxLength: 128 }
+        password: { type: string, maxLength: 200, description: "The user's own. Without one, they must have signed in within the last 10 minutes" }
     ProviderCodeSignIn:
       type: object
       additionalProperties: false
@@ -944,7 +945,7 @@ components:
 
     SavedCard:
       type: object
-      description: The app's own copy of what identifies a card, so that a portfolio can be shown whatever happens to the card data
+      description: The app's own copy of what identifies a card, so that a portfolio can be shown whatever happens to the card data. The names and versions together have at most 2000 characters
       additionalProperties: false
       required: [id, name, number, setID, setName, versions]
       properties:
@@ -963,7 +964,7 @@ components:
       required: [changes]
       properties:
         cursor: { type: string, maxLength: 500, description: "From the last answer. Left out the first time" }
-        limit: { type: integer, minimum: 1, maximum: 5000, default: 2000, description: "The most copies to get in one answer" }
+        limit: { type: integer, minimum: 1, maximum: 2000, default: 2000, description: "The most copies to get in one answer" }
         changes: { type: array, maxItems: 5000, items: { $ref: "#/components/schemas/PortfolioChange" } }
     PortfolioChange:
       type: object

@@ -19,6 +19,7 @@ import java.time.Clock
 
 data class Me(val id: String, val username: String, val email: String?, val administrator: Boolean, val hasPassword: Boolean, val identities: List<Identity>)
 data class PasswordChange(val current: String?, val new: String)
+data class NewIdentity(val code: String, val verifier: String, val password: String?)
 data class DeleteMe(val password: String?)
 data class SessionList(val sessions: List<SessionInfo>)
 
@@ -59,8 +60,9 @@ class MeApi(
     }
 
     @PostMapping("/identities")
-    fun addIdentity(@RequestBody body: ProviderCode, @AuthenticationPrincipal me: SignedIn, request: HttpServletRequest): Me {
+    fun addIdentity(@RequestBody body: NewIdentity, @AuthenticationPrincipal me: SignedIn, request: HttpServletRequest): Me {
         attempts.begin(Attempts.provider(request.address()))
+        confirm(me, body.password) // a new way in outlives this session
         providers.link(me.userId, providers.finish(body.code, body.verifier))
         return users.me(me)
     }
@@ -77,7 +79,7 @@ class MeApi(
         users.delete(confirm(me, body.password).id)
     }
 
-    /** A phone that was left unlocked must not be enough for what can't be undone. */
+    /** A phone that was left unlocked must not be enough for what can't be undone, or gives somebody a way in for good. */
     private fun confirm(me: SignedIn, password: String?): User {
         val user = users.byId(me.userId) ?: throw Users.noUser()
         if (user.passwordHash == null) {

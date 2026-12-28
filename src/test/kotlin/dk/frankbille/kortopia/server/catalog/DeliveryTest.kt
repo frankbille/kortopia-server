@@ -138,12 +138,12 @@ class DeliveryTest {
     @Test
     fun `refuses lines that don't follow the contract, with the number of the line`() {
         sync.sets(set("en/mh"))
-        val good = (1..300).map { card("en/mh-$it", "en/mh") }
+        val good = (1..400).map { card("en/mh-$it", "en/mh") }
         fun bad(vararg more: Pair<String, Any?>) = card("en/mh-900", "en/mh") + more
         val wrong: List<Any> = listOf(
             "not json", "[1]", "null", """{"id":"en/mh-900","removed":true} {}""", """{"id":"en/mh-900","id":"en/mh-901","removed":true}""",
-            bad("colour" to "green"), bad("id" to "en/mh 900"), bad("id" to "EN/mh-900"), bad("id" to "en/a/b"), bad("id" to "en/.."), bad("id" to "en/a;b"), bad("id" to "en/a\\b"),
-            bad("name" to ""),
+            bad("colour" to "green"), bad("id" to "en/mh 900"), bad("id" to "EN/mh-900"), bad("id" to "en/a/b"),
+            bad("id" to "en/.."), bad("id" to "en/a;b"), bad("id" to "en/a\\b"), bad("name" to ""),
             bad("name" to 7), bad("number" to "n".repeat(31)), bad("position" to 1.5), bad("position" to "1"), bad("position" to -1),
             bad("versions" to listOf("v".repeat(101))), bad("versions" to listOf(null)), bad("reprinted" to "yes"),
             bad("references" to listOf(mapOf("source" to "x"))), bad("references" to listOf(mapOf("source" to "x", "id" to "1", "more" to 1))),
@@ -154,9 +154,9 @@ class DeliveryTest {
         val answer = sync.deliver("/ingest/cards", good + "" + wrong)
 
         assertThat(answer.status).isEqualTo(200)
-        assertThat(answer.counts()).containsExactly(300, 0, 0, 0)
+        assertThat(answer.counts()).containsExactly(400, 0, 0, 0)
         assertThat(answer["refusedCount"].asInt()).describedAs(answer.text).isEqualTo(wrong.size)
-        assertThat(answer.refusals()).containsExactlyElementsOf(wrong.indices.map { 302 + it to "invalid" })
+        assertThat(answer.refusals()).containsExactlyElementsOf(wrong.indices.map { 402 + it to "invalid" })
         assertThat(answer.text).doesNotContain("Exception", "tools.jackson", "dk.frankbille")
     }
 

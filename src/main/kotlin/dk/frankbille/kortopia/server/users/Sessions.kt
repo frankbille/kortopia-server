@@ -21,20 +21,30 @@ class Sessions(private val db: Database, private val clock: Clock, settings: Set
     private val jdbc = db.jdbc
     private val lifetime = Duration.ofDays(settings.sessionDays).toMillis()
 
-    fun begin(user: String, device: String): NewKey {
+    /**
+     * Null if the [user] got another password, was disabled or was deleted since they were looked up: checking a password takes a while,
+     * and a session must not begin after an administrator has ended them all. Whoever comes last waits for the other at the update.
+     */
+    fun begin(user: User, device: String): NewKey? {
         val key = Keys.new(Keys.SESSION)
         val now = clock.millis()
-        db.write {
+        val same = db.write {
+            val rows = jdbc.update(
+                "UPDATE app_user SET disabled = disabled WHERE id = ? AND disabled = ? AND COALESCE(password_hash, '') = ?",
+                user.id, false, user.passwordHash.orEmpty(),
+            )
+            if (rows == 0) return@write false
             jdbc.update(
                 "INSERT INTO session (id, user_id, key_hash, device, signed_in_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                UUID.randomUUID().toString(), user, Keys.hash(key), device, now, now, now + lifetime,
+                UUID.randomUUID().toString(), user.id, Keys.hash(key), device, now, now, now + lifetime,
             )
             jdbc.update(
                 "DELETE FROM session WHERE user_id = ? AND id NOT IN (SELECT id FROM session WHERE user_id = ? ORDER BY last_used_at DESC, id LIMIT $MOST)",
-                user, user,
+                user.id, user.id,
             )
+            true
         }
-        return NewKey(key, now + lifetime)
+        return if (same) NewKey(key, now + lifetime) else null
     }
 
     fun find(key: String): SignedIn? {
@@ -76,8 +86,11 @@ class Sessions(private val db: Database, private val clock: Clock, settings: Set
     /** The user is part of the question, so that nobody can end another one's session. */
     fun end(user: String, session: String): Boolean = jdbc.update("DELETE FROM session WHERE id = ? AND user_id = ?", session, user) > 0
 
-    fun endOthers(user: String, except: String) {
+    /** Also a new key for this session that isn't used yet: somebody else with a copy of the old key can have asked for it. */
+    fun endOthers(user: String, except: String) = db.write {
         jdbc.update("DELETE FROM session WHERE user_id = ? AND id <> ?", user, except)
+        jdbc.update("UPDATE session SET next_hash = NULL WHERE id = ?", except)
+        Unit
     }
 
     fun forgetExpired() {

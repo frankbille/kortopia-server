@@ -117,7 +117,7 @@ class ReadingTest {
 
     @Test
     fun `refuses cursors, limits and languages that are wrong`() {
-        for (query in listOf("cursor=nonsense", "limit=0", "limit=50001", "limit=many", "language=EN", "language=en%27")) {
+        for (query in listOf("cursor=nonsense", "limit=0", "limit=10001", "limit=many", "language=EN", "language=en%27")) {
             for (feed in listOf("cards", "prices")) {
                 assertThat(user.get("/changes/$feed?$query").status).describedAs("$feed $query").isEqualTo(400)
             }
