@@ -29,6 +29,9 @@ class FakeProvider : AutoCloseable {
     var signer: (JWTClaimsSet) -> String = { sign(it, key) }
     var changed: (JWTClaimsSet.Builder) -> Unit = {}
     val received = mutableListOf<Map<String, String>>()
+
+    /** The scopes the server asked for the last time. */
+    var scopes = emptyList<String>()
     private var nonce = ""
     private var challenge = ""
 
@@ -62,6 +65,7 @@ class FakeProvider : AutoCloseable {
         check(authorize.startsWith("$issuer/authorize?")) { authorize }
         val query = parse(authorize.substringAfter('?'))
         check(query["client_id"] == CLIENT && query["response_type"] == "code" && query["code_challenge_method"] == "S256") { authorize }
+        scopes = query["scope"]!!.split(' ')
         nonce = query["nonce"]!!
         challenge = query["code_challenge"]!!
         return mapOf("code" to CODE, "state" to query["state"]!!)

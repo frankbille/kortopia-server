@@ -29,6 +29,7 @@ import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
 import dk.frankbille.kortopia.server.web.notFound
 import org.slf4j.LoggerFactory
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import java.net.URI
@@ -38,8 +39,30 @@ import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/** Who somebody is, according to a provider that has been asked. */
-data class Person(val provider: String, val issuer: String, val subject: String, val email: String?, val emailVerified: Boolean, val name: String?)
+/**
+ * Who somebody is, according to a provider that has been asked.
+ *
+ * @property inUsersGroup may they use the app? Null when no group decides that
+ */
+data class Person(
+    val provider: String, val issuer: String, val subject: String, val email: String?, val emailVerified: Boolean, val name: String?,
+    val inUsersGroup: Boolean? = null,
+)
+
+/** Where the browser goes when it comes back from the provider. */
+sealed interface Back {
+    /** To the app's own address. */
+    class ToApp(val url: URI) : Back
+
+    /** Signed in to the backoffice, with this key. */
+    class ToBackoffice(val key: String) : Back
+
+    /** Back to the backoffice's sign-in page, which says why. */
+    class NotToBackoffice(val problem: SignInProblem) : Back
+}
+
+/** Why somebody didn't get into the backoffice. The name in small letters is in the address of the page, and nothing else is. */
+enum class SignInProblem { CANCELLED, FAILED, AGAIN, NOT_ADMINISTRATOR, NO_GROUPS, ENDED }
 
 /**
  * Signing in with OpenID Connect. The browser goes app -> server -> provider -> server -> app, and the app gets a code that is good for one use, for two minutes,
@@ -47,15 +70,30 @@ data class Person(val provider: String, val issuer: String, val subject: String,
  *
  * What protects each step: `state` (the answer belongs to an attempt we began), a cookie (it is the same browser), PKCE towards the provider,
  * `nonce` (the token was made for this attempt), an address of its own for each provider (an answer can't come from another one), and PKCE again towards the app.
+ *
+ * The backoffice uses the same client at the provider, and so the same address to come back to. What was begun for one can't be finished as the other: the attempt
+ * says which it is, each has its own cookie, and an attempt for the backoffice never gets a code that the app's [finish] could take. It ends with the
+ * backoffice's own cookie in the same browser instead.
+ *
+ * The groups are read each time somebody comes back, whatever they came for. What they say about the app and about the backoffice counts at once, for both.
  */
 @Component
-class Providers(private val settings: Settings, private val db: Database, private val clock: Clock) {
+class Providers(
+    private val settings: Settings, private val db: Database, private val clock: Clock, private val membership: Membership, private val backoffice: BackofficeSessions,
+) {
     class Start(val url: URI, val browser: String)
 
     private val jdbc = db.jdbc
     private val found = ConcurrentHashMap<String, Pair<OIDCProviderMetadata, Long>>()
 
-    fun start(id: String, challenge: String, appState: String): Start {
+    fun start(id: String, challenge: String, appState: String): Start = start(id, challenge, appState, forBackoffice = false)
+
+    fun startBackoffice(id: String): Start {
+        if (id !in settings.backofficeProviders) throw notFound("There is no such provider")
+        return start(id, "", "", forBackoffice = true)
+    }
+
+    private fun start(id: String, challenge: String, appState: String, forBackoffice: Boolean): Start {
         val provider = provider(id)
         val metadata = metadata(id)
         val state = Keys.new()
@@ -63,57 +101,111 @@ class Providers(private val settings: Settings, private val db: Database, privat
         val nonce = Nonce()
         val verifier = CodeVerifier()
         jdbc.update(
-            """INSERT INTO oidc_attempt (state_hash, provider, nonce, verifier, browser_hash, app_challenge, app_state, expires_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            Keys.hash(state), id, nonce.value, verifier.value, Keys.hash(browser), challenge, appState, clock.millis() + AT_PROVIDER.toMillis(),
+            """INSERT INTO oidc_attempt (state_hash, provider, nonce, verifier, browser_hash, app_challenge, app_state, expires_at, backoffice)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            Keys.hash(state), id, nonce.value, verifier.value, Keys.hash(browser), challenge, appState, clock.millis() + AT_PROVIDER.toMillis(), forBackoffice,
         )
-        val url = AuthenticationRequest.Builder(ResponseType.CODE, Scope("openid", "email", "profile"), ClientID(provider.clientId), callback(id))
+        val scope = Scope("openid", "email", "profile").apply { if (provider.asksForGroups) add(provider.scopeOfGroups) }
+        val url = AuthenticationRequest.Builder(ResponseType.CODE, scope, ClientID(provider.clientId), callback(id))
             .endpointURI(metadata.authorizationEndpointURI).state(State(state)).nonce(nonce)
             .codeChallenge(verifier, CodeChallengeMethod.S256).build().toURI()
         return Start(url, browser)
     }
 
-    private class Attempt(val nonce: String, val verifier: String, val browserHash: String, val appState: String)
+    private class Attempt(val nonce: String, val verifier: String, val browserHash: String, val appState: String, val forBackoffice: Boolean)
 
-    /** The provider has sent the user back. Returns the app's address with a code, or with an error. */
-    fun callback(id: String, state: String?, code: String?, error: String?, issuer: String?, browser: String?): URI {
+    /**
+     * The provider has sent the user back.
+     *
+     * @param appBrowser from the cookie of a sign-in that was begun for the app
+     * @param backofficeBrowser the same for the backoffice
+     */
+    fun callback(id: String, state: String?, code: String?, error: String?, issuer: String?, appBrowser: String?, backofficeBrowser: String?): Back {
         provider(id)
         val stateHash = Keys.hash(state ?: throw unknownAttempt())
         val attempt = jdbc.query(
             "SELECT * FROM oidc_attempt WHERE state_hash = ? AND provider = ? AND code_hash IS NULL AND expires_at > ?",
-            { rs, _ -> Attempt(rs.getString("nonce"), rs.getString("verifier"), rs.getString("browser_hash"), rs.getString("app_state")) },
+            { rs, _ -> Attempt(rs.getString("nonce"), rs.getString("verifier"), rs.getString("browser_hash"), rs.getString("app_state"), rs.getBoolean("backoffice")) },
             stateHash, id, clock.millis(),
         ).firstOrNull() ?: throw unknownAttempt()
+        val browser = if (attempt.forBackoffice) backofficeBrowser else appBrowser
         if (browser == null || !Keys.same(Keys.hash(browser), attempt.browserHash)) throw unknownAttempt()
+        return if (attempt.forBackoffice) toBackoffice(id, stateHash, attempt, code, error, issuer) else Back.ToApp(toApp(id, stateHash, attempt, code, error, issuer))
+    }
+
+    private fun toApp(id: String, stateHash: String, attempt: Attempt, code: String?, error: String?, issuer: String?): URI {
         if (code == null || error != null || (issuer != null && issuer != metadata(id).issuer.value)) {
             jdbc.update("DELETE FROM oidc_attempt WHERE state_hash = ?", stateHash)
             return app("error" to if (error == "access_denied") "cancelled" else "failed", "state" to attempt.appState)
         }
-        val person = try {
-            ask(id, code, attempt.nonce, attempt.verifier)
-        } catch (failure: Exception) {
-            // The reason is for whoever runs the server. It names no person, and never the code or the token.
-            log.warn("Signing in with {} failed: {}", id, failure.javaClass.simpleName + ": " + failure.message?.take(200))
+        val person = askSafely(id, code, attempt)?.let(::judge)?.person
+        if (person == null) {
             jdbc.update("DELETE FROM oidc_attempt WHERE state_hash = ?", stateHash)
             return app("error" to "failed", "state" to attempt.appState)
         }
         val ours = Keys.new()
         val saved = jdbc.update(
-            """UPDATE oidc_attempt SET code_hash = ?, issuer = ?, subject = ?, email = ?, email_verified = ?, preferred_name = ?, expires_at = ?
-               WHERE state_hash = ? AND code_hash IS NULL""",
-            Keys.hash(ours), person.issuer, person.subject, person.email, person.emailVerified, person.name, clock.millis() + AT_APP.toMillis(), stateHash,
+            """UPDATE oidc_attempt SET code_hash = ?, issuer = ?, subject = ?, email = ?, email_verified = ?, preferred_name = ?, in_users_group = ?, expires_at = ?
+               WHERE state_hash = ? AND code_hash IS NULL AND backoffice = FALSE""",
+            Keys.hash(ours), person.issuer, person.subject, person.email, person.emailVerified, person.name, person.inUsersGroup, clock.millis() + AT_APP.toMillis(), stateHash,
         )
         if (saved != 1) throw unknownAttempt()
         return app("code" to ours, "state" to attempt.appState)
+    }
+
+    private fun toBackoffice(id: String, stateHash: String, attempt: Attempt, code: String?, error: String?, issuer: String?): Back {
+        // Used up before anything else, so that it can't be used twice at the same time.
+        if (jdbc.update("DELETE FROM oidc_attempt WHERE state_hash = ? AND backoffice = TRUE", stateHash) != 1) throw unknownAttempt()
+        if (code == null || error != null) return Back.NotToBackoffice(if (error == "access_denied") SignInProblem.CANCELLED else SignInProblem.FAILED)
+        val group = settings.backofficeProviders[id]?.adminsGroup ?: return Back.NotToBackoffice(SignInProblem.FAILED)
+        val told = askSafely(id, code, attempt, issuer)?.let(::judge) ?: return Back.NotToBackoffice(SignInProblem.FAILED)
+        return when {
+            told.groups == null -> Back.NotToBackoffice(SignInProblem.NO_GROUPS)
+            group !in told.groups -> Back.NotToBackoffice(SignInProblem.NOT_ADMINISTRATOR)
+            else -> Back.ToBackoffice(backoffice.begin(told.person, group))
+        }
+    }
+
+    /** @property groups null when they weren't asked for, or when the provider said nothing about them */
+    private class Told(val person: Person, val groups: Set<String>?)
+
+    /** What the groups mean, for the one who signs in and for where they are signed in already. */
+    private fun judge(told: Told): Told {
+        val provider = provider(told.person.provider)
+        if (provider.asksForGroups && told.groups == null) {
+            log.warn(
+                "{} said nothing about groups: there is no claim '{}'. Does it know the scope '{}', and did the person allow it?",
+                told.person.provider, provider.claimOfGroups, provider.scopeOfGroups,
+            )
+        }
+        val mayUse = if (provider.usersGroup.isBlank()) null else told.groups?.contains(provider.usersGroup) ?: false
+        when {
+            mayUse != false -> membership.confirm(told.person)
+            told.groups != null -> membership.refuse(told.person) // not when nothing was said: that is no reason to end the others
+        }
+        if (told.groups != null && provider.adminsGroup !in told.groups) backoffice.endAll(told.person)
+        return Told(told.person.copy(inUsersGroup = mayUse), told.groups)
+    }
+
+    /** Null if the provider's answer isn't right. The reason is for whoever runs the server: it names no person, and never the code or the token. */
+    private fun askSafely(id: String, code: String, attempt: Attempt, issuer: String? = null): Told? = try {
+        check(issuer == null || issuer == metadata(id).issuer.value) { "the answer is from another issuer" }
+        ask(id, code, attempt.nonce, attempt.verifier)
+    } catch (failure: Exception) {
+        log.warn("Signing in with {} failed: {}", id, failure.javaClass.simpleName + ": " + failure.message?.take(200))
+        null
     }
 
     /** The code is used up by the first try, right or wrong. */
     fun finish(code: String, verifier: String): Person {
         val now = clock.millis()
         val (challenge, person) = jdbc.query(
-            """DELETE FROM oidc_attempt WHERE code_hash = ? AND expires_at > ?
-               RETURNING app_challenge, provider, issuer, subject, email, email_verified, preferred_name""",
-            { rs, _ -> rs.getString(1) to Person(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getString(7)) },
+            """DELETE FROM oidc_attempt WHERE code_hash = ? AND expires_at > ? AND backoffice = FALSE
+               RETURNING app_challenge, provider, issuer, subject, email, email_verified, preferred_name, in_users_group""",
+            { rs, _ ->
+                val inGroup = rs.getBoolean(8).takeIf { !rs.wasNull() }
+                rs.getString(1) to Person(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getString(7), inGroup)
+            },
             Keys.hash(code), now,
         ).firstOrNull() ?: throw badCode()
         if (!Keys.same(Keys.hash(verifier), challenge)) throw badCode() // hash() is what PKCE's S256 is
@@ -124,8 +216,20 @@ class Providers(private val settings: Settings, private val db: Database, privat
      * The user of a person: the one they are known as already, else the one an administrator made for their email.
      * An email is only believed when the provider has verified it **and** an administrator wrote it on the user. If users could write it themselves,
      * somebody could put your email on theirs and wait for you to sign in to it. An administrator is never found by email.
+     *
+     * Where a group decides who may use the app, those in it get a user the first time, and nobody else gets in.
      */
-    fun userOf(person: Person, users: Users): User = db.write {
+    fun userOf(person: Person, users: Users): User {
+        if (person.inUsersGroup == false) throw notInGroup()
+        return try {
+            findOrMake(person, users)
+        } catch (error: Exception) {
+            // Two devices can come for the first time together. The one that was too late finds what the other made.
+            if (error is DuplicateKeyException || (error is ApiException && error.code == "taken")) findOrMake(person, users) else throw error
+        }
+    }
+
+    private fun findOrMake(person: Person, users: Users): User = db.write {
         jdbc.query(
             "SELECT u.* FROM app_user u JOIN identity i ON i.user_id = u.id WHERE i.issuer = ? AND i.subject = ?", Users.row, person.issuer, person.subject,
         ).firstOrNull()?.let { return@write if (it.disabled) throw noUser() else it }
@@ -135,7 +239,7 @@ class Providers(private val settings: Settings, private val db: Database, privat
             add(known.id, person)
             return@write known
         }
-        if (!settings.signUp) throw noUser()
+        if (!settings.signUp && person.inUsersGroup != true) throw noUser()
         // Without an email that already belongs to somebody: this is then another user.
         val new = users.create(freeName(person, users), email.takeIf { known == null }, null, administrator = false, emailTrusted = false)
         add(new.id, person)
@@ -144,6 +248,7 @@ class Providers(private val settings: Settings, private val db: Database, privat
 
     /** Asked for by the user, who is signed in. */
     fun link(user: String, person: Person) = db.write {
+        if (person.inUsersGroup == false) throw notInGroup()
         val owner = jdbc.query("SELECT user_id FROM identity WHERE issuer = ? AND subject = ?", { rs, _ -> rs.getString(1) }, person.issuer, person.subject).firstOrNull()
         if (owner == null) add(user, person)
         else if (owner != user) throw ApiException(HttpStatus.CONFLICT, "taken", "Another user signs in with that")
@@ -151,8 +256,9 @@ class Providers(private val settings: Settings, private val db: Database, privat
 
     fun unlink(user: String, identity: String) = db.write {
         jdbc.update("UPDATE app_user SET portfolio_rev = portfolio_rev WHERE id = ?", user) // one at a time for each user
-        val others = jdbc.query("SELECT id FROM identity WHERE user_id = ?", { rs, _ -> rs.getString(1) }, user)
-        if (identity !in others) throw notFound("There is no such provider on this user")
+        val others = jdbc.query("SELECT id, issuer FROM identity WHERE user_id = ?", { rs, _ -> rs.getString(1) to rs.getString(2) }, user).toMap()
+        val issuer = others[identity] ?: throw notFound("There is no such provider on this user")
+        if (membership.decides(user, issuer)) throw ApiException(HttpStatus.CONFLICT, "provider_decides", "This provider decides whether you may use the server")
         val password = jdbc.query("SELECT password_hash FROM app_user WHERE id = ?", { rs, _ -> rs.getString(1) ?: "" }, user).first()
         if (others.size == 1 && password.isEmpty()) throw ApiException(HttpStatus.CONFLICT, "last_way_in", "Set a password first")
         jdbc.update("DELETE FROM identity WHERE id = ? AND user_id = ?", identity, user)
@@ -167,8 +273,8 @@ class Providers(private val settings: Settings, private val db: Database, privat
 
     private fun add(user: String, person: Person) {
         jdbc.update(
-            "INSERT INTO identity (id, user_id, issuer, subject, provider, email, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            UUID.randomUUID().toString(), user, person.issuer, person.subject, person.provider, person.email, clock.millis(),
+            "INSERT INTO identity (id, user_id, issuer, subject, provider, email, created_at, confirmed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            UUID.randomUUID().toString(), user, person.issuer, person.subject, person.provider, person.email, clock.millis(), clock.millis(),
         )
     }
 
@@ -179,7 +285,7 @@ class Providers(private val settings: Settings, private val db: Database, privat
     }
 
     /** Swaps the provider's code for a token, and checks it: signature, issuer, that it is for us, its time and the nonce. */
-    private fun ask(id: String, code: String, nonce: String, verifier: String): Person {
+    private fun ask(id: String, code: String, nonce: String, verifier: String): Told {
         val provider = provider(id)
         val metadata = metadata(id)
         val client = ClientID(provider.clientId)
@@ -201,17 +307,28 @@ class Providers(private val settings: Settings, private val db: Database, privat
         var email = claims.getStringClaim("email")
         var verified = claims.getClaim("email_verified") == true
         var name = claims.getStringClaim("preferred_username")
-        if (email == null && metadata.userInfoEndpointURI != null) {
+        var groups = if (provider.asksForGroups) groups(claims.getClaim(provider.claimOfGroups)) else null
+        if ((email == null || (provider.asksForGroups && groups == null)) && metadata.userInfoEndpointURI != null) {
             // Some providers only tell it here.
             val more = UserInfoResponse.parse(UserInfoRequest(metadata.userInfoEndpointURI, tokens.accessToken).toHTTPRequest().limited().send())
             val info = if (more.indicatesSuccess()) more.toSuccessResponse().userInfo else null
             if (info != null && info.subject == claims.subject) {
-                email = info.emailAddress
-                verified = info.getClaim("email_verified") == true
+                if (email == null) {
+                    email = info.emailAddress
+                    verified = info.getClaim("email_verified") == true
+                }
                 name = name ?: info.preferredUsername
+                if (provider.asksForGroups) groups = groups ?: groups(info.getClaim(provider.claimOfGroups))
             }
         }
-        return Person(id, metadata.issuer.value, claims.subject.value, email?.take(254), email != null && verified, name)
+        return Told(Person(id, metadata.issuer.value, claims.subject.value, email?.take(254), email != null && verified, name), groups)
+    }
+
+    /** A list of names, or one name. A name is never taken apart, as it can have spaces and commas. Null if it is something else, or nothing. */
+    private fun groups(claim: Any?): Set<String>? = when (claim) {
+        is Collection<*> -> claim.filterIsInstance<String>().toSet()
+        is String -> setOf(claim)
+        else -> null
     }
 
     private fun provider(id: String) = settings.providers[id] ?: throw notFound("There is no such provider")
@@ -243,6 +360,7 @@ class Providers(private val settings: Settings, private val db: Database, privat
     private fun unknownAttempt() = invalid("This sign-in wasn't begun here, or it took too long. Begin again in the app")
     private fun badCode() = ApiException(HttpStatus.BAD_REQUEST, "bad_code", "The code is wrong, used or too old. Begin again")
     private fun noUser() = ApiException(HttpStatus.FORBIDDEN, "no_user", "There is no user for you on this server. Ask its administrator")
+    private fun notInGroup() = ApiException(HttpStatus.FORBIDDEN, "not_in_group", "You don't have access to this server. Ask the one who runs it")
 
     private companion object {
         val log = LoggerFactory.getLogger(Providers::class.java)!!

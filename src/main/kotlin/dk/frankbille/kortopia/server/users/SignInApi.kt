@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.net.URI
 import java.time.Duration
 
 data class SignIn(val login: String, val password: String, val device: String)
@@ -35,6 +36,7 @@ class SignInApi(
     private val attempts: Attempts,
     private val providers: Providers,
     private val settings: Settings,
+    private val cookies: BackofficeCookies,
 ) {
     @PostMapping("/sign-in")
     fun signIn(@RequestBody body: SignIn, request: HttpServletRequest): SessionAnswer {
@@ -60,7 +62,7 @@ class SignInApi(
 
     @PostMapping("/renew")
     fun renew(@AuthenticationPrincipal me: SignedIn): SessionAnswer {
-        val key = sessions.renew(me.sessionId)
+        val key = sessions.renew(me)
         return SessionAnswer(key.key, key.expiresAt, users.me(me))
     }
 
@@ -82,10 +84,23 @@ class SignInApi(
     @GetMapping("/oidc/{provider}/callback")
     fun callback(
         @PathVariable provider: String, @RequestParam state: String?, @RequestParam code: String?, @RequestParam error: String?, @RequestParam iss: String?,
-        @CookieValue(COOKIE) browser: String?,
+        @CookieValue(COOKIE) browser: String?, request: HttpServletRequest,
     ): ResponseEntity<Unit> {
-        val app = providers.callback(provider, state, code, error, iss, browser)
-        return ResponseEntity.status(HttpStatus.FOUND).location(app).header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build()
+        val backoffice = cookies.signIn.read(request)
+        val back = try {
+            providers.callback(provider, state, code, error, iss, browser, backoffice)
+        } catch (error: ApiException) {
+            // Somebody who can only have come from the backoffice gets its page, and not an answer for programs.
+            if (error.status != HttpStatus.BAD_REQUEST || backoffice == null || browser != null) throw error
+            Back.NotToBackoffice(SignInProblem.AGAIN)
+        }
+        val answer = ResponseEntity.status(HttpStatus.FOUND)
+        // Nowhere else than to the app's address in the settings, or to these two pages of our own.
+        return when (back) {
+            is Back.ToApp -> answer.location(back.url).header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
+            is Back.ToBackoffice -> answer.location(URI(BACKOFFICE)).header(HttpHeaders.SET_COOKIE, cookies.signIn.clear(), cookies.session.write(back.key, BackofficeSessions.LASTS))
+            is Back.NotToBackoffice -> answer.location(signInPage(back.problem)).header(HttpHeaders.SET_COOKIE, cookies.signIn.clear())
+        }.build()
     }
 
     @PostMapping("/oidc/finish")
@@ -101,7 +116,7 @@ class SignInApi(
     }
 
     private fun cookie(value: String, age: Duration): String = ResponseCookie.from(COOKIE, value).path("/api/v1/auth/oidc").httpOnly(true)
-        .secure(settings.publicUrl.startsWith("https:")).sameSite("Lax").maxAge(age).build().toString() // Lax: the provider's page sends the browser back here
+        .secure(settings.isHttps).sameSite("Lax").maxAge(age).build().toString() // Lax: the provider's page sends the browser back here
 
     private fun checkDevice(device: String) {
         if (device.isBlank() || device.length > 100) throw invalid("The device needs a name of at most 100 characters")

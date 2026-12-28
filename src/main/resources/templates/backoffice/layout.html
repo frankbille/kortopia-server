@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, content)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title th:text="${title} + ' · Kortopia'">Kortopia</title>
+  <link rel="stylesheet" th:href="${style}">
+</head>
+<body>
+<header class="top" th:if="${me != null}">
+  <a class="name" href="/backoffice">Kortopia</a>
+  <nav aria-label="Pages">
+    <a th:each="item : ${menu}" th:href="${item.address}" th:text="${item.title}" th:attr="aria-current=${item.here ? 'page' : null}">Page</a>
+  </nav>
+  <form class="me" method="post" th:action="@{/backoffice/sign-out}">
+    <span th:text="${me.name}">mira</span>
+    <button type="submit">Sign out</button>
+  </form>
+</header>
+<main th:replace="${content}">Content</main>
+</body>
+</html>

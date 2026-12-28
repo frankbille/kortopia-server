@@ -9,6 +9,7 @@ object Keys {
     /** The beginning tells what a key is for, and lets tools that look for leaked keys find it. */
     const val SESSION = "kps_"
     const val SYNC = "kpk_"
+    const val BACKOFFICE = "kpb_"
 
     private val random = SecureRandom()
 
