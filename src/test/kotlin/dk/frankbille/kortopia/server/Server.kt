@@ -10,6 +10,7 @@ import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Primary
+import org.springframework.jdbc.datasource.DriverManagerDataSource
 import org.testcontainers.postgresql.PostgreSQLContainer
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -25,6 +26,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
+import javax.sql.DataSource
 
 /** Time stands still, until a test moves it. */
 class TestClock : Clock() {
@@ -47,8 +49,13 @@ class TestBeans {
     fun testClock() = TestClock()
 }
 
-/** The whole server with a database of its own, on SQLite or PostgreSQL as `KORTOPIA_TEST_DB` says. Tests talk to it over HTTP, as the app does. */
-class Server(vararg settings: String) : AutoCloseable {
+/**
+ * The whole server with a database of its own, on SQLite or PostgreSQL as `KORTOPIA_TEST_DB` says. Tests talk to it over HTTP, as the app does.
+ *
+ * @param prepare is run on the empty database before the server starts, as to fill it as an older version left it
+ */
+class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) : AutoCloseable {
+    private val dataDir = Files.createTempDirectory("kortopia-test")
     private val databaseSettings: Array<String> = if (!POSTGRES) emptyArray() else {
         val name = "test${databases.incrementAndGet()}"
         postgres.createConnection("").use { it.createStatement().execute("CREATE DATABASE $name") }
@@ -57,10 +64,18 @@ class Server(vararg settings: String) : AutoCloseable {
             "--kortopia.db.user=${postgres.username}", "--kortopia.db.password=${postgres.password}",
         )
     }
-    val context: ConfigurableApplicationContext = SpringApplicationBuilder(Application::class.java).run(
-        "--server.port=0", "--kortopia.data-dir=${Files.createTempDirectory("kortopia-test")}",
-        "--kortopia.admin.username=$ADMIN", "--kortopia.admin.password=$PASSWORD", *databaseSettings, *settings,
-    )
+    val context: ConfigurableApplicationContext = run {
+        if (prepare != null) {
+            prepare(
+                if (!POSTGRES) DriverManagerDataSource("jdbc:sqlite:${dataDir.resolve("kortopia.db")}")
+                else DriverManagerDataSource(databaseSettings.first().substringAfter('='), postgres.username, postgres.password),
+            )
+        }
+        SpringApplicationBuilder(Application::class.java).run(
+            "--server.port=0", "--kortopia.data-dir=$dataDir",
+            "--kortopia.admin.username=$ADMIN", "--kortopia.admin.password=$PASSWORD", *databaseSettings, *settings,
+        )
+    }
     val port = context.environment.getProperty("local.server.port")!!.toInt()
     val clock = bean<TestClock>()
     val db = bean<Database>()
