@@ -107,15 +107,8 @@ def move():
 
 
 def sqlite(code, *arguments):
-    """Python on the database file, beside the server."""
+    """Python on the database file. Only while the server is stopped: SQLite is slower for it afterwards when another container had the file open."""
     return sh("docker", "run", "--rm", "--user", "10001:10001", "-v", VOLUME + ":/data", "python:3-alpine", "python", "-c", "import sqlite3,os,sys; c=sqlite3.connect('/data/kortopia.db', timeout=60); " + code, *arguments)
-
-
-def execute(*statements):
-    if KIND == "postgres":
-        sh("docker", "exec", DB, "psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", *(part for statement in statements for part in ("-c", statement)))
-    else:
-        sqlite("[c.execute(s) for s in sys.argv[1:]]; c.commit()", *statements)
 
 
 def fill(held):
@@ -126,8 +119,9 @@ def fill(held):
     if first < year: ranges.append((first, year - 1, "WHERE s.card_id IN (%s)" % ",".join(f"'{card['id']}'" for card in held)))
     if KIND == "postgres":
         inserts = [f"INSERT INTO price_point SELECT s.id, d.day, {amount}, {amount} / 2 FROM generate_series({a}, {b}) d(day) CROSS JOIN price_series s {where}" for a, b, where in ranges]
-        execute("SET session_replication_role = replica", "ALTER TABLE price_point DROP CONSTRAINT price_point_pkey", *inserts,
+        statements = ("SET session_replication_role = replica", "ALTER TABLE price_point DROP CONSTRAINT price_point_pkey", *inserts,
                 "SET maintenance_work_mem = '1GB'", "ALTER TABLE price_point ADD PRIMARY KEY (series_id, day)", "VACUUM ANALYZE price_point")
+        sh("docker", "exec", DB, "psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", *(part for statement in statements for part in ("-c", statement)))
         out = sh("docker", "exec", DB, "psql", "-At", "-U", "kortopia", "-c", "SELECT count(*), pg_total_relation_size('price_point') FROM price_point")
         rows, size = map(int, out.strip().split("|"))
     else:
@@ -196,7 +190,8 @@ try:
     mine, seconds, _, size = call("POST", "/portfolio/sync", {"changes": copies}, admin)
     report("Move a portfolio of 1,000 copies up", seconds, size)
     def held_on(last, count): return lambda days: any(d["day"] == last and d["copies"] == count for d in days)
-    wait_values(admin, there=held_on(day(-1), 1000))
+    seconds, days = wait_values(admin, there=held_on(day(-1), 1000))
+    report(f"The value of every day after that, 1,000 copies and {DAYS:,} days", seconds, note=f"{len(days):,} days")
     _, seconds, size, _ = call("POST", "/portfolio/sync", {"changes": []}, admin)
     report("Get it on a new phone", seconds, size)
     # Along the way, 50 copies became another version and 30 were removed.
@@ -208,13 +203,6 @@ try:
     mine = call("POST", "/portfolio/sync", {"changes": alterations, "cursor": mine["cursor"]}, admin)[0]
     assert not mine["refused"] and len(alterations) == 80, mine["refused"]
     wait_values(admin, there=held_on(day(-1), 970))
-    # From nothing: the days are taken away, and said to be worked out. A change to the portfolio that changes no value wakes the server.
-    cursor = all_values(admin)[3]
-    execute("DELETE FROM portfolio_value", "UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1")
-    begin = time.perf_counter()
-    mine = call("POST", "/portfolio/sync", {"changes": [{"id": str(uuid.uuid4()), "type": "change", "copy": copies[-1]["copy"], "condition": "worn"}], "cursor": mine["cursor"]}, admin)[0]
-    days = wait_values(admin, cursor)[1]
-    report(f"The value of every day, worked out from nothing, 1,000 copies and {DAYS:,} days", time.perf_counter() - begin, note=f"{len(days):,} days")
     days, seconds, size, cursor = all_values(admin)
     report("A phone's first sync: the value of all days", seconds, size, f"{len(days):,} days")
     move()
