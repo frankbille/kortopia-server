@@ -121,7 +121,7 @@ CREATE TABLE session (
     last_used_at BIGINT NOT NULL,
     expires_at   BIGINT NOT NULL
 );
-CREATE INDEX session_user ON session (user_id);
+CREATE INDEX session_of_user ON session (user_id);
 
 CREATE TABLE identity (
     id         TEXT PRIMARY KEY,
@@ -133,7 +133,7 @@ CREATE TABLE identity (
     created_at BIGINT NOT NULL,
     UNIQUE (issuer, subject)
 );
-CREATE INDEX identity_user ON identity (user_id);
+CREATE INDEX identity_of_user ON identity (user_id);
 
 -- A sign-in at a provider that has been started, and then the code the app swaps for a session.
 CREATE TABLE oidc_attempt (
