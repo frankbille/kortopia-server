@@ -72,11 +72,11 @@ fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").dige
 fun weakEtag(vararg parts: Any): String = "W/\"${sha256(parts.joinToString("|").toByteArray()).take(20)}\""
 
 private val LANGUAGE = Regex("[a-z]{2,3}(-[a-z0-9]{2,8})*")
-private val ID = Regex("[a-z]{2,3}(-[a-z0-9]{2,8})*/[^/\\s\\p{Z}\\p{Cc}\\p{Cs}]{1,100}")
+private val ID = Regex("[a-z]{2,3}(-[a-z0-9]{2,8})*/(?!\\.{1,2}$)[^/;\\\\\\s\\p{Z}\\p{Cc}\\p{Cs}]{1,100}")
 
 fun isLanguage(text: String): Boolean = text.length <= 120 && LANGUAGE.matches(text)
 
-/** A card or set id, as `CardId` in the contract. */
+/** A card or set id, as `CardId` in the contract. It must be possible to ask for it by its address. */
 fun isId(text: String): Boolean = text.length <= 120 && ID.matches(text)
 
 /** The languages that were asked for, each once and in the same order every time. Empty means all. */

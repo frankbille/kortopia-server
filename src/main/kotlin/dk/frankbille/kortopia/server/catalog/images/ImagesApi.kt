@@ -59,7 +59,7 @@ internal class ImagesApi(private val db: Database, private val store: ImageStore
                 { rs, _ -> ImageLine(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4)) },
                 card, card, size,
             )
-            page.forEach { out.write(json.writeValueAsString(it)); out.write("\n") }
+            page.filter { store.exists(it.sha256) }.forEach { out.write(json.writeValueAsString(it)); out.write("\n") }
             val last = page.lastOrNull() ?: break
             card = last.card
             size = last.size

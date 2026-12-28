@@ -18,7 +18,7 @@ import java.util.zip.ZipException
 /** One line of a delivery. [text] is missing when it was [tooLong], or isn't UTF-8. */
 class Line(val number: Int, val text: String?, val tooLong: Boolean)
 
-data class Limits(val bytes: Long = 1L shl 30, val line: Int = 256 * 1024, val lines: Int = 2_000_000)
+data class Limits(val bytes: Long = 1L shl 30, val line: Int = 256 * 1024, val lines: Int = 500_000)
 
 /**
  * The body of a delivery, received whole before anything is done with it: a slow sender must not hold up others who write.

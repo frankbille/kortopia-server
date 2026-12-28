@@ -142,7 +142,8 @@ class DeliveryTest {
         fun bad(vararg more: Pair<String, Any?>) = card("en/mh-900", "en/mh") + more
         val wrong: List<Any> = listOf(
             "not json", "[1]", "null", """{"id":"en/mh-900","removed":true} {}""", """{"id":"en/mh-900","id":"en/mh-901","removed":true}""",
-            bad("colour" to "green"), bad("id" to "en/mh 900"), bad("id" to "EN/mh-900"), bad("id" to "en/a/b"), bad("name" to ""),
+            bad("colour" to "green"), bad("id" to "en/mh 900"), bad("id" to "EN/mh-900"), bad("id" to "en/a/b"), bad("id" to "en/.."), bad("id" to "en/a;b"), bad("id" to "en/a\\b"),
+            bad("name" to ""),
             bad("name" to 7), bad("number" to "n".repeat(31)), bad("position" to 1.5), bad("position" to "1"), bad("position" to -1),
             bad("versions" to listOf("v".repeat(101))), bad("versions" to listOf(null)), bad("reprinted" to "yes"),
             bad("references" to listOf(mapOf("source" to "x"))), bad("references" to listOf(mapOf("source" to "x", "id" to "1", "more" to 1))),

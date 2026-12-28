@@ -26,8 +26,8 @@ class Picture(val format: Format, val width: Int, val height: Int)
 /** Reads pictures that came from outside, so it looks before it unpacks. */
 @Component
 class Pictures {
-    // A big picture takes much memory when unpacked, so only a few at a time.
-    private val unpacking = Semaphore(2)
+    // A big picture takes much of the server's small memory when unpacked, so only one at a time.
+    private val unpacking = Semaphore(1)
 
     init {
         ImageIO.setUseCache(false)
@@ -173,7 +173,7 @@ class Pictures {
     companion object {
         const val THUMBNAIL = 240
         const val SMALLEST = 16
-        const val LARGEST = 4000
+        const val LARGEST = 3000
         private val CUT_OFF = Regex("premature|truncated|EOI", RegexOption.IGNORE_CASE)
     }
 }

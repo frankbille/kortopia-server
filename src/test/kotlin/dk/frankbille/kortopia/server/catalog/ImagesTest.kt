@@ -82,6 +82,24 @@ class ImagesTest {
     }
 
     @Test
+    fun `pictures that were lost aren't listed, and come back with the same delivery`() {
+        val large = picture(300, 400)
+        sync.images("large:en/mh-1" to large).saved()
+        val small = fetch("small").bytes
+        val cursor = user.get("/changes/cards")["cursor"].asString()
+        folder.toFile().deleteRecursively()
+
+        assertThat(sync.get("/ingest/images").lines).isEmpty()
+        assertThat(user.get("/images/en/mh-1/large").status).isEqualTo(404)
+        assertThat(sync.images("large:en/mh-1" to large).saved().counts()).containsExactly(0, 0, 1, 0)
+
+        assertThat(fetch("large").bytes).isEqualTo(large)
+        assertThat(fetch("small").bytes).isEqualTo(small)
+        assertThat(sync.get("/ingest/images").lines).hasSize(2)
+        assertThat(user.get("/changes/cards?cursor=$cursor")["cursor"].asString()).isEqualTo(cursor)
+    }
+
+    @Test
     fun `a delivered small picture wins over a made one, whichever comes first`() {
         val large = picture(300, 400)
         val small = picture(150, 200, "jpg", Color.GREEN)
@@ -187,7 +205,7 @@ class ImagesTest {
             LOSSY.copyOf(LOSSY.size / 2) to "not_an_image",
             LOSSLESS.copyOf(LOSSLESS.size / 2) to "not_an_image",
             pngSaying(60_000, 60_000) to "invalid",
-            pngSaying(4001, 20) to "invalid",
+            pngSaying(3001, 20) to "invalid",
             picture(15, 100) to "invalid",
             webpSaying(16_000, 16_000) to "invalid",
         )

@@ -83,9 +83,10 @@ internal class ImageDeliveries(
         val content = read(part)
         val picture = pictures.look(content)
         val image = Image(sha256(content), picture.format.contentType, content.size, picture.width, picture.height, derived = false)
+        val small = images[card to "small"]
+        val thumbnailIsGone = size == "large" && small?.derived == true && !store.exists(small.sha256)
         // What is there already has been unpacked before.
-        if (images[card to size]?.sha256 != image.sha256) {
-            val small = images[card to "small"]
+        if (images[card to size]?.sha256 != image.sha256 || thumbnailIsGone) {
             val thumbnail = pictures.unpack(content, picture.format, thumbnail = size == "large" && small?.derived != false)
             if (thumbnail != null) {
                 val look = pictures.look(thumbnail)
@@ -155,6 +156,9 @@ internal class ImageDeliveries(
             }
             val old = before[new.card to new.size]
             if (old?.sha256 == new.image.sha256) {
+                // Does nothing, unless the file was lost.
+                if (!store.exists(old.sha256)) store.write(old.sha256, prepared.content.getValue(old.sha256)())
+                if (new.size == "large") large.add(new.card)
                 tally.unchanged++
                 continue
             }
@@ -166,7 +170,11 @@ internal class ImageDeliveries(
         for (card in large) {
             val (image, content) = prepared.thumbnails[card] ?: continue
             val old = before[card to "small"]
-            if ((card to "small") in rows || old?.derived == false || old?.sha256 == image.sha256) continue
+            if ((card to "small") in rows || old?.derived == false) continue
+            if (old?.sha256 == image.sha256) {
+                store.write(image.sha256, content)
+                continue
+            }
             put(card, "small", image, content)
         }
         if (rows.isEmpty()) return

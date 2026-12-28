@@ -5,9 +5,6 @@ import dk.frankbille.kortopia.server.Server
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.net.URI
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 
 private val READING = listOf(
     "/changes/cards", "/changes/prices", "/sets", "/sets/en/mh", "/cards/en/mh-1", "/sets/en/mh/prices", "/cards/en/mh-1/prices",
@@ -31,14 +28,6 @@ private fun Client.deliveries() = DELIVERIES.map { send("POST", it, "{}".toByteA
 
 class AccessTest {
     private val server = Server.shared
-
-    /** Without the check against the contract, which doesn't list 403 for these addresses. */
-    private fun status(client: Client, method: String, path: String): Int = Server.http.send(
-        HttpRequest.newBuilder(URI("http://localhost:${server.port}/api/v1$path"))
-            .method(method, HttpRequest.BodyPublishers.ofString("{}"))
-            .header("Content-Type", "application/json").header("Authorization", "Bearer ${client.key}").build(),
-        HttpResponse.BodyHandlers.discarding(),
-    ).statusCode()
 
     @BeforeEach
     fun setUp() {
@@ -69,8 +58,8 @@ class AccessTest {
     fun `the key that delivers can do nothing else`() {
         val sync = server.sync()
 
-        for (path in READING + "/me" + "/admin/users") assertThat(status(sync, "GET", path)).describedAs(path).isEqualTo(403)
-        for (path in LOOKUPS + "/portfolio/sync") assertThat(status(sync, "POST", path)).describedAs(path).isEqualTo(403)
+        for (path in READING + "/me" + "/admin/users") assertThat(sync.get(path).status).describedAs(path).isEqualTo(403)
+        for (path in LOOKUPS + "/portfolio/sync") assertThat(sync.post(path, mapOf("ids" to listOf("en/mh-1"))).status).describedAs(path).isEqualTo(403)
     }
 
     @Test

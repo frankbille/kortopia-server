@@ -37,6 +37,9 @@ internal class ImageStore(settings: Settings) {
         }
     }
 
+    /** A backup can have been restored without its pictures, so a row isn't proof that the file is there. */
+    fun exists(sha256: String): Boolean = Files.exists(path(sha256))
+
     fun open(sha256: String): InputStream? = try {
         Files.newInputStream(path(sha256))
     } catch (e: NoSuchFileException) {
