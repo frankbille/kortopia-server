@@ -1,0 +1,117 @@
+# The API
+
+[`api/openapi.yaml`](../api/openapi.yaml) is the contract, with every field and limit. This is how to use it. Everything here is invented.
+
+- The address begins with `/api/v1`. Send your key as `Authorization: Bearer <key>`. A person's begins with `kps_`, and that of a program that delivers with `kpk_`.
+- Ids are language + "/" + the source's id. In an address, the part after the slash has to be percent-encoded: `en/exu-%3F` is `/cards/en/exu-%253F`.
+- Amounts are in hundredths: `1250` and `EUR` is €12.50. Times are milliseconds since 1970. Days are `2030-06-15`.
+- Ignore fields you don't know. There will be more of them.
+- An error has a `code` that programs can use, and a `detail` for people.
+
+## Delivering cards, prices and pictures
+
+One JSON object on each line, compressed with gzip. Send everything, as often as you like: only what differs is written, and only that reaches the phones.
+
+```sh
+S='Authorization: Bearer kpk_...'
+N='Content-Type: application/x-ndjson'
+
+echo '{"id": "en/moss1", "name": "Moss Hollow", "series": "Hollow", "releaseDate": "2030-03-01", "official": 98}' > sets
+curl https://cards.example.org/api/v1/ingest/sets -H "$S" -H "$N" --data-binary @sets
+
+cat > cards <<EOF
+{"id": "en/moss1-001", "set": "en/moss1", "name": "Pebblit", "number": "001", "printed": "1/98", "position": 1, "versions": ["normal", "reverse"], "references": [{"source": "cardmarket", "id": "1234"}]}
+{"id": "en/moss1-002", "set": "en/moss1", "name": "Fernling", "number": "002", "printed": "2/98", "position": 2, "versions": ["holo"]}
+EOF
+gzip -c cards | curl https://cards.example.org/api/v1/ingest/cards -H "$S" -H "$N" -H 'Content-Encoding: gzip' --data-binary @-
+
+cat > prices <<EOF
+{"card": "en/moss1-001", "version": "normal", "market": 25, "low": 2}
+{"card": "en/moss1-001", "version": "reverse", "market": 110, "low": 40}
+EOF
+gzip -c prices | curl "https://cards.example.org/api/v1/ingest/prices?source=cardmarket&currency=EUR&day=2030-06-15" -H "$S" -H "$N" -H 'Content-Encoding: gzip' --data-binary @-
+
+curl https://cards.example.org/api/v1/ingest/images -H "$S" -F 'large:en/moss1-001=@pebblit.webp' -F 'large:en/moss1-002=@fernling.png'
+```
+
+The order is sets, cards, and then prices and pictures. One card is a delivery with one line.
+
+**The answer** says what happened:
+
+```json
+{"saved": true, "added": 1, "changed": 0, "unchanged": 21438, "removed": 0, "refusedCount": 1,
+ "refused": [{"line": 7, "id": "en/moss1-003", "code": "unknown_set", "detail": "There is no such set in the card's language"}]}
+```
+
+- A line that is refused doesn't stop the others. But if more than 10% are refused, nothing is saved: the status is 422 and `saved` is `false`. With `?strict=true`, one is enough.
+- **A line has everything about the card.** A field that is left out is empty afterwards. A card that isn't mentioned at all stays as it is.
+- **Removing**: `{"id": "en/moss1-002", "removed": true}`. Get the list of what the server has with `GET /ingest/cards`, and compare. A delivery that
+  removes more than 100 is refused, unless the address says how many you mean: `?allowRemovals=250`. It comes back when it is sent again.
+- **Prices** are for one source, currency and day. Send a day again to correct it; other days aren't touched. A line without amounts says that there no longer is a price.
+- **Work out first which price belongs to which version.** What was learned about Cardmarket's file and TCGdex's references is in [DECISIONS.md](DECISIONS.md#what-the-real-sources-look-like).
+- **Pictures**: `GET /ingest/images` lists what the server has, with SHA-256 checksums. Send what is missing or different, up to 200 files and 64 MB at a time. If you have
+  a small one too, send it as `small:<card>`. Otherwise the server makes it from the large one.
+
+## The app
+
+### First time, and every time after
+
+```
+GET /changes/cards               -> {"cursor": "abc", "more": true,  "sets": [...], "cards": [...], "removedSets": [], "removedCards": []}
+GET /changes/cards?cursor=abc    -> {"cursor": "def", "more": false, ...}
+```
+
+Save what came and the cursor **in the same transaction**. Next time, begin with the saved cursor, and usually get an almost empty answer. The app can be stopped anywhere, and goes on from there.
+`/changes/prices` works the same way. Add `?language=en` to get only some languages.
+
+`410` with `cursor_expired` means: begin again without a cursor. When all has come, remove the cards that didn't.
+
+A set that somebody looks at can also be fetched by itself, `GET /sets/en/moss1`, with `If-None-Match` and the ETag from last time.
+
+### Pictures
+
+A card has `"images": {"small": "3f9a...", "large": "77c1..."}`. Fetch `/images/en/moss1-001/small?v=3f9a...` and keep it for as long as the card has that value.
+
+### The portfolio
+
+One row for each physical copy, with a UUID the app makes. The app changes its own database at once, and puts the change in a queue in the same transaction.
+When there is a connection, it sends the queue and gets what others have done:
+
+```
+POST /portfolio/sync
+{"cursor": "xyz", "changes": [
+  {"id": "<uuid>", "type": "add", "copy": "<uuid>", "version": "normal", "at": 1907755200000,
+   "card": {"id": "en/moss1-001", "name": "Pebblit", "number": "001/098", "setID": "moss1", "setName": "Moss Hollow", "versions": ["normal", "reverse"]}},
+  {"id": "<uuid>", "type": "change", "copy": "<uuid>", "condition": "near-mint"},
+  {"id": "<uuid>", "type": "remove", "copy": "<uuid>", "at": 1907755300000}]}
+
+-> {"cursor": "xyz2", "more": false, "refused": [], "copies": [...], "removed": ["<uuid>"]}
+```
+
+1. Got `200`? Take the changes that were sent out of the queue, also the refused ones. Save `copies`, `removed` and `cursor`. If something new has been queued for a copy meanwhile, keep the app's own version of it for now.
+2. No answer? Keep the queue, and send the same again later. A change that arrived already does nothing.
+3. `410`? Fetch everything without a cursor, and then send an `add` for each copy the app has and didn't get, with the copy's old id and a new id for the change. Copies that were removed on the server come back in `removed`.
+
+A trade goes in one request, so that all of it is saved or nothing. A quantity is the number of copies; when it goes down, the app removes the newest.
+
+**The portfolio from before there was a server** goes to `POST /portfolio/import`: the app's entries, with `id`, `card`, `version`, `quantity` and `addedAt`. Two devices can both do it, and what they have is added together. If the same
+cards were entered on both, they are there twice afterwards: the server can't know. Sending the same entry again adds nothing. Then sync without a cursor.
+
+### Signing in
+
+`POST /auth/sign-in` gives a `key`, which belongs in the keychain. Once a week or so, `POST /auth/renew` gives a new one. Save it before using it; the old one works until then.
+A `401` on anything else means that the session has ended. The app then keeps its data and its queue, and asks the user to sign in again. It must then see that it is **the same user**
+(`user.id`) before it sends the queue.
+
+With a provider (`GET /server` lists them):
+
+1. Make a random `verifier` (43 to 128 characters) and `state`, and open
+   `/auth/oidc/main/start?challenge=<SHA-256 of the verifier, base64url>&state=<state>` in `ASWebAuthenticationSession`, with the callback scheme `dk.frankbille.kortopia`.
+2. It ends at `dk.frankbille.kortopia:/signed-in?code=...&state=...`, or with `error=cancelled` or `error=failed`. Check that `state` is yours.
+3. `POST /auth/oidc/finish` with `code`, `verifier` and `device` within two minutes. The answer is as when signing in with a password. For a user who is signed in already, `POST /me/identities` adds the provider to them instead.
+
+`403 no_user`: the provider knows them, but there is no user here. An administrator makes one with the same email, or they sign in with a password and add the provider.
+
+### A Swift client from the contract
+
+[swift-openapi-generator](https://github.com/apple/swift-openapi-generator) makes one from `api/openapi.yaml`.
