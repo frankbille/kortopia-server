@@ -79,6 +79,15 @@ class Server(vararg settings: String) : AutoCloseable {
         bean<Users>().create(ADMIN, null, PASSWORD, administrator = true, emailTrusted = true)
     }
 
+    /** The value of each day is worked out after the answer. This waits until there is nothing left to do. */
+    fun settled() {
+        val until = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+        while (db.jdbc.queryForObject("SELECT COUNT(*) FROM portfolio_value_work WHERE from_day IS NOT NULL", Long::class.java) != 0L) {
+            check(System.nanoTime() < until) { "The value of the portfolios wasn't worked out within 10 seconds" }
+            Thread.sleep(10)
+        }
+    }
+
     fun anonymous() = Client(this, null)
 
     /** Signed in without going through sign-in, which has tests of its own. */
