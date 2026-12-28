@@ -57,7 +57,7 @@ curl -s localhost:8080/api/v1/admin/sync-keys -H 'Authorization: Bearer kps_...'
 
 A delivery has to be received within 60 seconds, which is the limit of the proxy in Coolify. That is enough for all cards or a day's prices, but on a slow connection, send fewer pictures at a time.
 
-These steps follow Coolify's documentation of December 2026. They haven't been tried in a real Coolify yet.
+These steps follow Coolify's documentation of December 2026. The file has been started with plain Docker, but not in a real Coolify yet.
 
 ## Settings
 

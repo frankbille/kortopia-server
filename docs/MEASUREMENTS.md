@@ -37,7 +37,9 @@ What it means:
 
 - **A phone's first sync is less than 1 MB and half a second of work.** The daily one is about 130 KB on a day when half of the prices move, and a few hundred bytes when nothing did.
 - The generated cards have no pictures. Each card with pictures has two checksums that can't be compressed, so real cards take some hundred KB more.
-- Give the server 512 MB, and PostgreSQL 256 MB or more.
+- Give the server 512 MB, and PostgreSQL 256 MB or more. The most it was seen to use was 433 MB, while somebody tried to bring it down: 32,000 sign-ins with long names, eight
+  pictures of 3000x3000 at once, a gzip bomb, and six phones with 50,000 of the largest copies. It kept answering and didn't restart.
+- The largest delivery, 500,000 prices, took 3 seconds with SQLite.
 - The time for "a year in the database" is with a year of rows put straight into the database. Delivering 365 days through the API wasn't measured.
 
 **Starting faster was tried and turned down.** With Java's AOT cache the server started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.
