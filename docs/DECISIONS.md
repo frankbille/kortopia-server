@@ -88,7 +88,7 @@ Links: [Linear on its sync](https://linear.app/now/rebuilding-delta-sync-read-pa
 
 ### The contract
 
-`src/main/resources/openapi.yaml` is written by hand and is the truth. The tests check every answer of the server against it, and fail if one of them has
+[`api/openapi.yaml`](../api/openapi.yaml) is written by hand and is the truth. The tests check every answer of the server against it, and fail if one of them has
 something the other doesn't.
 
 **Old apps and a newer server**: the address has a version, `/api/v1`. Within a version we only add: new fields, new addresses, new optional
@@ -106,7 +106,7 @@ becomes `/api/v2`, next to the old one, for as long as somebody has the old app.
 
 **What two databases cost**: we only use SQL that both understand. There is one set of migrations, and all tests run on both. The rules that make it work:
 
-- Times are whole numbers (milliseconds), days are text such as `2026-12-28`, and structures are JSON in a text column.
+- Times and days are whole numbers (milliseconds and days since 1970), and structures are JSON in a text column.
 - Ids are made by the program, not by the database.
 - One small piece of code differs per database: how a long list of ids is given to a query.
 

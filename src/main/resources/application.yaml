@@ -1,0 +1,49 @@
+spring:
+  application.name: kortopia-server
+  threads.virtual.enabled: true
+  main.banner-mode: "off"
+  jackson:
+    default-property-inclusion: non_null
+    deserialization:
+      fail-on-unknown-properties: true # a field with a typing error must not be lost in silence
+      fail-on-null-for-primitives: true
+  flyway:
+    validate-migration-naming: true
+  servlet.multipart: # deliveries of pictures
+    max-file-size: 8MB
+    max-request-size: 64MB
+    file-size-threshold: 0
+  web.resources.add-mappings: false
+  mvc.problemdetails.enabled: false
+
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: none # see ServerConfiguration
+  error.whitelabel.enabled: false
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: application/json,application/x-ndjson,application/problem+json
+  tomcat:
+    max-part-count: 210
+    max-http-form-post-size: 64KB
+    max-swallow-size: 1MB
+    connection-timeout: 60s
+
+management:
+  endpoints:
+    access.default: none
+    web.exposure.include: health
+  endpoint.health:
+    access: read-only
+    show-details: never
+  health.diskspace.enabled: false
+
+logging:
+  level:
+    root: warn
+    dk.frankbille.kortopia: info
+    org.flywaydb: warn
+    # Would write what was asked for, or keys, if somebody turned the level up.
+    org.springframework.security: warn

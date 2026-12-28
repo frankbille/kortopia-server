@@ -1,0 +1,25 @@
+package dk.frankbille.kortopia.server
+
+import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.users.Attempts
+import dk.frankbille.kortopia.server.users.Providers
+import dk.frankbille.kortopia.server.users.Sessions
+import org.springframework.scheduling.annotation.Scheduled
+import org.springframework.stereotype.Component
+import java.time.Clock
+import java.time.Duration
+
+/** Throws away what is no longer good for anything. */
+@Component
+class Housekeeping(
+    private val sessions: Sessions, private val providers: Providers, private val attempts: Attempts, private val db: Database, private val clock: Clock,
+) {
+    @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1H")
+    fun run() {
+        sessions.forgetExpired()
+        providers.forgetExpired()
+        attempts.forgetOld()
+        // A change that is sent again after this long can still not double a card: the copy's own id is known.
+        db.jdbc.update("DELETE FROM portfolio_change WHERE received_at < ?", clock.millis() - Duration.ofDays(400).toMillis())
+    }
+}

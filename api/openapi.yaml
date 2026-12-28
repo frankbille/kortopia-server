@@ -1,0 +1,1136 @@
+openapi: 3.1.0
+info:
+  title: Kortopia server
+  version: "1"
+  description: |
+    The contract between the server, the app and the program that delivers cards, prices and images.
+
+    - Within `/api/v1` things are only added. **Ignore fields and values you don't know.**
+    - A field that has no value is left out, never `null`.
+    - Times are milliseconds since 1970 in UTC. Days are text, such as `2026-12-28`.
+    - Amounts are whole numbers in hundredths of the currency: 1250 with `EUR` is €12.50. Currencies are never mixed or converted.
+    - A card or set id is language + "/" + the source's id: `en/ex1-001`. In an address the part after the slash has to be percent-encoded.
+    - Errors are `application/problem+json` with a `code` that doesn't change, and a `detail` for people.
+servers:
+  - url: /api/v1
+security:
+  - session: []
+
+tags:
+  - name: Server
+  - name: Sign-in
+  - name: Me
+  - name: Cards
+  - name: Prices
+  - name: Images
+  - name: Portfolio
+  - name: Delivery
+    description: For the program that delivers cards, prices and images. Uses a sync key, which can do nothing else.
+  - name: Administration
+
+paths:
+  /server:
+    get:
+      tags: [Server]
+      operationId: getServer
+      summary: What this server is and how to sign in to it
+      security: []
+      responses:
+        "200":
+          description: The server
+          content: { application/json: { schema: { $ref: "#/components/schemas/Server" } } }
+
+  # Sign-in -----------------------------------------------------------------------------------------------------------
+  /auth/sign-in:
+    post:
+      tags: [Sign-in]
+      operationId: signIn
+      summary: Sign in with a username or an email, and a password
+      description: The answer is the same whether the user doesn't exist, is disabled or the password is wrong.
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/TooMany" }
+  /auth/sign-up:
+    post:
+      tags: [Sign-in]
+      operationId: signUp
+      summary: Make a user for yourself, if the server allows it
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SignUp" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/TooMany" }
+  /auth/renew:
+    post:
+      tags: [Sign-in]
+      operationId: renewSession
+      summary: Get a new key for this session
+      description: |
+        Do this now and then, such as once a week. The key you have works until the new one is used the first time, so nothing is lost if the
+        answer never arrives: ask again. Only one renewal at a time.
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /auth/sign-out:
+    post:
+      tags: [Sign-in]
+      operationId: signOut
+      summary: End this session
+      responses:
+        "204": { description: "Ended" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /auth/oidc/{provider}/start:
+    get:
+      tags: [Sign-in]
+      operationId: startProviderSignIn
+      summary: Begin signing in with a provider. Opened in the system's sign-in window, not called by code
+      description: |
+        1. The app makes a random `verifier` (43 to 128 characters), and opens this address in `ASWebAuthenticationSession`.
+        2. The server sends the user to the provider, and afterwards to the app's own address with `code` and `state`, or `error` and `state`.
+        3. The app checks `state`, and swaps `code` and `verifier` for a session (`/auth/oidc/finish`), or adds the provider to the user that
+           is signed in (`/me/identities`).
+      security: []
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+        - name: challenge
+          in: query
+          required: true
+          description: SHA-256 of the verifier, as base64url without padding
+          schema: { type: string, pattern: "^[A-Za-z0-9_-]{43}$" }
+        - { name: state, in: query, required: true, schema: { type: string, minLength: 16, maxLength: 200 } }
+      responses:
+        "302": { description: "To the provider" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/TooMany" }
+        "502": { $ref: "#/components/responses/Problem" }
+  /auth/oidc/{provider}/callback:
+    get:
+      tags: [Sign-in]
+      operationId: finishAtProvider
+      summary: Where the provider sends the user back to. Never called by the app
+      security: []
+      parameters:
+        - { name: provider, in: path, required: true, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string } }
+        - { name: code, in: query, schema: { type: string } }
+        - { name: error, in: query, schema: { type: string } }
+      responses:
+        "302": { description: "To the app" }
+        "400": { $ref: "#/components/responses/Problem" }
+  /auth/oidc/finish:
+    post:
+      tags: [Sign-in]
+      operationId: finishProviderSignIn
+      summary: Swap the code from the sign-in window for a session
+      description: |
+        `no_user` (403) means that the provider knows the person, but this server has no user for them. An administrator can make one with the
+        same email, or the person can sign in with a password and add the provider themselves.
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProviderCodeSignIn" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Session" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+  # Me ----------------------------------------------------------------------------------------------------------------
+  /me:
+    get:
+      tags: [Me]
+      operationId: getMe
+      summary: The user who is signed in
+      responses:
+        "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+  /me/password:
+    put:
+      tags: [Me]
+      operationId: changePassword
+      summary: Change the password, or set the first one. Ends all other sessions
+      description: |
+        `current` is needed if there is a password. Without one, the user must have signed in within the last 10 minutes (`sign_in_again`).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PasswordChange" } } } }
+      responses:
+        "204": { description: "Changed" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/TooMany" }
+  /me/sessions:
+    get:
+      tags: [Me]
+      operationId: getSessions
+      summary: Where the user is signed in
+      responses:
+        "200":
+          description: The sessions, the last used first
+          content: { application/json: { schema: { type: object, required: [sessions], properties: { sessions: { type: array, items: { $ref: "#/components/schemas/SessionInfo" } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [Me]
+      operationId: endOtherSessions
+      summary: End all sessions but this one
+      responses:
+        "204": { description: "Ended" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /me/sessions/{session}:
+    delete:
+      tags: [Me]
+      operationId: endSession
+      summary: End one session
+      parameters: [{ name: session, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: "Ended" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /me/identities:
+    post:
+      tags: [Me]
+      operationId: addIdentity
+      summary: Be able to sign in with a provider too
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProviderCode" } } } }
+      responses:
+        "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/TooMany" }
+  /me/identities/{identity}:
+    delete:
+      tags: [Me]
+      operationId: removeIdentity
+      summary: No longer sign in with a provider. Refused if there would be no other way in
+      parameters: [{ name: identity, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: "Removed" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /me/delete:
+    post:
+      tags: [Me]
+      operationId: deleteMe
+      summary: Delete the user, the portfolio and everything else about them, at once and for good
+      description: |
+        `password` is needed if there is one. Without one, the user must have signed in within the last 10 minutes (`sign_in_again`).
+        The only administrator can't be deleted (`last_administrator`).
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DeleteMe" } } } }
+      responses:
+        "204": { description: "Deleted" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/TooMany" }
+
+  # Cards -------------------------------------------------------------------------------------------------------------
+  /changes/cards:
+    get:
+      tags: [Cards]
+      operationId: getCardChanges
+      summary: Sets and cards that changed since last time, or all of them
+      description: |
+        Without `cursor`: everything, for the first time. Save the `cursor` of each answer together with what it brought, and send it next time.
+        While `more` is true, ask again at once. A card may come before its set.
+
+        `410 cursor_expired`: the server has been put back to an earlier time, or the languages aren't the same as last time. Begin again without a cursor, and
+        afterwards forget the cards that didn't come.
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Languages" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: "Changes in order", content: { application/json: { schema: { $ref: "#/components/schemas/CardChanges" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+  /sets:
+    get:
+      tags: [Cards]
+      operationId: getSets
+      summary: All sets, the newest first
+      parameters:
+        - { $ref: "#/components/parameters/Languages" }
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: The sets
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content: { application/json: { schema: { type: object, required: [sets], properties: { sets: { type: array, items: { $ref: "#/components/schemas/CardSet" } } } } } }
+        "304": { description: "Nothing changed" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /sets/{language}/{set}:
+    get:
+      tags: [Cards]
+      operationId: getSet
+      summary: A set with all its cards
+      parameters:
+        - { $ref: "#/components/parameters/Language" }
+        - { $ref: "#/components/parameters/Set" }
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: The set, and the cards in order
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/FullSet" } } }
+        "304": { description: "Nothing changed" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /cards/{language}/{card}:
+    get:
+      tags: [Cards]
+      operationId: getCard
+      summary: One card, with everything known about it
+      parameters:
+        - { $ref: "#/components/parameters/Language" }
+        - { $ref: "#/components/parameters/Card" }
+      responses:
+        "200": { description: "The card", content: { application/json: { schema: { $ref: "#/components/schemas/CardDetails" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /cards/lookup:
+    post:
+      tags: [Cards]
+      operationId: lookUpCards
+      summary: Many cards by id
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CardIds" } } } }
+      responses:
+        "200":
+          description: Those that exist, in no certain order
+          content: { application/json: { schema: { type: object, required: [cards], properties: { cards: { type: array, items: { $ref: "#/components/schemas/Card" } } } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+
+  # Prices ------------------------------------------------------------------------------------------------------------
+  /changes/prices:
+    get:
+      tags: [Prices]
+      operationId: getPriceChanges
+      summary: Prices that changed since last time, or all of the latest ones
+      description: |
+        Works as `/changes/cards`. A price is only sent when an amount changes, so what the app has saved can have an older `day` than the last
+        delivery. `sources` says when each source last delivered.
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Languages" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200": { description: "Changes in order", content: { application/json: { schema: { $ref: "#/components/schemas/PriceChanges" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+  /prices/lookup:
+    post:
+      tags: [Prices]
+      operationId: lookUpPrices
+      summary: The latest prices of many cards
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CardIds" } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Prices" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+  /sets/{language}/{set}/prices:
+    get:
+      tags: [Prices]
+      operationId: getSetPrices
+      summary: The latest prices of a set
+      parameters:
+        - { $ref: "#/components/parameters/Language" }
+        - { $ref: "#/components/parameters/Set" }
+      responses:
+        "200": { $ref: "#/components/responses/Prices" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /cards/{language}/{card}/prices:
+    get:
+      tags: [Prices]
+      operationId: getCardPrices
+      summary: The latest prices of a card
+      parameters:
+        - { $ref: "#/components/parameters/Language" }
+        - { $ref: "#/components/parameters/Card" }
+      responses:
+        "200": { $ref: "#/components/responses/Prices" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /cards/{language}/{card}/prices/history:
+    get:
+      tags: [Prices]
+      operationId: getPriceHistory
+      summary: The prices of a card, day by day
+      description: A day without a delivery has no point. Nothing is made up.
+      parameters:
+        - { $ref: "#/components/parameters/Language" }
+        - { $ref: "#/components/parameters/Card" }
+        - { name: from, in: query, description: "The first day. A year ago if left out", schema: { $ref: "#/components/schemas/Day" } }
+        - { name: to, in: query, description: "The last day. The newest if left out", schema: { $ref: "#/components/schemas/Day" } }
+      responses:
+        "200": { description: "One series for each version and source", content: { application/json: { schema: { $ref: "#/components/schemas/PriceHistory" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  # Images ------------------------------------------------------------------------------------------------------------
+  /images/{language}/{card}/{size}:
+    get:
+      tags: [Images]
+      operationId: getImage
+      summary: The picture of a card
+      description: |
+        Use the card's `images`: with `v` set to that value, the answer can be kept for good, because a new picture has another value.
+        Without `v` the picture has to be checked with its ETag each time.
+      parameters:
+        - { $ref: "#/components/parameters/Language" }
+        - { $ref: "#/components/parameters/Card" }
+        - { name: size, in: path, required: true, schema: { type: string, enum: [small, large] } }
+        - { name: v, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: The picture
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+            Cache-Control: { schema: { type: string } }
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "304": { description: "Nothing changed" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+
+  # Portfolio ---------------------------------------------------------------------------------------------------------
+  /portfolio/sync:
+    post:
+      tags: [Portfolio]
+      operationId: syncPortfolio
+      summary: Send the changes made on this device, and get those made on others
+      description: |
+        The portfolio is a list of physical copies. The app makes the id of a copy, and an id for each change. Changes are saved on the phone first and sent, in order, when
+        there is a connection. One that is sent again does nothing.
+
+        - All changes of a request are saved together, so a trade belongs in one request.
+        - A change in `refused` will never be accepted: take it out of the queue. All the others are saved: take them out too.
+        - If there is no answer, or another error, keep them and send the same again.
+        - A change to a copy only touches the fields it has. If two devices change the same field, the last one to arrive wins.
+        - A removed copy stays removed until a `restore`.
+        - The answer also has the changes that were just sent, as the server saved them.
+
+        `410 cursor_expired`: the server has been put back to an earlier time. Nothing was saved. Begin again without a cursor, and then send every copy on the phone that didn't
+        come, as `add` with the ids they have and new ids for the changes. Nothing is lost, and nothing is doubled.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioSync" } } } }
+      responses:
+        "200": { description: "What was saved and what is new", content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioChanges" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+  /portfolio/import:
+    post:
+      tags: [Portfolio]
+      operationId: importPortfolio
+      summary: Move the portfolio of a phone up, as the app saved it before there was a server
+      description: |
+        Takes entries with a quantity, and makes the copies. Their ids come from the entry's id, so the same entry sent again adds nothing, also not
+        copies that were removed meanwhile. Entries with different ids are added together. Get the copies with `/portfolio/sync` afterwards.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioImport" } } } }
+      responses:
+        "200": { description: "What was added", content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioImported" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+
+  # Delivery ----------------------------------------------------------------------------------------------------------
+  /ingest/sets:
+    post:
+      tags: [Delivery]
+      operationId: deliverSets
+      summary: Add, change or remove sets. One line of JSON for each
+      security: [{ syncKey: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Strict" }
+        - { $ref: "#/components/parameters/AllowRemovals" }
+      requestBody:
+        required: true
+        description: Lines as `SetLine`. May be compressed, with `Content-Encoding gzip`
+        content: { application/x-ndjson: { schema: { type: string } } }
+      responses: &delivery
+        "200": { description: "Saved", content: { application/json: { schema: { $ref: "#/components/schemas/Delivery" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { description: "Nothing was saved. `code` says why", content: { application/json: { schema: { $ref: "#/components/schemas/Delivery" } } } }
+    get:
+      tags: [Delivery]
+      operationId: listSets
+      summary: All sets the server has, also removed ones. One `SetLine` for each
+      security: [{ syncKey: [] }]
+      responses: &lines
+        "200": { description: "Lines of JSON", content: { application/x-ndjson: { schema: { type: string } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /ingest/cards:
+    post:
+      tags: [Delivery]
+      operationId: deliverCards
+      summary: Add, change or remove cards. One line of JSON for each
+      description: |
+        One card is a delivery with one line. A line has everything about the card: a field that is left out is empty afterwards. A card that isn't mentioned
+        stays as it is, and is only removed by a line with `removed`.
+      security: [{ syncKey: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Strict" }
+        - { $ref: "#/components/parameters/AllowRemovals" }
+      requestBody:
+        required: true
+        description: Lines as `CardLine`. May be compressed, with `Content-Encoding gzip`
+        content: { application/x-ndjson: { schema: { type: string } } }
+      responses: *delivery
+    get:
+      tags: [Delivery]
+      operationId: listCards
+      summary: All cards the server has, also removed ones. One `CardLine` for each
+      security: [{ syncKey: [] }]
+      responses: *lines
+  /ingest/prices:
+    post:
+      tags: [Delivery]
+      operationId: deliverPrices
+      summary: The prices of one source on one day. One line of JSON for each
+      description: |
+        Sending a day again corrects it, and leaves the other days alone. A price that isn't mentioned stays as it was.
+        A line without amounts says that the source no longer has a price.
+      security: [{ syncKey: [] }]
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string, pattern: "^[a-z0-9-]{1,40}$" }, example: cardmarket }
+        - { name: currency, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{3}$" }, example: EUR }
+        - { name: day, in: query, required: true, description: "The day the prices are from. Not in the future", schema: { $ref: "#/components/schemas/Day" } }
+        - { $ref: "#/components/parameters/Strict" }
+      requestBody:
+        required: true
+        description: Lines as `PriceLine`. May be compressed, with `Content-Encoding gzip`
+        content: { application/x-ndjson: { schema: { type: string } } }
+      responses: *delivery
+  /ingest/images:
+    post:
+      tags: [Delivery]
+      operationId: deliverImages
+      summary: Many pictures in one request
+      description: |
+        Each part is a file, and its name is the size and the card: `large:en/ex1-001`. JPEG, PNG or WebP. At most 200 files and 64 MB in a request, and 8 MB a file.
+        If a card gets a large picture and has no small one of its own, the server makes it. `line` in the answer is the number of the file.
+      security: [{ syncKey: [] }]
+      parameters: [{ $ref: "#/components/parameters/Strict" }]
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, additionalProperties: { type: string, format: binary } } } }
+      responses: *delivery
+    get:
+      tags: [Delivery]
+      operationId: listImages
+      summary: All pictures the server has. One `ImageLine` for each
+      description: Compare with your own, and send only what is missing or has another checksum.
+      security: [{ syncKey: [] }]
+      responses: *lines
+
+  # Administration ----------------------------------------------------------------------------------------------------
+  /admin/users:
+    get:
+      tags: [Administration]
+      operationId: getUsers
+      summary: All users
+      responses:
+        "200":
+          description: The users, by name
+          content: { application/json: { schema: { type: object, required: [users], properties: { users: { type: array, items: { $ref: "#/components/schemas/User" } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Administration]
+      operationId: createUser
+      summary: Make a user
+      description: Without a password, the user can only sign in with a provider, which must have verified the same email.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewUser" } } } }
+      responses:
+        "201": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /admin/users/{user}:
+    parameters: [{ name: user, in: path, required: true, schema: { type: string } }]
+    patch:
+      tags: [Administration]
+      operationId: changeUser
+      summary: Change a user. Only the fields that are sent
+      description: Disabling a user, or giving them a new password, ends all their sessions.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UserChange" } } } }
+      responses:
+        "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [Administration]
+      operationId: deleteUser
+      summary: Delete a user with their portfolio, at once and for good
+      responses:
+        "204": { description: "Deleted" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /admin/sync-keys:
+    get:
+      tags: [Administration]
+      operationId: getSyncKeys
+      summary: The keys that can deliver cards, prices and images. Not the keys themselves
+      responses:
+        "200":
+          description: The keys
+          content: { application/json: { schema: { type: object, required: [keys], properties: { keys: { type: array, items: { $ref: "#/components/schemas/SyncKey" } } } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Administration]
+      operationId: createSyncKey
+      summary: Make a key. It is only shown in this answer
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 100 } } } } }
+      responses:
+        "201": { description: "The key", content: { application/json: { schema: { $ref: "#/components/schemas/NewSyncKey" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /admin/sync-keys/{key}:
+    delete:
+      tags: [Administration]
+      operationId: deleteSyncKey
+      summary: Make a key useless, at once
+      parameters: [{ name: key, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: "Gone" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /admin/expire-cursors:
+    post:
+      tags: [Administration]
+      operationId: expireCursors
+      summary: Make every app fetch everything again. Needed after a backup has been put back
+      responses:
+        "204": { description: "Done" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
+components:
+  securitySchemes:
+    session: { type: http, scheme: bearer, description: "The key from signing in, `kps_...`" }
+    syncKey: { type: http, scheme: bearer, description: "A key made by an administrator, `kpk_...`" }
+
+  headers:
+    ETag: { schema: { type: string } }
+
+  parameters:
+    Cursor: { name: cursor, in: query, description: "From the last answer. Text without a meaning to the app", schema: { type: string, maxLength: 500 } }
+    Languages:
+      name: language
+      in: query
+      description: Only these languages. May be repeated. All if left out
+      schema: { type: array, items: { $ref: "#/components/schemas/Language" } }
+      style: form
+      explode: true
+    Limit: { name: limit, in: query, description: "The most to get in one answer", schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 } }
+    Language: { name: language, in: path, required: true, schema: { $ref: "#/components/schemas/Language" } }
+    Set: { name: set, in: path, required: true, description: "The part of the id after the slash", schema: { type: string } }
+    Card: { name: card, in: path, required: true, description: "The part of the id after the slash", schema: { type: string } }
+    IfNoneMatch: { name: If-None-Match, in: header, description: "The ETag from last time", schema: { type: string } }
+    Strict: { name: strict, in: query, description: "Save nothing if a line is refused. Otherwise the good lines are saved, unless more than 10% are refused", schema: { type: boolean, default: false } }
+    AllowRemovals: { name: allowRemovals, in: query, description: "The most that may be removed. A delivery that removes more is refused as a whole", schema: { type: integer, minimum: 0, default: 100 } }
+
+  responses:
+    Problem: { description: "Refused", content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    TooMany:
+      description: Too many attempts
+      headers: { Retry-After: { description: "Seconds", schema: { type: integer } } }
+      content: { application/problem+json: { schema: { $ref: "#/components/schemas/Problem" } } }
+    Session: { description: "The session", content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } }
+    Prices:
+      description: The latest prices
+      content: { application/json: { schema: { type: object, required: [prices], properties: { prices: { type: array, items: { $ref: "#/components/schemas/Price" } } } } } }
+
+  schemas:
+    Problem:
+      type: object
+      required: [status, code, detail]
+      properties:
+        status: { type: integer }
+        code: { type: string, description: "Doesn't change, such as `cursor_expired`" }
+        detail: { type: string, description: "For people" }
+    Language: { type: string, pattern: "^[a-z]{2,3}(-[a-z0-9]{2,8})*$", examples: [en, ja, zh-tw] }
+    Day: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$", examples: ["2026-12-28"] }
+    Time: { type: integer, format: int64, description: "Milliseconds since 1970" }
+    Amount: { type: integer, minimum: 0, maximum: 2000000000, description: "In hundredths of the currency" }
+    CardId: { type: string, maxLength: 120, pattern: "^[a-z]{2,3}(-[a-z0-9]{2,8})*/[^/\\s]{1,100}$", examples: [en/ex1-001] }
+    SetId: { type: string, maxLength: 120, pattern: "^[a-z]{2,3}(-[a-z0-9]{2,8})*/[^/\\s]{1,100}$", examples: [en/ex1] }
+    Version: { type: string, maxLength: 100, description: "`normal`, `reverse`, `holo-cosmos`... Any text. Empty when unknown" }
+
+    Server:
+      type: object
+      required: [apiVersion, version, signUp, publicCatalog, providers]
+      properties:
+        apiVersion: { type: integer }
+        version: { type: string, description: "Of the server's code" }
+        signUp: { type: boolean, description: "Can people make a user for themselves?" }
+        publicCatalog: { type: boolean, description: "Can cards, prices and pictures be read without signing in?" }
+        providers:
+          type: array
+          description: To sign in with, besides a password
+          items:
+            type: object
+            required: [id, name]
+            properties: { id: { type: string }, name: { type: string } }
+
+    SignIn:
+      type: object
+      additionalProperties: false
+      required: [login, password, device]
+      properties:
+        login: { type: string, maxLength: 254, description: "Username or email" }
+        password: { type: string, maxLength: 200 }
+        device: { $ref: "#/components/schemas/Device" }
+    SignUp:
+      type: object
+      additionalProperties: false
+      required: [username, password, device]
+      properties:
+        username: { $ref: "#/components/schemas/Username" }
+        email: { type: string, maxLength: 254 }
+        password: { $ref: "#/components/schemas/NewPassword" }
+        device: { $ref: "#/components/schemas/Device" }
+    Device: { type: string, minLength: 1, maxLength: 100, description: "Shown in the list of sessions, such as `iPad`" }
+    Username: { type: string, pattern: "^[\\p{L}\\p{N}._-]{2,40}$" }
+    NewPassword: { type: string, minLength: 10, maxLength: 200, description: "Not one of the most common, and not the username" }
+    Session:
+      type: object
+      required: [key, expiresAt, user]
+      properties:
+        key: { type: string, description: "Send as `Authorization: Bearer <key>`. Belongs in the keychain" }
+        expiresAt: { $ref: "#/components/schemas/Time" }
+        user: { $ref: "#/components/schemas/Me" }
+    SessionInfo:
+      type: object
+      required: [id, device, signedInAt, lastUsedAt, expiresAt, current]
+      properties:
+        id: { type: string }
+        device: { type: string }
+        signedInAt: { $ref: "#/components/schemas/Time" }
+        lastUsedAt: { $ref: "#/components/schemas/Time", description: "To the nearest hour" }
+        expiresAt: { $ref: "#/components/schemas/Time" }
+        current: { type: boolean }
+    ProviderCode:
+      type: object
+      additionalProperties: false
+      required: [code, verifier]
+      properties:
+        code: { type: string, maxLength: 200 }
+        verifier: { type: string, minLength: 43, maxLength: 128 }
+    ProviderCodeSignIn:
+      type: object
+      additionalProperties: false
+      required: [code, verifier, device]
+      properties:
+        code: { type: string, maxLength: 200 }
+        verifier: { type: string, minLength: 43, maxLength: 128 }
+        device: { $ref: "#/components/schemas/Device" }
+    Me:
+      type: object
+      required: [id, username, administrator, hasPassword, identities]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        email: { type: string }
+        administrator: { type: boolean }
+        hasPassword: { type: boolean }
+        identities:
+          type: array
+          items:
+            type: object
+            required: [id, provider]
+            properties: { id: { type: string }, provider: { type: string }, email: { type: string } }
+    PasswordChange:
+      type: object
+      additionalProperties: false
+      required: [new]
+      properties:
+        current: { type: string, maxLength: 200 }
+        new: { $ref: "#/components/schemas/NewPassword" }
+    DeleteMe:
+      type: object
+      additionalProperties: false
+      properties: { password: { type: string, maxLength: 200 } }
+
+    CardSet:
+      type: object
+      required: [id, language, name]
+      properties:
+        id: { $ref: "#/components/schemas/SetId" }
+        language: { $ref: "#/components/schemas/Language" }
+        name: { type: string, minLength: 1, maxLength: 200, description: "In the language of the cards" }
+        names: { $ref: "#/components/schemas/OtherNames" }
+        series: { type: string, maxLength: 200 }
+        code: { type: string, maxLength: 20, description: "The short code printed on the cards" }
+        releaseDate: { $ref: "#/components/schemas/Day" }
+        official: { type: integer, minimum: 0, maximum: 100000, description: "The printed size of the set. Left out if it doesn't print one" }
+    OtherNames: { type: object, maxProperties: 30, additionalProperties: { type: string, maxLength: 200 }, description: "In other languages, such as the English name of a Japanese card: `{\"en\": \"...\"}`" }
+    Card:
+      type: object
+      required: [id, set, name, number, versions, reprinted, stamped, images]
+      properties:
+        id: { $ref: "#/components/schemas/CardId" }
+        set: { $ref: "#/components/schemas/SetId" }
+        name: { type: string, minLength: 1, maxLength: 200, description: "In the language of the card" }
+        names: { $ref: "#/components/schemas/OtherNames" }
+        number: { type: string, maxLength: 30, description: "The number in the set" }
+        printed: { type: string, maxLength: 40, description: "As the text on the card is read: `12/198`, `SVP 45`" }
+        versions: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Version" }, description: "The most common first" }
+        illustrator: { type: string, maxLength: 200 }
+        rarity: { type: string, maxLength: 100 }
+        category: { type: string, maxLength: 100 }
+        reprinted: { type: boolean, description: "Another card has the same artwork" }
+        stamped: { type: boolean, description: "Carries an anniversary stamp" }
+        images:
+          type: object
+          description: "The pictures there are. The value is `v` in the picture's address, and changes when the picture does"
+          properties: { small: { type: string }, large: { type: string } }
+    CardDetails:
+      type: object
+      required: [id, set, name, number, versions, reprinted, stamped, images]
+      properties:
+        id: { $ref: "#/components/schemas/CardId" }
+        set: { $ref: "#/components/schemas/SetId" }
+        name: { type: string, minLength: 1, maxLength: 200, description: "In the language of the card" }
+        names: { $ref: "#/components/schemas/OtherNames" }
+        number: { type: string, maxLength: 30, description: "The number in the set" }
+        printed: { type: string, maxLength: 40, description: "As the text on the card is read: `12/198`, `SVP 45`" }
+        versions: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Version" }, description: "The most common first" }
+        illustrator: { type: string, maxLength: 200 }
+        rarity: { type: string, maxLength: 100 }
+        category: { type: string, maxLength: 100 }
+        reprinted: { type: boolean, description: "Another card has the same artwork" }
+        stamped: { type: boolean, description: "Carries an anniversary stamp" }
+        images:
+          type: object
+          description: "The pictures there are. The value is `v` in the picture's address, and changes when the picture does"
+          properties: { small: { type: string }, large: { type: string } }
+        references: { $ref: "#/components/schemas/References" }
+        extra: { $ref: "#/components/schemas/Extra" }
+    References:
+      type: array
+      maxItems: 200
+      description: What the card, or one version of it, is called elsewhere
+      items:
+        type: object
+        additionalProperties: false
+        required: [source, id]
+        properties: { source: { type: string, maxLength: 40 }, id: { type: string, maxLength: 100 }, version: { $ref: "#/components/schemas/Version" } }
+    Extra: { type: object, description: "Anything else the source knows, such as HP and types. Kept as it is, at most 16 KB" }
+    FullSet:
+      type: object
+      required: [set, cards]
+      properties:
+        set: { $ref: "#/components/schemas/CardSet" }
+        cards: { type: array, items: { $ref: "#/components/schemas/Card" } }
+    CardIds:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties: { ids: { type: array, maxItems: 1000, items: { $ref: "#/components/schemas/CardId" } } }
+    CardChanges:
+      type: object
+      required: [cursor, more, sets, cards, removedSets, removedCards]
+      properties:
+        cursor: { type: string }
+        more: { type: boolean }
+        sets: { type: array, items: { $ref: "#/components/schemas/CardSet" } }
+        cards: { type: array, items: { $ref: "#/components/schemas/Card" } }
+        removedSets: { type: array, items: { $ref: "#/components/schemas/SetId" } }
+        removedCards: { type: array, items: { $ref: "#/components/schemas/CardId" } }
+
+    Price:
+      type: object
+      description: Without `market` and `low`, the source no longer has a price
+      required: [card, version, source, currency, day]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        version: { $ref: "#/components/schemas/Version" }
+        source: { type: string }
+        currency: { type: string }
+        day: { $ref: "#/components/schemas/Day", description: "The last day the source gave this price" }
+        market: { $ref: "#/components/schemas/Amount", description: "What it usually sells for: Cardmarket's trend, TCGplayer's market price" }
+        low: { $ref: "#/components/schemas/Amount", description: "The lowest offer" }
+    PriceChanges:
+      type: object
+      required: [cursor, more, sources, prices]
+      properties:
+        cursor: { type: string }
+        more: { type: boolean }
+        sources:
+          type: array
+          items:
+            type: object
+            required: [source, currency, day]
+            properties: { source: { type: string }, currency: { type: string }, day: { $ref: "#/components/schemas/Day" } }
+        prices: { type: array, items: { $ref: "#/components/schemas/Price" } }
+    PriceHistory:
+      type: object
+      required: [card, series]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        series:
+          type: array
+          items:
+            type: object
+            required: [version, source, currency, points]
+            properties:
+              version: { $ref: "#/components/schemas/Version" }
+              source: { type: string }
+              currency: { type: string }
+              points:
+                type: array
+                items:
+                  type: object
+                  required: [day]
+                  properties:
+                    day: { $ref: "#/components/schemas/Day" }
+                    market: { $ref: "#/components/schemas/Amount" }
+                    low: { $ref: "#/components/schemas/Amount" }
+
+    SavedCard:
+      type: object
+      description: The app's own copy of what identifies a card, so that a portfolio can be shown whatever happens to the card data
+      additionalProperties: false
+      required: [id, name, number, setID, setName, versions]
+      properties:
+        id: { $ref: "#/components/schemas/CardId" }
+        name: { type: string, maxLength: 200 }
+        number: { type: string, maxLength: 40 }
+        setID: { type: string, maxLength: 120, description: "Without the language" }
+        setName: { type: string, maxLength: 200 }
+        image: { type: string, maxLength: 500 }
+        versions: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Version" } }
+    Uuid: { type: string, pattern: "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$", description: "Upper and lower case are the same. Answers have lower case" }
+    Condition: { type: string, maxLength: 40, description: "How worn the copy is. Empty: not set. The server knows no fixed list" }
+    PortfolioSync:
+      type: object
+      additionalProperties: false
+      required: [changes]
+      properties:
+        cursor: { type: string, maxLength: 500, description: "From the last answer. Left out the first time" }
+        limit: { type: integer, minimum: 1, maximum: 5000, default: 2000, description: "The most copies to get in one answer" }
+        changes: { type: array, maxItems: 5000, items: { $ref: "#/components/schemas/PortfolioChange" } }
+    PortfolioChange:
+      type: object
+      additionalProperties: false
+      required: [id, type, copy]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        type:
+          type: string
+          enum: [add, change, remove, restore]
+          description: |
+            - `add`: needs `card`, `version` and `at`. May have `condition`.
+            - `change`: `version`, `condition` or both.
+            - `remove`: needs `at`.
+            - `restore`: undoes a removal.
+        copy: { $ref: "#/components/schemas/Uuid" }
+        card: { $ref: "#/components/schemas/SavedCard" }
+        version: { $ref: "#/components/schemas/Version" }
+        condition: { $ref: "#/components/schemas/Condition" }
+        at: { $ref: "#/components/schemas/Time" }
+    PortfolioChanges:
+      type: object
+      required: [cursor, more, refused, copies, removed]
+      properties:
+        cursor: { type: string }
+        more: { type: boolean, description: "Ask again at once, with no changes" }
+        refused:
+          type: array
+          items:
+            type: object
+            required: [id, code, detail]
+            properties:
+              id: { type: string }
+              code: { type: string, description: "`invalid`, `unknown_copy` or `too_many`" }
+              detail: { type: string }
+        copies: { type: array, items: { $ref: "#/components/schemas/Copy" } }
+        removed: { type: array, items: { $ref: "#/components/schemas/Uuid" }, description: "Copies that are gone" }
+    Copy:
+      type: object
+      required: [id, card, version, condition, addedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        card: { $ref: "#/components/schemas/SavedCard" }
+        version: { $ref: "#/components/schemas/Version" }
+        condition: { $ref: "#/components/schemas/Condition" }
+        addedAt: { $ref: "#/components/schemas/Time" }
+    PortfolioImport:
+      type: object
+      additionalProperties: false
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          maxItems: 5000
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, card, version, quantity, addedAt]
+            properties:
+              id: { $ref: "#/components/schemas/Uuid" }
+              card: { $ref: "#/components/schemas/SavedCard" }
+              version: { $ref: "#/components/schemas/Version" }
+              quantity: { type: integer, minimum: 1, maximum: 1000 }
+              addedAt: { $ref: "#/components/schemas/Time" }
+    PortfolioImported:
+      type: object
+      required: [added, known]
+      properties:
+        added: { type: integer, description: "Copies that were made" }
+        known: { type: integer, description: "Copies that were there already" }
+
+    SetLine:
+      type: object
+      description: A line for `/ingest/sets`. With `removed`, only the id is needed
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { $ref: "#/components/schemas/SetId" }
+        language: { $ref: "#/components/schemas/Language" }
+        name: { type: string, minLength: 1, maxLength: 200, description: "In the language of the cards" }
+        names: { $ref: "#/components/schemas/OtherNames" }
+        series: { type: string, maxLength: 200 }
+        code: { type: string, maxLength: 20, description: "The short code printed on the cards" }
+        releaseDate: { $ref: "#/components/schemas/Day" }
+        official: { type: integer, minimum: 0, maximum: 100000, description: "The printed size of the set. Left out if it doesn't print one" }
+        removed: { type: boolean }
+    CardLine:
+      type: object
+      description: A line for `/ingest/cards`. With `removed`, only the id is needed; otherwise also `set`, `name` and `number`
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { $ref: "#/components/schemas/CardId" }
+        set: { $ref: "#/components/schemas/SetId" }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        names: { $ref: "#/components/schemas/OtherNames" }
+        number: { type: string, maxLength: 30 }
+        printed: { type: string, maxLength: 40 }
+        position: { type: integer, minimum: 0, maximum: 1000000, description: "The order in the set. 0 if left out; equal ones are ordered by id" }
+        versions: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Version" } }
+        illustrator: { type: string, maxLength: 200 }
+        rarity: { type: string, maxLength: 100 }
+        category: { type: string, maxLength: 100 }
+        reprinted: { type: boolean }
+        stamped: { type: boolean }
+        references: { $ref: "#/components/schemas/References" }
+        extra: { $ref: "#/components/schemas/Extra" }
+        removed: { type: boolean }
+    PriceLine:
+      type: object
+      description: A line for `/ingest/prices`
+      additionalProperties: false
+      required: [card, version]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        version: { $ref: "#/components/schemas/Version" }
+        market: { $ref: "#/components/schemas/Amount" }
+        low: { $ref: "#/components/schemas/Amount" }
+    ImageLine:
+      type: object
+      description: A line from `/ingest/images`
+      additionalProperties: false
+      required: [card, size, sha256, derived]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        size: { type: string, enum: [small, large] }
+        sha256: { type: string }
+        derived: { type: boolean, description: "Made by the server from the large one" }
+    Delivery:
+      type: object
+      required: [saved, added, changed, unchanged, removed, refusedCount, refused]
+      properties:
+        saved: { type: boolean }
+        code: { type: string, description: "Why nothing was saved: `strict`, `too_many_refused` or `too_many_removals`" }
+        added: { type: integer }
+        changed: { type: integer }
+        unchanged: { type: integer }
+        removed: { type: integer }
+        refusedCount: { type: integer }
+        refused:
+          type: array
+          description: The first 100
+          items:
+            type: object
+            required: [line, code, detail]
+            properties:
+              line: { type: integer, description: "The first is 1" }
+              id: { type: string, description: "The card or set, if it could be read" }
+              code: { type: string, description: "`invalid`, `duplicate`, `unknown_set`, `unknown_card`, `set_has_cards`, `not_an_image`..." }
+              detail: { type: string }
+
+    User:
+      type: object
+      required: [id, username, administrator, disabled, hasPassword, createdAt]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        email: { type: string }
+        administrator: { type: boolean }
+        disabled: { type: boolean }
+        hasPassword: { type: boolean }
+        createdAt: { $ref: "#/components/schemas/Time" }
+    NewUser:
+      type: object
+      additionalProperties: false
+      required: [username]
+      properties:
+        username: { $ref: "#/components/schemas/Username" }
+        email: { type: string, maxLength: 254 }
+        password: { $ref: "#/components/schemas/NewPassword" }
+        administrator: { type: boolean }
+    UserChange:
+      type: object
+      additionalProperties: false
+      properties:
+        email: { type: string, maxLength: 254, description: "Empty removes it" }
+        password: { $ref: "#/components/schemas/NewPassword" }
+        administrator: { type: boolean }
+        disabled: { type: boolean }
+    SyncKey:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        createdAt: { $ref: "#/components/schemas/Time" }
+        lastUsedAt: { $ref: "#/components/schemas/Time" }
+    NewSyncKey:
+      type: object
+      required: [id, name, key]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        key: { type: string }
