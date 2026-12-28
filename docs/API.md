@@ -134,6 +134,9 @@ With a provider (`GET /server` lists them):
 2. It ends at `dk.frankbille.kortopia:/signed-in?code=...&state=...`, or with `error=cancelled` or `error=failed`. Check that `state` is yours.
 3. `POST /auth/oidc/finish` with `code`, `verifier` and `device` within two minutes. The answer is as when signing in with a password. For a user who is signed in already, `POST /me/identities` with `code`, `verifier` and the user's `password` adds the provider to them instead.
 
+`403 not_in_group`: a group at the provider decides who may use this server, and they aren't in it. Where that is so, the session ends after some weeks however often it is renewed, see `expiresAt`. Then
+sign in with the provider again: it is the same user. A password can answer `403 use_provider` then, which means the same.
+
 `403 no_user`: the provider knows them, but there is no user here. An administrator makes one with the same email, or they sign in with a password and add the provider.
 
 ### A Swift client from the contract

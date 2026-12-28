@@ -46,7 +46,11 @@ paths:
       tags: [Sign-in]
       operationId: signIn
       summary: Sign in with a username or an email, and a password
-      description: The answer is the same whether the user doesn't exist, is disabled or the password is wrong.
+      description: |
+        The answer is the same whether the user doesn't exist, is disabled or the password is wrong.
+
+        `use_provider` (403): the password is right, but a group at a provider decides whether this user may use the server, and it is too long since it said so. Sign in
+        with the provider instead.
       security: []
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } }
       responses:
@@ -126,7 +130,7 @@ paths:
         - { name: code, in: query, schema: { type: string } }
         - { name: error, in: query, schema: { type: string } }
       responses:
-        "302": { description: "To the app" }
+        "302": { description: "To the app's own address. A sign-in that was begun in the backoffice ends there instead" }
         "400": { $ref: "#/components/responses/Problem" }
   /auth/oidc/finish:
     post:
@@ -136,6 +140,10 @@ paths:
       description: |
         `no_user` (403) means that the provider knows the person, but this server has no user for them. An administrator can make one with the
         same email, or the person can sign in with a password and add the provider themselves.
+
+        `not_in_group` (403): a group at the provider decides who may use the server, and the person isn't in it. Whoever is in it gets a user the first time.
+
+        The session then has to be begun again now and then, however often it is renewed: `expiresAt` says when. Signing in on one device counts for all of them.
       security: []
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProviderCodeSignIn" } } } }
       responses:
@@ -203,6 +211,7 @@ paths:
       tags: [Me]
       operationId: addIdentity
       summary: Be able to sign in with a provider too
+      description: "`not_in_group` (403): a group at the provider decides who may use the server, and the person isn't in it."
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/NewIdentity" } } } }
       responses:
         "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
@@ -216,6 +225,7 @@ paths:
       tags: [Me]
       operationId: removeIdentity
       summary: No longer sign in with a provider. Refused if there would be no other way in
+      description: "`provider_decides` (409): a group at this provider decides whether the user may use the server, so it can't be taken away."
       parameters: [{ name: identity, in: path, required: true, schema: { type: string } }]
       responses:
         "204": { description: "Removed" }

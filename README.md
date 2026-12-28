@@ -104,12 +104,45 @@ All are environment variables. The server refuses to start if something is missi
 | `KORTOPIA_OIDC_MAIN_ISSUER` | none | Turns on signing in with a provider (OpenID Connect): its issuer address |
 | `KORTOPIA_OIDC_MAIN_CLIENTID`, `..._CLIENTSECRET` | none | From the provider. The secret can be left out if the provider allows it |
 | `KORTOPIA_OIDC_MAIN_NAME` | `main` | What the app calls it |
+| `KORTOPIA_OIDC_MAIN_USERSGROUP` | none | Only people in this group at the provider may use the app, and they get a user by themselves. See [Groups and the backoffice](#groups-and-the-backoffice) |
+| `KORTOPIA_OIDC_MAIN_ADMINSGROUP` | none | People in this group may use the backoffice. Without it there is no backoffice |
+| `KORTOPIA_OIDC_MAIN_GROUPSSCOPE` | `groups` | What the server asks the provider for, to be told the groups. For Pocket ID: `client_groups`. If yours needs nothing special: `openid` |
+| `KORTOPIA_OIDC_MAIN_GROUPSCLAIM` | the scope | Where in the provider's answer the groups are |
+| `KORTOPIA_GROUP_DAYS` | `30` | With a users' group: how many days until somebody has to sign in with the provider again. So long it can take before somebody who was taken out of the group is out |
 | `KORTOPIA_VERSION` | `latest` | Only for the compose files: which image to use |
 | `KORTOPIA_PORT` | `8080` | Only for `docker-compose.yml`: the port on this machine |
 | `JDK_JAVA_OPTIONS` | see the `Dockerfile` | Java's own settings, such as `-Xmx256m`. Setting it replaces them all |
 
 For more providers, add variables with another word than `MAIN`. At the provider, register the address
 `https://<your server>/api/v1/auth/oidc/main/callback`, with the same word in small letters.
+
+### Groups and the backoffice
+
+The backoffice is a small website on the server, at `https://<your server>/backoffice`, that shows how the server is doing. One signs in to it with a provider, never with a password.
+The provider's groups decide who may do that, and who may use the app. With [Pocket ID](https://pocket-id.org) 3.1 or newer:
+
+1. **Administration > Groups**: make two groups, such as `kortopia-users` and `kortopia-admins`, and put people in them. Somebody can be in both. It is the **name** that counts, not the friendly name, and
+   capital letters matter.
+2. **Administration > Clients > the server's client > Access**: choose **Selected groups** and tick **both** groups. With "All users", Pocket ID leaves `client_groups` empty, and then nobody gets in.
+   The client's callback address stays as it is; the backoffice uses the same one.
+3. On the server, first only the administrators' group. Nothing changes for the app yet:
+
+   ```sh
+   KORTOPIA_OIDC_MAIN_ADMINSGROUP=kortopia-admins
+   KORTOPIA_OIDC_MAIN_GROUPSSCOPE=client_groups
+   ```
+4. Open `/backoffice` and sign in. Pocket ID asks once whether the server may see your groups: leave it ticked. If you get in, the groups arrive as they should.
+5. Then the users' group, `KORTOPIA_OIDC_MAIN_USERSGROUP=kortopia-users`. From now on it decides who may use the app.
+
+What then happens:
+
+- Somebody new in the users' group gets a user the first time they sign in. Who has one already keeps it, with their portfolio. An administrator without the users' group can't use the app.
+- The app asks to sign in with the provider again every 30 days (`KORTOPIA_GROUP_DAYS`). One device is enough for all of a person's devices.
+- **Taken out of the users' group**: out of the app the next time they sign in anywhere on this server, else within those 30 days. To do it at once, turn their user off
+  (`PATCH /api/v1/admin/users/<id>` with `{"disabled": true}`). Their portfolio is never deleted.
+- **Taken out of the administrators' group**: out of the backoffice within 8 hours.
+- A user the provider knows can't get around this with a password. An administrator with a password can: that is the way in when the provider is away.
+- **To go back**, empty the settings again. The backoffice is gone, and the app works as before.
 
 Tags of the image: `latest` is the newest on `main`, `sha-<12 characters>` is one exact version and never moves, and `1.2.3` is a release.
 

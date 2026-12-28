@@ -249,8 +249,31 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
   but only if the provider says that it has verified the email, an administrator wrote that email on the account, and the account isn't an administrator's.
 - **The sync has a key of its own** that can only deliver. It can't read a portfolio or sign in.
 
+### Groups from the provider
+
+- **The names of the groups are settings, and so are the scope and the claim.** Pocket ID has `client_groups` since 3.1, with only the groups that may sign in to this client. `groups` has all of a person's groups, which are none
+  of our business. Both come in the ID token and from the userinfo address; the server looks in the token first. No groups are saved, only what they meant.
+- **When somebody is taken out of the users' group, it takes up to 30 days** (`KORTOPIA_GROUP_DAYS`), and usually less: the groups are read whenever somebody comes back from the provider, and it counts at once for all their devices,
+  whether they came for the app or the backoffice. The limit is there for those who don't come back, and with Pocket ID nobody does who is out of both groups: it stops them itself. An administrator can turn a user off, which works at once.
+- **Why not faster**: the app has no provider on the phone and must work offline. Asking the provider in the background would need its refresh tokens in our database, permission for lasting access, and rules for when it is away. For a
+  family, signing in once a month is a small price. If it is too slow, lower the setting; if it is a nuisance, raise it.
+- **It counts for the user, not the session.** Signing in on one device is enough for all. And a password doesn't get around it: somebody in the group can set one, and would otherwise go on using it when they are out.
+  For the same reason they can't take the provider off their user.
+- **An administrator with a password is let through**, as the way in when the provider is away. They can do more than that anyway.
+- **The group for administrators doesn't make anybody an administrator of the API.** That is still said on the user.
+- **When the provider says nothing about groups, nobody gets in**, but nobody who is in already is thrown out: it is more likely a wrong setting than an answer. An empty list is an answer.
+
+### The backoffice
+
+- **Only with a provider, at the same address as the app comes back to.** The attempt remembers what it was for, each kind has its own cookie, and one for the backoffice never gets a code the app could use.
+- **Its session lasts 8 hours from signing in**, however much it is used, because that is when the groups were read. It has its own table and its own kind of key, `kpb_`. The rules for `/backoffice` see only the cookie, and the rules for the API only the
+  `Authorization` header.
+- **The cookie is `Lax`, not `Strict`.** With `Strict` the browser wouldn't send it on the way back from the provider. A program on another address of the same domain counts as the same site in either case, so every form also has a token.
+- **Pages from the server with Thymeleaf.** It comes with Spring Boot, needs no build step, and its forms get that token by themselves. No JavaScript, so the browser is told to run none.
+
 Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [sign-in for native apps](https://www.rfc-editor.org/rfc/rfc8252),
-[OAuth security](https://www.rfc-editor.org/rfc/rfc9700), [lost answers when renewing](https://supabase.com/docs/guides/auth/sessions).
+[OAuth security](https://www.rfc-editor.org/rfc/rfc9700), [lost answers when renewing](https://supabase.com/docs/guides/auth/sessions),
+[Pocket ID on scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims), [`__Host-` cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes).
 
 ## Who can read cards, prices and pictures
 

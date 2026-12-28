@@ -48,6 +48,21 @@ class SettingsTest {
         assertThat(problems(Settings(oidc = mapOf("home" to Settings.Provider())))).describedAs("empty is not set").isEmpty()
     }
 
+    @Test
+    fun `groups need names that can work`() {
+        fun with(vararg providers: Settings.Provider) =
+            problems(Settings(publicUrl = "https://cards.example.org", oidc = providers.withIndex().associate { "p${it.index}" to it.value }))
+        val provider = Settings.Provider("Home", "https://id.example.org", "app", "", usersGroup = "users", adminsGroup = "admins")
+        assertThat(with(provider)).isEmpty()
+        assertThat(provider.scopeOfGroups to provider.claimOfGroups).isEqualTo("groups" to "groups")
+        assertThat(provider.copy(groupsScope = "client_groups").claimOfGroups).isEqualTo("client_groups")
+        assertThat(with(provider.copy(groupsScope = "two scopes"))).hasSize(1)
+        assertThat(with(provider.copy(groupsScope = "openid"))).describedAs("the claim has to have a name").hasSize(1)
+        assertThat(with(provider.copy(groupsScope = "openid", groupsClaim = "roles"))).isEmpty()
+        assertThat(with(provider, provider.copy(clientId = "another", usersGroup = ""))).describedAs("a way around the group").hasSize(1)
+        assertThat(problems(Settings(groupDays = 0))).hasSize(1)
+    }
+
     private fun start(vararg settings: String) = SpringApplicationBuilder(Application::class.java)
         .run("--server.port=0", "--kortopia.data-dir=${Files.createTempDirectory("kortopia-test")}", *settings).close()
 

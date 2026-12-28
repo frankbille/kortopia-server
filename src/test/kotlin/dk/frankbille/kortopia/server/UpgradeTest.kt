@@ -7,6 +7,7 @@ import dk.frankbille.kortopia.server.catalog.prices
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
+import dk.frankbille.kortopia.server.users.Keys
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
 import org.flywaydb.core.Flyway
@@ -73,6 +74,32 @@ class UpgradeTest {
                 tuple(day(1), 1700L, 3, 0, 110L, 110L),
             )
             assertThat(values(bo).last()).isEqualTo(tuple(day(1), 1300L, 1, 0, 100L, 0L))
+        }
+    }
+
+    @Test
+    fun `somebody who signs in with a provider stays signed in, also when a group begins to decide`() {
+        val key = Keys.new(Keys.SESSION)
+        val now = TestClock.START.toEpochMilli()
+        fun fill(created: Long): (DataSource) -> Unit = { database ->
+            Flyway.configure().dataSource(database).target("2").load().migrate()
+            val jdbc = JdbcTemplate(database)
+            for (name in listOf(Server.ADMIN, "mira")) {
+                jdbc.update("INSERT INTO app_user VALUES (?, ?, ?, NULL, NULL, ?, NULL, ?, ?, 0, 0)", "id-$name", name, name, false, name == Server.ADMIN, false)
+            }
+            jdbc.update("INSERT INTO identity VALUES ('i', 'id-mira', 'http://localhost:1', 'person-1', 'home', NULL, ?)", created)
+            jdbc.update("INSERT INTO session VALUES ('s', 'id-mira', ?, NULL, 'iPhone', ?, ?, ?)", Keys.hash(key), created, created, now + 86_400_000L * 150)
+            jdbc.update("INSERT INTO oidc_attempt (state_hash, provider, nonce, verifier, browser_hash, app_challenge, app_state, expires_at) VALUES ('a', 'home', 'n', 'v', 'b', 'c', 's', ?)", now + 1000)
+        }
+        val provider = arrayOf("--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=http://localhost:1", "--kortopia.oidc.home.client-id=x")
+        val groups = provider + arrayOf("--kortopia.oidc.home.users-group=users", "--kortopia.oidc.home.admins-group=admins")
+        val day = 86_400_000L
+        for ((settings, created, status) in listOf(Triple(provider, now - 100 * day, 200), Triple(groups, now - 2 * day, 200), Triple(groups, now - 100 * day, 401))) {
+            Server(*settings, prepare = fill(created)).use {
+                val me = Client(it, key).get("/me")
+                assertThat(me.status).isEqualTo(status)
+                if (status == 200) assertThat(me["id"].asString()).isEqualTo("id-mira")
+            }
         }
     }
 

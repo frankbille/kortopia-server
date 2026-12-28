@@ -6,6 +6,7 @@ Kotlin, Spring Boot and plain SQL. One program, one database (PostgreSQL, or SQL
 kortopia-sync (another repo) --- sync key ---> /ingest   \
                                                            >  database + pictures
 the app ---------------- a person's key ---> everything else /
+a browser --------------- a cookie --------> /backoffice
 ```
 
 | Package (`dk.frankbille.kortopia.server`) | What is in it |
@@ -14,6 +15,7 @@ the app ---------------- a person's key ---> everything else /
 | `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
 | `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
 | `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
+| `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `users` |
 | `db` | The connection, and `Feeds`: how changes get their numbers |
 | `web` | Errors, limits on size, the log of requests, caching |
 | the package itself | `Settings`, `Passwords`, `Housekeeping` |
@@ -76,6 +78,9 @@ itself needs to search by has a column. The order of fields in the text must sta
 - What lasts needs the password again: a new password, a new way to sign in, deleting the user.
 - The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.
 - Providers: the steps, and what protects each of them, are described at `Providers`.
+- Groups: `Providers.judge` says what they mean, and `Membership` how long that lasts. Every request with a person's key asks `Membership.condition`.
+- **The backoffice has rules of its own in `Security.kt`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
+  being written for it. What changes something is a `POST` from a form with `th:action`, which gets the token by itself; a `GET` never changes anything.
 
 ## Development
 
