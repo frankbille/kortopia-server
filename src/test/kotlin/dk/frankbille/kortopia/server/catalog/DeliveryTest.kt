@@ -301,18 +301,18 @@ class DeliveryTest {
 
     @Test
     fun `ids with odd characters and ids that differ only in case stay apart`() {
-        sync.sets(set("en/exu"), set("ja/M1L"), set("en/m1l"))
+        sync.sets(set("en/odd"), set("ja/M1L"), set("en/m1l"))
         sync.cards(
-            card("en/exu-%3F", "en/exu", "name" to "Query"), card("en/exu-!", "en/exu", "name" to "Bang"),
+            card("en/odd-%3F", "en/odd", "name" to "Query"), card("en/odd-!", "en/odd", "name" to "Bang"),
             card("ja/M1L-001", "ja/M1L", "name" to "Big"), card("en/m1l-001", "en/m1l", "name" to "Small"),
         )
 
-        assertThat(user.get("/cards/en/exu-%253F")["name"].asString()).isEqualTo("Query")
-        assertThat(user.get("/cards/en/exu-!")["name"].asString()).isEqualTo("Bang")
-        assertThat(user.get("/cards/en/exu-%21")["name"].asString()).isEqualTo("Bang")
+        assertThat(user.get("/cards/en/odd-%253F")["name"].asString()).isEqualTo("Query")
+        assertThat(user.get("/cards/en/odd-!")["name"].asString()).isEqualTo("Bang")
+        assertThat(user.get("/cards/en/odd-%21")["name"].asString()).isEqualTo("Bang")
         assertThat(user.get("/cards/ja/M1L-001")["name"].asString()).isEqualTo("Big")
         assertThat(user.get("/cards/en/m1l-001")["name"].asString()).isEqualTo("Small")
         assertThat(user.get("/cards/ja/m1l-001").status).isEqualTo(404)
-        assertThat(user.get("/cards/en/exu-%3F").status).isEqualTo(404) // a question mark isn't "%3F"
+        assertThat(user.get("/cards/en/odd-%3F").status).isEqualTo(404) // a question mark isn't "%3F"
     }
 }

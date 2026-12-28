@@ -53,7 +53,10 @@ itself needs to search by has a column. The order of fields in the text must sta
 - `Security.kt`: what isn't mentioned is refused. A sync key can only deliver. Every statement about a portfolio has `user_id = ?`, from the session and never from the request.
 - An administrator can't read a portfolio through the API. But they can give a user a new password and sign in as them, and whoever runs the server can read the database. Don't promise more than that.
 - Sessions and keys are random and stored as SHA-256. Passwords are Argon2id, at most two at a time because each takes 19 MB.
-- Limits on attempts are in memory (`Attempts`), which is right as long as there is one server.
+- Limits on attempts are in memory (`Attempts`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
+- What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 256 MB for all its data, and
+  stops if it runs out. Think of that when something new comes from outside.
+- What lasts needs the password again: a new password, a new way to sign in, deleting the user.
 - The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.
 - Providers: the steps, and what protects each of them, are described at `Providers`.
 
@@ -72,7 +75,7 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 | `scripts/measure.py postgres ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data, or with `sqlite` |
 
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
-written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. Time stands still in the tests until they move it (`TestClock`).
+written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`).
 
 GitHub (`.github/workflows/build.yml`) runs all tests on both databases, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
 images that were tried are then published. Pull requests do everything but publish.

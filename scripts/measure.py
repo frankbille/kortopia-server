@@ -42,7 +42,7 @@ def call(method, path, body=None, key=None, kind="application/json"):
 
 
 def report(what, seconds, size=None, note=""):
-    print(f"| {what} | {seconds:.2f} s | {'' if size is None else f'{size / 1000:,.0f} KB'} | {note} |", flush=True)
+    print(f"| {what} | {f'{seconds:.1f} s' if seconds >= 1 else f'{seconds * 1000:.0f} ms'} | {'' if size is None else f'{size / 1000:,.0f} KB'} | {note} |", flush=True)
 
 
 def start():
@@ -110,6 +110,7 @@ def fill():
         out = sh("docker", "exec", DB, "psql", "-At", "-U", "kortopia", "-c", "SELECT count(*), pg_total_relation_size('price_point') FROM price_point")
         rows, size = map(int, out.strip().split("|"))
     else:
+        sh("docker", "pull", "-q", "python:3-alpine")
         sh("docker", "stop", APP)
         code = (f"import sqlite3,os; c=sqlite3.connect('/data/kortopia.db'); c.execute('''INSERT INTO price_point WITH RECURSIVE d(day) AS (SELECT {first} UNION ALL SELECT day+1 FROM d WHERE day<{last}) "
                 f"SELECT s.id, d.day, {amount}, {amount} / 2 FROM d CROSS JOIN price_series s'''); c.commit(); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); print(c.execute('SELECT count(*) FROM price_point').fetchone()[0], os.path.getsize('/data/kortopia.db'))")

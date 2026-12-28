@@ -31,6 +31,21 @@ object Contract {
         }
     }
 
+    /** The schemas used in JSON answers that don't allow more fields. A generated client would refuse an answer from a newer server. */
+    fun closedAnswers(): Set<String> {
+        val found = sortedSetOf<String>()
+        val seen = HashSet<String>()
+        fun look(node: JsonNode, name: String) {
+            if (node.get("additionalProperties")?.let { it.isBoolean && !it.asBoolean() } == true) found += name
+            node.get("\$ref")?.takeIf { it.isString }?.asString()?.let { ref ->
+                if (seen.add(ref)) look(ref.removePrefix("#/").split('/').fold(document as JsonNode) { at, key -> at.get(key) }, ref.substringAfterLast('/'))
+            }
+            node.forEach { look(it, name) }
+        }
+        document.get("paths").properties().forEach { (path, item) -> item.forEach { operation -> operation.get("responses")?.let { look(it, path) } } }
+        return found
+    }
+
     /** @param path without `/api/v1` and without the query */
     fun check(method: String, path: String, status: Int, contentType: String?, body: ByteArray) {
         val (template, item) = strict.get("paths").properties().filter { (template, _) -> matches(template, path) }

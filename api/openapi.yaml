@@ -722,11 +722,12 @@ components:
         providers:
           type: array
           description: To sign in with, besides a password
-          items:
-            type: object
-            required: [id, name]
-            properties: { id: { type: string }, name: { type: string } }
+          items: { $ref: "#/components/schemas/Provider" }
 
+    Provider:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
     SignIn:
       type: object
       additionalProperties: false
@@ -791,10 +792,12 @@ components:
         hasPassword: { type: boolean }
         identities:
           type: array
-          items:
-            type: object
-            required: [id, provider]
-            properties: { id: { type: string }, provider: { type: string }, email: { type: string } }
+          items: { $ref: "#/components/schemas/Identity" }
+    Identity:
+      type: object
+      description: A provider the user can sign in with
+      required: [id, provider]
+      properties: { id: { type: string }, provider: { type: string }, email: { type: string } }
     PasswordChange:
       type: object
       additionalProperties: false
@@ -836,10 +839,7 @@ components:
         category: { type: string, maxLength: 100 }
         reprinted: { type: boolean, description: "Another card has the same artwork" }
         stamped: { type: boolean, description: "Carries an anniversary stamp" }
-        images:
-          type: object
-          description: "The pictures there are. The value is `v` in the picture's address, and changes when the picture does"
-          properties: { small: { type: string }, large: { type: string } }
+        images: { $ref: "#/components/schemas/Images" }
     CardDetails:
       type: object
       required: [id, set, name, number, versions, reprinted, stamped, images]
@@ -856,21 +856,22 @@ components:
         category: { type: string, maxLength: 100 }
         reprinted: { type: boolean, description: "Another card has the same artwork" }
         stamped: { type: boolean, description: "Carries an anniversary stamp" }
-        images:
-          type: object
-          description: "The pictures there are. The value is `v` in the picture's address, and changes when the picture does"
-          properties: { small: { type: string }, large: { type: string } }
+        images: { $ref: "#/components/schemas/Images" }
         references: { $ref: "#/components/schemas/References" }
         extra: { $ref: "#/components/schemas/Extra" }
+    Images:
+      type: object
+      description: "The pictures there are. The value is `v` in the picture's address, and changes when the picture does"
+      properties: { small: { type: string }, large: { type: string } }
     References:
       type: array
       maxItems: 200
       description: What the card, or one version of it, is called elsewhere
-      items:
-        type: object
-        additionalProperties: false
-        required: [source, id]
-        properties: { source: { type: string, maxLength: 40 }, id: { type: string, maxLength: 100 }, version: { $ref: "#/components/schemas/Version" } }
+      items: { $ref: "#/components/schemas/Reference" }
+    Reference:
+      type: object
+      required: [source, id]
+      properties: { source: { type: string, maxLength: 40 }, id: { type: string, maxLength: 100 }, version: { $ref: "#/components/schemas/Version" } }
     Extra: { type: object, description: "Anything else the source knows, such as HP and types. Kept as it is, at most 16 KB" }
     FullSet:
       type: object
@@ -914,10 +915,7 @@ components:
         more: { type: boolean }
         sources:
           type: array
-          items:
-            type: object
-            required: [source, currency, day]
-            properties: { source: { type: string }, currency: { type: string }, day: { $ref: "#/components/schemas/Day" } }
+          items: { $ref: "#/components/schemas/PriceSource" }
         prices: { type: array, items: { $ref: "#/components/schemas/Price" } }
     PriceHistory:
       type: object
@@ -926,27 +924,30 @@ components:
         card: { $ref: "#/components/schemas/CardId" }
         series:
           type: array
-          items:
-            type: object
-            required: [version, source, currency, points]
-            properties:
-              version: { $ref: "#/components/schemas/Version" }
-              source: { type: string }
-              currency: { type: string }
-              points:
-                type: array
-                items:
-                  type: object
-                  required: [day]
-                  properties:
-                    day: { $ref: "#/components/schemas/Day" }
-                    market: { $ref: "#/components/schemas/Amount" }
-                    low: { $ref: "#/components/schemas/Amount" }
+          items: { $ref: "#/components/schemas/PriceSeries" }
+    PriceSource:
+      type: object
+      required: [source, currency, day]
+      properties: { source: { type: string }, currency: { type: string }, day: { $ref: "#/components/schemas/Day" } }
+    PriceSeries:
+      type: object
+      required: [version, source, currency, points]
+      properties:
+        version: { $ref: "#/components/schemas/Version" }
+        source: { type: string }
+        currency: { type: string }
+        points: { type: array, items: { $ref: "#/components/schemas/PricePoint" } }
+    PricePoint:
+      type: object
+      required: [day]
+      properties:
+        day: { $ref: "#/components/schemas/Day" }
+        market: { $ref: "#/components/schemas/Amount" }
+        low: { $ref: "#/components/schemas/Amount" }
 
     SavedCard:
       type: object
       description: The app's own copy of what identifies a card, so that a portfolio can be shown whatever happens to the card data. The names and versions together have at most 2000 characters
-      additionalProperties: false
       required: [id, name, number, setID, setName, versions]
       properties:
         id: { $ref: "#/components/schemas/CardId" }
@@ -993,15 +994,16 @@ components:
         more: { type: boolean, description: "Ask again at once, with no changes" }
         refused:
           type: array
-          items:
-            type: object
-            required: [id, code, detail]
-            properties:
-              id: { type: string }
-              code: { type: string, description: "`invalid`, `unknown_copy` or `too_many`" }
-              detail: { type: string }
+          items: { $ref: "#/components/schemas/RefusedChange" }
         copies: { type: array, items: { $ref: "#/components/schemas/Copy" } }
         removed: { type: array, items: { $ref: "#/components/schemas/Uuid" }, description: "Copies that are gone" }
+    RefusedChange:
+      type: object
+      required: [id, code, detail]
+      properties:
+        id: { type: string }
+        code: { type: string, description: "`invalid`, `unknown_copy` or `too_many`" }
+        detail: { type: string }
     Copy:
       type: object
       required: [id, card, version, condition, addedAt]
@@ -1019,16 +1021,17 @@ components:
         entries:
           type: array
           maxItems: 5000
-          items:
-            type: object
-            additionalProperties: false
-            required: [id, card, version, quantity, addedAt]
-            properties:
-              id: { $ref: "#/components/schemas/Uuid" }
-              card: { $ref: "#/components/schemas/SavedCard" }
-              version: { $ref: "#/components/schemas/Version" }
-              quantity: { type: integer, minimum: 1, maximum: 1000 }
-              addedAt: { $ref: "#/components/schemas/Time" }
+          items: { $ref: "#/components/schemas/PortfolioEntry" }
+    PortfolioEntry:
+      type: object
+      additionalProperties: false
+      required: [id, card, version, quantity, addedAt]
+      properties:
+        id: { $ref: "#/components/schemas/Uuid" }
+        card: { $ref: "#/components/schemas/SavedCard" }
+        version: { $ref: "#/components/schemas/Version" }
+        quantity: { type: integer, minimum: 1, maximum: 1000 }
+        addedAt: { $ref: "#/components/schemas/Time" }
     PortfolioImported:
       type: object
       required: [added, known]
@@ -1107,14 +1110,15 @@ components:
         refused:
           type: array
           description: The first 100
-          items:
-            type: object
-            required: [line, code, detail]
-            properties:
-              line: { type: integer, description: "The first is 1" }
-              id: { type: string, description: "The card or set, if it could be read" }
-              code: { type: string, description: "`invalid`, `duplicate`, `unknown_set`, `unknown_card`, `set_has_cards`, `not_an_image`..." }
-              detail: { type: string }
+          items: { $ref: "#/components/schemas/RefusedLine" }
+    RefusedLine:
+      type: object
+      required: [line, code, detail]
+      properties:
+        line: { type: integer, description: "The first is 1" }
+        id: { type: string, description: "The card or set, if it could be read" }
+        code: { type: string, description: "`invalid`, `duplicate`, `unknown_set`, `unknown_card`, `set_has_cards`, `not_an_image`..." }
+        detail: { type: string }
 
     User:
       type: object

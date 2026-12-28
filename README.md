@@ -116,7 +116,15 @@ curl -X POST localhost:8080/api/v1/admin/expire-cursors -H 'Authorization: Beare
 
 The phones then also send what they have and the backup didn't, so what was added since the backup comes back. Pictures that are missing are delivered again by the next sync.
 
-With SQLite, stop the container first, and copy the whole volume.
+With SQLite, everything is in one volume. Stop the server first, so that the copy is whole:
+
+```sh
+docker stop kortopia
+docker run --rm -v kortopia:/data:ro -v "$PWD":/backup alpine:3 tar -C /data -cf /backup/kortopia.tar .
+docker start kortopia
+```
+
+Restore with `tar -C /data -xf /backup/kortopia.tar` into a new volume in the same way, without `:ro`, and then expire the cursors as above.
 
 **Updating**: the database is changed by itself when a new version starts. Going back to an older version may need the backup from before, so make one first.
 A new **major** version of PostgreSQL (18 to 19) can't read the old data: make a backup, start with an empty `database` volume, and restore.

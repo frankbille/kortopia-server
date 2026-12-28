@@ -12,7 +12,7 @@ in the same pull request.
 | Main database | PostgreSQL 18 | Better bulk updates than MySQL, and the closest relative of the embedded one |
 | Embedded database | SQLite | The same SQL, so the same migrations and the same tests run on both |
 | Images | A folder on a volume | Simple, and easy to back up. The code has one small place to change for S3 later |
-| Old prices | One row per card, version, source and day | About 2 to 3 GB a year at the most. Simple beats clever |
+| Old prices | One row per card, version, source and day | About 1 GB a year, and 2 GB with all languages and two sources. Simple beats clever |
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
 | Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
@@ -35,6 +35,7 @@ half year. Java 25 from Temurin is supported until at least September 2033.
   look after it. The price is memory. What it really uses is measured in [MEASUREMENTS.md](MEASUREMENTS.md).
 - **Ktor** saves some memory, but moves security and OIDC into our own code.
 - **Go** is best on memory and start time by far. It would be right if the server had to run on a very small machine.
+- **Java's AOT cache** was tried. It isn't worth it, see [MEASUREMENTS.md](MEASUREMENTS.md).
 - **GraalVM native** starts in a tenth of a second, but builds slowly and breaks in its own ways, with SQLite's native code among other things.
 - Plain SQL through JDBC, no JPA: bulk updates are the heart of this server, and those have to be written in SQL anyway.
 
@@ -144,7 +145,7 @@ What the sync and the data model have to handle:
 - Cardmarket has **one price for all Western languages** of a card. A Japanese card is a product of its own.
 - **Set ids aren't unique across languages.** `neo1` to `neo4` and `miscp` are both a Western and an Asian set, and 27 are if you ignore upper and lower case, such as `sv10`
   and `SV10`. 253 card ids are in both parts. So the language is part of every id, as in the app, and pictures aren't saved under names made of ids.
-- Two ids have odd characters: `exu-!` and `exu-%3F`. They have to survive in an address.
+- Two ids have odd characters: `odd-!` and `odd-%3F`. They have to survive in an address.
 - The app's card list has 375 different versions, so a version is a text and never a fixed list.
 
 **So the sync decides which price belongs to which version**, and the server stores the answer: card, version, source, currency, day and amounts. The
@@ -163,8 +164,8 @@ lowest offer (`low`), in whole cents. A price is never turned into another curre
 | All languages, Cardmarket | 44,000 | 16 million |
 | All languages, and a second source | about 80,000 | 29 million |
 
-A row is small, because card, version, source and currency are in a list of their own and the row only has its number. The size on disk is measured in
-[MEASUREMENTS.md](MEASUREMENTS.md).
+A row is small, because card, version, source and currency are in a list of their own and the row only has its number. It takes 67 bytes on the disk, see
+[MEASUREMENTS.md](MEASUREMENTS.md): about 1 GB a year for English, and 2 GB for everything in the table.
 
 - **Only storing changes** would save perhaps half. But then a missing row could mean "the same price" or "no delivery that day", and correcting one day would change
   the days after it. Not worth it.

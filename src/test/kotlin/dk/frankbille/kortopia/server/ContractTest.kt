@@ -24,4 +24,9 @@ class ContractTest {
         assertThat(server["signUp"].asBoolean()).isFalse()
         assertThat(server["publicCatalog"].asBoolean()).isFalse()
     }
+
+    @Test
+    fun `an app that is out can read an answer with more fields`() {
+        assertThat(Contract.closedAnswers()).isEmpty()
+    }
 }

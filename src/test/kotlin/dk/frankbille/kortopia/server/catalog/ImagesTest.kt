@@ -29,8 +29,8 @@ class ImagesTest {
         if (Files.exists(folder)) folder.toFile().deleteRecursively()
         sync = server.sync()
         user = server.signedIn("reader")
-        sync.sets(set("en/mh"), set("en/exu"))
-        sync.cards(card("en/mh-1"), card("en/mh-2"), card("en/exu-%3F", "en/exu"))
+        sync.sets(set("en/mh"), set("en/odd"))
+        sync.cards(card("en/mh-1"), card("en/mh-2"), card("en/odd-%3F", "en/odd"))
     }
 
     private fun images(card: String = "en/mh-1") = user.get("/cards/$card")["images"]
@@ -174,12 +174,12 @@ class ImagesTest {
 
     @Test
     fun `a card with an odd id gets its picture, and a delivery of the card keeps it`() {
-        sync.images("large:en/exu-%3F" to picture(300, 400)).saved()
+        sync.images("large:en/odd-%3F" to picture(300, 400)).saved()
 
-        sync.cards(card("en/exu-%3F", "en/exu", "name" to "Gravelit"))
+        sync.cards(card("en/odd-%3F", "en/odd", "name" to "Gravelit"))
 
-        assertThat(user.get("/images/en/exu-%253F/small").status).isEqualTo(200)
-        assertThat(user.get("/cards/en/exu-%253F")["images"].size()).isEqualTo(2)
+        assertThat(user.get("/images/en/odd-%253F/small").status).isEqualTo(200)
+        assertThat(user.get("/cards/en/odd-%253F")["images"].size()).isEqualTo(2)
     }
 
     @Test

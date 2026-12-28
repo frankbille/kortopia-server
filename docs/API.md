@@ -3,9 +3,9 @@
 [`api/openapi.yaml`](../api/openapi.yaml) is the contract, with every field and limit. This is how to use it. Everything here is invented.
 
 - The address begins with `/api/v1`. Send your key as `Authorization: Bearer <key>`. A person's begins with `kps_`, and that of a program that delivers with `kpk_`.
-- Ids are language + "/" + the source's id. In an address, the part after the slash has to be percent-encoded: `en/exu-%3F` is `/cards/en/exu-%253F`.
+- Ids are language + "/" + the source's id. In an address, the part after the slash has to be percent-encoded: `en/odd-%3F` is `/cards/en/odd-%253F`.
 - Amounts are in hundredths: `1250` and `EUR` is €12.50. Times are milliseconds since 1970. Days are `2030-06-15`.
-- Ignore fields you don't know. There will be more of them.
+- Ignore fields you don't know in answers. There will be more of them. The server refuses fields it doesn't know in what you send.
 - An error has a `code` that programs can use, and a `detail` for people.
 
 ## Delivering cards, prices and pictures
@@ -53,6 +53,11 @@ The order is sets, cards, and then prices and pictures. One card is a delivery w
   a small one too, send it as `small:<card>`. Otherwise the server makes it from the large one.
 
 ## The app
+
+Apple's `swift-openapi-generator` makes a client from the contract without warnings (tried with 1.14). Two things to know:
+
+- It percent-encodes `If-None-Match`, so the server never recognises the ETag. Leave the parameter out, and let `URLSession` do it: its own cache sends the ETag and hides the 304.
+- A `CardId` is language + "/" + id, and the addresses have them as two parts. Split at the first "/".
 
 ### First time, and every time after
 
