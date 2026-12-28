@@ -268,7 +268,7 @@ class PortfolioSyncTest {
     }
 
     @Test
-    fun `a portfolio has at most 200000 copies that aren't removed`() {
+    fun `a portfolio has at most 200000 copies, and removed ones count too`() {
         val one = phone()
         val kept = add()
         val removed = add()
@@ -280,16 +280,14 @@ class PortfolioSyncTest {
                SELECT ?, 'filler-' || CAST(i AS TEXT), 'en/moss-1', '{}', '', '', 1, NULL, 0 FROM n""",
             user,
         )
-        val last = add()
         val over = add()
-        val answer = one.send(listOf(last, over, restore(removed.copyId)))
-        assertThat(codes(answer["refused"].toList())).containsExactly("too_many", "too_many")
+        val answer = one.send(listOf(over, restore(removed.copyId)))
+        assertThat(codes(answer["refused"].toList())).containsExactly("too_many")
         assertThat(answer["refused"].first().get("id").asString()).isEqualTo(over["id"])
         val imported = one.client.post("/portfolio/import", mapOf("entries" to listOf(entry())))
         assertThat(imported.status).isEqualTo(400)
         assertThat(imported["code"].asString()).isEqualTo("too_many")
-        // One goes, and there is room again.
-        assertThat(one.send(listOf(remove(kept.copyId), over))["refused"].toList()).isEmpty()
+        assertThat(codes(one.send(listOf(remove(kept.copyId), over))["refused"].toList())).containsExactly("too_many")
     }
 
     @Test

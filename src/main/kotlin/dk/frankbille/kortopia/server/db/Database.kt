@@ -36,6 +36,7 @@ class DatabaseConfiguration {
         // Many rows in one statement instead of one each: several times faster for a big delivery.
         addDataSourceProperty("reWriteBatchedInserts", "true")
         addDataSourceProperty("ApplicationName", "kortopia-server")
+        addDataSourceProperty("logServerErrorDetail", "false") // would put the values of a row in the log
     }
 
     private fun sqlite(settings: Settings) = HikariConfig().apply {

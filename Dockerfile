@@ -8,8 +8,7 @@ RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon -q dependencie
 COPY src src
 ARG VERSION=dev
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon -q bootJar -PappVersion="$VERSION" \
-    && java -Djarmode=tools -jar build/libs/kortopia-server-*.jar extract --layers --launcher=false --destination /app \
-    && mv /app/application/kortopia-server-*.jar /app/application/server.jar
+    && java -Djarmode=tools -jar build/libs/kortopia-server-*.jar extract --layers --destination /app --application-filename server.jar
 
 FROM eclipse-temurin:25-jre-alpine
 LABEL org.opencontainers.image.source="https://github.com/frankbille/kortopia-server" \

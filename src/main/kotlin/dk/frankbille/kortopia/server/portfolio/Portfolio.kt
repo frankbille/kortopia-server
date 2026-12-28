@@ -143,7 +143,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
             "SELECT id FROM portfolio_change WHERE user_id = ? AND id ${db.among}", String::class.java, user, db.list(changeIds),
         ).toHashSet<String?>()
         val before = states(user, changes.mapNotNull { sent -> runCatching { uuid(sent.copy, "copy") }.getOrNull() })
-        val copies = Copies(before, if (changes.any { it.type == "add" || it.type == "restore" }) count(user) else 0)
+        val copies = Copies(before, if (changes.any { it.type == "add" }) count(user) else 0)
 
         val accepted = mutableListOf<String>()
         val refused = mutableListOf<Refused>()
@@ -177,7 +177,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
     }
 
     /** The copies a request is about, as they become while its changes are taken in. */
-    private class Copies(before: Map<String, State>, private var live: Int) {
+    private class Copies(before: Map<String, State>, private var count: Int) {
         val now = HashMap(before)
         val added = LinkedHashMap<String, NewCopy>()
 
@@ -218,13 +218,10 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
                     val state = known(id)
                     if (state.removedAt != null) return
                     now[id] = state.copy(removedAt = at)
-                    live--
                 }
                 "restore" -> {
                     val id = uuid(sent.copy, "copy")
                     val state = known(id)
-                    if (state.removedAt == null) return
-                    oneMore()
                     now[id] = state.copy(removedAt = null)
                 }
                 else -> throw invalid("type must be add, change, remove or restore")
@@ -234,8 +231,8 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
         private fun known(id: String): State = now[id] ?: throw ApiException(HttpStatus.BAD_REQUEST, "unknown_copy", "There is no such copy")
 
         private fun oneMore() {
-            if (live >= MOST_COPIES) throw ApiException(HttpStatus.BAD_REQUEST, "too_many", TOO_MANY)
-            live++
+            if (count >= MOST_COPIES) throw ApiException(HttpStatus.BAD_REQUEST, "too_many", TOO_MANY)
+            count++
         }
     }
 
@@ -250,8 +247,8 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
         )
     }
 
-    private fun count(user: String): Int =
-        jdbc.queryForObject<Int>("SELECT COUNT(*) FROM portfolio_copy WHERE user_id = ? AND removed_at IS NULL", user)!!
+    /** Removed ones count too: they are kept, and must not be a way to fill the disk. */
+    private fun count(user: String): Int = jdbc.queryForObject<Int>("SELECT COUNT(*) FROM portfolio_copy WHERE user_id = ?", user)!!
 
     private fun insert(user: String, copies: List<NewCopy>, change: Change) {
         val rows = copies.map {
@@ -285,7 +282,7 @@ class Portfolio(private val db: Database, private val cursors: Cursors, private 
         const val MOST_AT_ONCE = 5000
         const val MOST_IN_ONE_IMPORT = 50_000
         const val MOST_COPIES = 200_000
-        const val TOO_MANY = "A portfolio has at most $MOST_COPIES copies"
+        const val TOO_MANY = "A portfolio has at most $MOST_COPIES copies, with those that were removed"
 
         /** Never to be changed: the ids of imported copies come from it. */
         const val IMPORT_NAMESPACE = "kortopia portfolio import"
