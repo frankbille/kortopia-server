@@ -20,15 +20,19 @@ fun dayOf(time: Long): Long = Instant.ofEpochMilli(time).atZone(ZONE).toLocalDat
  * What one copy is worth, or null without a price. The app has the same rule (`CardPrices.value`), and the two have to agree.
  * When it changes, all days have to be worked out again: see "The value of each day" in docs/ARCHITECTURE.md.
  */
-@Suppress("UNUSED_PARAMETER") // The condition is for frankbille/kortopia#26.
-private fun worth(market: Int?, low: Int?, condition: String): Int? = market ?: low
+@Suppress("UNUSED_PARAMETER") // The grade is for frankbille/kortopia#26.
+private fun worth(market: Int?, low: Int?, grade: String): Int? = market ?: low
+
+/** What the price depends on in a copy's condition: nothing yet. Copies with the same grade are the same to the price. */
+@Suppress("UNUSED_PARAMETER")
+private fun grade(condition: String): String = ""
 
 /** Works out days from the copies and the prices. It only reads. */
 class ValueCalculation(private val db: Database) {
     private val jdbc = db.jdbc
 
     /** Copies that are the same to the price: how many more or fewer there are from a day on. */
-    private class Holding(val condition: String) {
+    private class Holding(val grade: String) {
         val changes = HashMap<Long, Int>()
 
         fun add(count: Int, day: Long) {
@@ -125,7 +129,7 @@ class ValueCalculation(private val db: Database) {
             var yesterday: Int? = null
             for (i in counts.indices) {
                 val worth = if (points.there[i]) {
-                    worth(points.market[i].takeIf { it != NONE }, points.low[i].takeIf { it != NONE }, holding.condition)
+                    worth(points.market[i].takeIf { it != NONE }, points.low[i].takeIf { it != NONE }, holding.grade)
                 } else {
                     yesterday // nothing is made up: it is the last price there was
                 }
@@ -159,7 +163,7 @@ class ValueCalculation(private val db: Database) {
                 // From a day and until another. What only was so within a day, isn't so at the end of any.
                 fun had(version: String, condition: String, from: Long, until: Long) {
                     if (from >= until) return
-                    val holding = holdings.getOrPut(card to version) { HashMap() }.getOrPut(condition) { Holding(condition) }
+                    val holding = holdings.getOrPut(card to version) { HashMap() }.getOrPut(grade(condition)) { Holding(grade(condition)) }
                     holding.add(1, from)
                     if (until != Long.MAX_VALUE) holding.add(-1, until)
                 }

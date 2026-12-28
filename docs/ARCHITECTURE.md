@@ -53,7 +53,7 @@ itself needs to search by has a column. The order of fields in the text must sta
 - Anything new that changes a copy or a price has to mark it too. Otherwise the days are wrong until something else touches them.
 - `portfolio_copy_past` has what a copy was before each change. When it came and went is in `portfolio_copy`.
 - A delivery marks twice, also after its transaction: a card that was being added at that very moment wasn't in any portfolio the first time.
-- **When the rule for what a copy is worth changes**, such as with its condition: change `worth` in `ValueCalculation.kt`, which gets the condition already, and add a migration with
+- **When the rule for what a copy is worth changes**, such as with its condition: change `grade` and `worth` in `ValueCalculation.kt`, and add a migration with
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
 
