@@ -12,13 +12,13 @@ the app ---------------- a person's key ---> everything else /
 |---|---|
 | `catalog` | Sets and cards: delivering them, and giving them out. `Lines` and `Delivery` are what all deliveries share |
 | `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
-| `portfolio` | The copies of each user, and their sync |
+| `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
 | `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
 | `db` | The connection, and `Feeds`: how changes get their numbers |
 | `web` | Errors, limits on size, the log of requests, caching |
 | the package itself | `Settings`, `Passwords`, `Housekeeping` |
 
-`api/openapi.yaml` is the contract. `V1__first_version.sql` explains the tables.
+`api/openapi.yaml` is the contract. The migrations explain the tables.
 
 ## How sync works
 
@@ -39,12 +39,29 @@ their last change in `rev`. A cursor is a place in that order, and "what changed
 **Cards are stored as the JSON the app gets** (`body`), and answers are that text put together. It makes answers fast, comparing simple, and a new field needs no migration. What the server
 itself needs to search by has a column. The order of fields in the text must stay the same: if it changes, every card counts as changed at the next delivery.
 
+## The value of each day
+
+`portfolio_value` has a row for each user, source, currency and day. It is made from the copies and `price_point`, so it can always be made again. What was chosen, and why, is in
+[DECISIONS.md](DECISIONS.md#the-value-of-each-day).
+
+1. **Whoever changes something says which days it touches**, in the same transaction: `Values.changed`, `newDay` and `repriced` write the first day in `portfolio_value_work`. So nothing is
+   forgotten if the server stops, and the migration does the same for the portfolios that were there before.
+2. **Then one thread works it out**, one user at a time, from that day to the newest delivery. Neither a phone nor a delivery waits for it. It holds no lock while it reads. If the user was marked
+   again meanwhile (`marks`), the result is thrown away and it begins again.
+3. **Only days that became another get a new `rev`**, so the phones hear of nothing else. A day is never removed, as the phones wouldn't hear of it.
+
+- Anything new that changes a copy or a price has to mark it too. Otherwise the days are wrong until something else touches them.
+- `portfolio_copy_past` has what a copy was before each change. When it came and went is in `portfolio_copy`.
+- A delivery marks twice, also after its transaction: a card that was being added at that very moment wasn't in any portfolio the first time.
+- **When the rule for what a copy is worth changes**, such as with its condition: change `grade` and `worth` in `ValueCalculation.kt`, and add a migration with
+  `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
+  the two have to agree.
+
 ## Room for what is coming
 
 - **Japanese and Chinese cards**: the language is in every id and row, and sets and cards have `names` for other languages. Nothing is known about any source; references are only stored.
-- **The condition of a card**: every copy has one, as text. Prices for each condition would be a new column in `price_series`.
+- **The condition of a card**: every copy has one, as text, and what it was before is kept. Prices for each condition would be a new column in `price_series`.
 - **Trade mode**: a trade is one request to `/portfolio/sync`.
-- **The value of a portfolio every day**: copies know when they came and went (`added_at`, `removed_at`), and `price_point` has the prices of each day. Changing the version or condition of a copy isn't kept as history.
 - **More sources of prices**: `source` and `currency` are part of what a price is for.
 - **Other ways to sign in**: add to `users`; a session is the same however it began.
 

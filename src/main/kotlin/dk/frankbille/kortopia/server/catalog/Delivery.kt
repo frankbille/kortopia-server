@@ -116,6 +116,7 @@ class Deliveries(private val feeds: Feeds) {
      * @param id the id of a line, if it can be read, for the list of refused lines
      * @param parse checks a line, and gives what it says and what may only be there once in a delivery
      * @param apply writes a chunk of good lines, and counts them
+     * @param last what is left to do when all lines are written, in the same transaction
      */
     fun <T : Any> lines(
         request: HttpServletRequest,
@@ -125,6 +126,7 @@ class Deliveries(private val feeds: Feeds) {
         id: (ObjectNode) -> String?,
         parse: (ObjectNode) -> Pair<String, T>,
         apply: (Change, List<Numbered<T>>, Tally) -> Unit,
+        last: () -> Unit = {},
     ): Delivery = Delivered.receive(request).use { delivered ->
         delivered.read { lines ->
             save(feed, strict, allowRemovals) { change, tally ->
@@ -135,6 +137,7 @@ class Deliveries(private val feeds: Feeds) {
                     if (good.isNotEmpty()) apply(change, good, tally)
                     tally.endOfChunk()
                 }
+                last()
             }
         }
     }

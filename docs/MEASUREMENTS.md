@@ -42,7 +42,28 @@ What it means:
 - The largest delivery, 500,000 prices, took 3 seconds with SQLite.
 - The time for "a year in the database" is with a year of rows put straight into the database. Delivering 365 days through the API wasn't measured.
 
+## The value of each day
+
+29 December 2026, the same way, with 1,000 different cards added evenly over the whole time. With three years, only those cards have prices further back than one year (15.8 million rows).
+
+| What | PostgreSQL, 1 year | PostgreSQL, 3 years | SQLite, 1 year | SQLite, 3 years | Sent, compressed |
+|---|---|---|---|---|---|
+| All days worked out from nothing, after the portfolio was moved up | 309 ms | 658 ms | 396 ms | 1.1 s |  |
+| A phone's first sync: all days | 5 ms | 7 ms | 5 ms | 7 ms | 6 KB, or 18 KB for 3 years |
+| The next day's prices | 1.7 s | 1.5 s | 1.3 s | 1.2 s | 261 KB |
+| The new day's value, after the answer to that delivery | 56 ms | 31 ms | 34 ms | 35 ms |  |
+| Daily sync: the new day | 3 ms | 3 ms | 4 ms | 3 ms | 209 bytes |
+| Daily sync: when nothing changed | 5 ms | 2 ms | 3 ms | 3 ms | 63 bytes |
+| A card added a year ago, late from a phone: the sync | 8 ms | 8 ms | 7 ms | 7 ms |  |
+| The same: until the 366 days are right | 448 ms | 456 ms | 471 ms | 461 ms |  |
+
+- **Delivering the day's prices takes as long as before.** The version before took 1.7 s with PostgreSQL and 1.2 s with SQLite, with three years. The days are worked out after the answer.
+- The memory of the server is as before.
+- Not measured: many users with large portfolios. They are worked out one after the other.
+
+## What was tried
+
 **Starting faster was tried and turned down.** With Java's AOT cache the server started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.
 The cache also has to be made on each platform. A server that starts once a week doesn't need it.
 
-Measure again: `scripts/measure.py postgres` or `sqlite`, about a minute each. It starts its own containers on port 18099 and removes them.
+Measure again: `scripts/measure.py postgres` or `sqlite`, about a minute each. It starts its own containers on port 18099 (SQLite: 18098) and removes them. A third argument is the number of days of prices: `scripts/measure.py sqlite <image> 1095` for three years, where only the cards of the portfolio have prices further back than a year.

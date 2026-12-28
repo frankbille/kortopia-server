@@ -87,7 +87,7 @@ POST /portfolio/sync
 {"cursor": "xyz", "changes": [
   {"id": "<uuid>", "type": "add", "copy": "<uuid>", "version": "normal", "at": 1907755200000,
    "card": {"id": "en/moss1-001", "name": "Pebblit", "number": "001/098", "setID": "moss1", "setName": "Moss Hollow", "versions": ["normal", "reverse"]}},
-  {"id": "<uuid>", "type": "change", "copy": "<uuid>", "condition": "near-mint"},
+  {"id": "<uuid>", "type": "change", "copy": "<uuid>", "condition": "near-mint", "at": 1907755250000},
   {"id": "<uuid>", "type": "remove", "copy": "<uuid>", "at": 1907755300000}]}
 
 -> {"cursor": "xyz2", "more": false, "refused": [], "copies": [...], "removed": ["<uuid>"]}
@@ -101,6 +101,25 @@ A trade goes in one request, so that all of it is saved or nothing. A quantity i
 
 **The portfolio from before there was a server** goes to `POST /portfolio/import`: the app's entries, with `id`, `card`, `version`, `quantity` and `addedAt`. Two devices can both do it, and what they have is added together. If the same
 cards were entered on both, they are there twice afterwards: the server can't know. Sending the same entry again adds nothing. Then sync without a cursor.
+
+### The value of each day
+
+```
+GET /portfolio/values               -> {"cursor": "abc", "more": false, "days": [
+  {"day": "2030-06-14", "source": "cardmarket", "currency": "EUR", "value": 1250, "copies": 3, "unpriced": 1, "olderPrice": 0},
+  {"day": "2030-06-15", "source": "cardmarket", "currency": "EUR", "value": 1810, "copies": 4, "unpriced": 1, "olderPrice": 0, "fromPrices": 60, "fromCards": 500}]}
+GET /portfolio/values?cursor=abc    -> only the days that are new, or have become another
+```
+
+It works as `/changes/prices`. Save each day by `source`, `currency` and `day`; one that comes again replaces the old one. On `410`, begin without a cursor and forget the old days.
+
+- A day is the portfolio as it was when the day ended, with that day's prices. Today's changes along with the portfolio.
+- `unpriced` copies aren't in `value`. `olderPrice` copies are, with the last price from before, because there was none that day.
+- **`fromPrices` is what the same cards went up or down, and `fromCards` is the rest**: cards that were added, removed or changed, and those that got their first price or lost it. Together they are the change since the day before. For a
+  period, add them up for all days after its first.
+- The days begin when a copy first had a price, so there may be none. They end with the newest delivery; the app knows the value now by itself.
+- Ask after `/portfolio/sync`. The days are worked out just after the answer, so what was sent a moment ago may first be there next time.
+- Send `at` with a `change` too. Without it, a version that was changed offline counts from the day it reached the server.
 
 ### Signing in
 
