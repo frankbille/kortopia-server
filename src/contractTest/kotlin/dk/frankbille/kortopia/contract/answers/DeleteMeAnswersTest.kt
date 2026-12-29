@@ -102,6 +102,14 @@ class DeleteMeAnswersTest {
             """.trimIndent(),
             id,
         )
+        // Only an update writes here.
+        server.database.update(
+            """
+            INSERT INTO portfolio_condition_replaced (user_id, copy_id, until_at, was, became)
+            SELECT user_id, id, 0, 'worn', '' FROM portfolio_copy WHERE user_id = ?
+            """.trimIndent(),
+            id,
+        )
     }
 
     private fun tablesWithUsers(): List<String> =
