@@ -1,0 +1,91 @@
+POST /api/v1/ingest/images
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 171,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 13,
+  "refused": [
+    {
+      "line": 1,
+      "code": "invalid",
+      "detail": "The name of a file is its size and card, such as large:en/ex1-001"
+    },
+    {
+      "line": 2,
+      "code": "invalid",
+      "detail": "The name of a file is its size and card, such as large:en/ex1-001"
+    },
+    {
+      "line": 3,
+      "code": "invalid",
+      "detail": "The name of a file is its size and card, such as large:en/ex1-001"
+    },
+    {
+      "line": 4,
+      "id": "en/moss1-999",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    },
+    {
+      "line": 5,
+      "id": "ja/koke1-001",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    },
+    {
+      "line": 6,
+      "id": "en/many-2",
+      "code": "not_an_image",
+      "detail": "Not a JPEG, PNG or WebP picture that can be read"
+    },
+    {
+      "line": 7,
+      "id": "en/many-3",
+      "code": "not_an_image",
+      "detail": "Not a JPEG, PNG or WebP picture that can be read"
+    },
+    {
+      "line": 8,
+      "id": "en/many-4",
+      "code": "invalid",
+      "detail": "A picture is from 16x16 to 3000x3000"
+    },
+    {
+      "line": 9,
+      "id": "en/many-5",
+      "code": "invalid",
+      "detail": "A picture is from 16x16 to 3000x3000"
+    },
+    {
+      "line": 10,
+      "id": "en/many-6",
+      "code": "invalid",
+      "detail": "A picture is from 16x16 to 3000x3000"
+    },
+    {
+      "line": 11,
+      "id": "en/many-7",
+      "code": "invalid",
+      "detail": "A picture is from 16x16 to 3000x3000"
+    },
+    {
+      "line": 12,
+      "id": "en/many-9",
+      "code": "invalid",
+      "detail": "A picture can't be animated"
+    },
+    {
+      "line": 14,
+      "id": "en/many-10",
+      "code": "duplicate",
+      "detail": "This is in the delivery already"
+    }
+  ]
+}

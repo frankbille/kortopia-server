@@ -62,6 +62,9 @@ class Disguise {
     }
 
     private fun day(text: String): String {
+        if (text == EXAMPLE_DAY) {
+            return text
+        }
         val today = LocalDate.now(ZoneOffset.UTC)
         val day = runCatching { LocalDate.parse(text) }.getOrNull() ?: return text
         val days = day.toEpochDay() - today.toEpochDay()
@@ -88,6 +91,10 @@ class Disguise {
         val DAY = Regex("""\b\d{4}-\d{2}-\d{2}\b""")
 
         const val MOST_DAYS = 400L
+
+        /** The server's texts give it as an example of how a day is written. It is the same on every day. */
+        const val EXAMPLE_DAY = "2026-12-28"
+
         val LONGEST_TEST: Duration = Duration.ofMinutes(10)
     }
 }

@@ -1,0 +1,11 @@
+POST /api/v1/ingest/sets?allowRemovals=-1
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "allowRemovals can't be less than 0"
+}

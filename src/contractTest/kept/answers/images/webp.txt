@@ -1,0 +1,8 @@
+GET /api/v1/images/en/moss1-002/large?v=98178cf3261be5b8
+
+200
+cache-control: private, max-age=31536000, immutable
+content-type: image/webp
+etag: "98178cf3261be5b84f25088ad6193763bc6d8ed59c9c96b87ff40983abbf016c"
+
+(294 bytes)

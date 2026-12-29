@@ -32,19 +32,25 @@ class KeptAnswers {
         disguise.call(scope("values $id"), "$name's values")
     }
 
-    /** @param name the path under `kept/answers`, as [KeptFile] says */
+    /**
+     * @param name the path under `kept/answers`, as [KeptFile] says
+     * @param hasSecurityHeaders false for the few answers that are given before the server adds them
+     */
     fun compare(
         name: String,
         answer: Answer,
+        hasSecurityHeaders: Boolean = true,
     ) {
-        checkWhatEveryAnswerHas(answer)
+        if (hasSecurityHeaders) {
+            checkWhatEveryAnswerHas(answer)
+        }
         KeptFile("answers/$name").compare(
             buildString {
                 appendLine(disguise.hide(answer.request))
                 appendLine()
                 appendLine(answer.status)
                 for ((header, values) in answer.headers.toSortedMap()) {
-                    if (header !in NOT_COMPARED && header !in ON_EVERY_ANSWER) {
+                    if (header !in NOT_COMPARED && !(hasSecurityHeaders && header in ON_EVERY_ANSWER)) {
                         values.forEach { appendLine("$header: ${disguise.hide(it)}") }
                     }
                 }

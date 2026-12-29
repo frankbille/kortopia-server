@@ -1,0 +1,97 @@
+POST /api/v1/ingest/prices?source=refused&currency=EUR&day=2024-06-10
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 151,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 14,
+  "refused": [
+    {
+      "line": 1,
+      "code": "invalid",
+      "detail": "The line isn't a JSON object"
+    },
+    {
+      "line": 2,
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 3,
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 4,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'version' is missing"
+    },
+    {
+      "line": 5,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "There is no field called 'colour'"
+    },
+    {
+      "line": 6,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'market' doesn't have the right kind of value"
+    },
+    {
+      "line": 7,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'market' doesn't have the right kind of value"
+    },
+    {
+      "line": 8,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "An amount is from 0 to 2000000000, in hundredths"
+    },
+    {
+      "line": 9,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "An amount is from 0 to 2000000000, in hundredths"
+    },
+    {
+      "line": 10,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "A version may have at most 100 characters"
+    },
+    {
+      "line": 11,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "A version may have at most 100 characters"
+    },
+    {
+      "line": 12,
+      "id": "en/moss1-999",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    },
+    {
+      "line": 13,
+      "id": "ja/koke1-001",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    },
+    {
+      "line": 15,
+      "id": "en/moss1-001",
+      "code": "duplicate",
+      "detail": "This is in the delivery already"
+    }
+  ]
+}

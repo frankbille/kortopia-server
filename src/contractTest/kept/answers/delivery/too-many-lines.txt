@@ -1,0 +1,11 @@
+POST /api/v1/ingest/sets
+
+413
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 413,
+  "code": "too_large",
+  "detail": "At most 500000 lines in a delivery"
+}

@@ -1,0 +1,242 @@
+POST /api/v1/ingest/cards
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 401,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 38,
+  "refused": [
+    {
+      "line": 1,
+      "code": "invalid",
+      "detail": "The line isn't a JSON object"
+    },
+    {
+      "line": 2,
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 3,
+      "id": "en/bad-1",
+      "code": "invalid",
+      "detail": "There is no field called 'colour'"
+    },
+    {
+      "line": 4,
+      "id": "en/bad-2",
+      "code": "invalid",
+      "detail": "'position' doesn't have the right kind of value"
+    },
+    {
+      "line": 5,
+      "id": "en/bad-3",
+      "code": "invalid",
+      "detail": "'reprinted' doesn't have the right kind of value"
+    },
+    {
+      "line": 6,
+      "id": "en/bad-4",
+      "code": "invalid",
+      "detail": "'versions' doesn't have the right kind of value"
+    },
+    {
+      "line": 7,
+      "id": "en/bad-5",
+      "code": "invalid",
+      "detail": "There is no field called 'colour'"
+    },
+    {
+      "line": 8,
+      "id": "en/bad-6",
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 9,
+      "id": "en/bad-7",
+      "code": "invalid",
+      "detail": "'set' is missing"
+    },
+    {
+      "line": 10,
+      "id": "en/bad-8",
+      "code": "invalid",
+      "detail": "'name' is missing"
+    },
+    {
+      "line": 11,
+      "id": "en/bad-9",
+      "code": "invalid",
+      "detail": "'number' is missing"
+    },
+    {
+      "line": 12,
+      "id": "en/bad-10",
+      "code": "invalid",
+      "detail": "'name' must have from 1 to 200 characters"
+    },
+    {
+      "line": 13,
+      "id": "en/bad-11",
+      "code": "invalid",
+      "detail": "'name' must have from 1 to 200 characters"
+    },
+    {
+      "line": 14,
+      "id": "en/bad-12",
+      "code": "invalid",
+      "detail": "'number' may have at most 30 characters"
+    },
+    {
+      "line": 15,
+      "id": "en/bad-13",
+      "code": "invalid",
+      "detail": "'printed' may have at most 40 characters"
+    },
+    {
+      "line": 16,
+      "id": "en/bad-14",
+      "code": "invalid",
+      "detail": "'illustrator' may have at most 200 characters"
+    },
+    {
+      "line": 17,
+      "id": "en/bad-15",
+      "code": "invalid",
+      "detail": "'rarity' may have at most 100 characters"
+    },
+    {
+      "line": 18,
+      "id": "en/bad-16",
+      "code": "invalid",
+      "detail": "'category' may have at most 100 characters"
+    },
+    {
+      "line": 19,
+      "id": "en/bad-17",
+      "code": "invalid",
+      "detail": "'position' must be from 0 to 1000000"
+    },
+    {
+      "line": 20,
+      "id": "en/bad-18",
+      "code": "invalid",
+      "detail": "'position' must be from 0 to 1000000"
+    },
+    {
+      "line": 21,
+      "id": "en/bad-19",
+      "code": "invalid",
+      "detail": "'versions' may have at most 100"
+    },
+    {
+      "line": 22,
+      "id": "en/bad-20",
+      "code": "invalid",
+      "detail": "A version must be text"
+    },
+    {
+      "line": 23,
+      "id": "en/bad-21",
+      "code": "invalid",
+      "detail": "A version may have at most 100 characters"
+    },
+    {
+      "line": 24,
+      "id": "en/bad-22",
+      "code": "invalid",
+      "detail": "A version may have at most 100 characters"
+    },
+    {
+      "line": 25,
+      "id": "en/bad-23",
+      "code": "invalid",
+      "detail": "'names' has a name that isn't text"
+    },
+    {
+      "line": 26,
+      "id": "en/bad-24",
+      "code": "invalid",
+      "detail": "'references' may have at most 200"
+    },
+    {
+      "line": 27,
+      "id": "en/bad-25",
+      "code": "invalid",
+      "detail": "A reference needs 'source' and 'id'"
+    },
+    {
+      "line": 28,
+      "id": "en/bad-26",
+      "code": "invalid",
+      "detail": "A reference needs 'source' and 'id'"
+    },
+    {
+      "line": 29,
+      "id": "en/bad-27",
+      "code": "invalid",
+      "detail": "A reference needs 'source' and 'id'"
+    },
+    {
+      "line": 30,
+      "id": "en/bad-28",
+      "code": "invalid",
+      "detail": "'references.source' may have at most 40 characters"
+    },
+    {
+      "line": 31,
+      "id": "en/bad-29",
+      "code": "invalid",
+      "detail": "'references.id' may have at most 100 characters"
+    },
+    {
+      "line": 32,
+      "id": "en/bad-30",
+      "code": "invalid",
+      "detail": "A version may have at most 100 characters"
+    },
+    {
+      "line": 33,
+      "id": "en/bad-31",
+      "code": "invalid",
+      "detail": "'extra' must be an object"
+    },
+    {
+      "line": 34,
+      "id": "en/bad-32",
+      "code": "invalid",
+      "detail": "'extra' may be at most 16 KB"
+    },
+    {
+      "line": 35,
+      "id": "en/bad-33",
+      "code": "unknown_set",
+      "detail": "There is no such set in the card's language"
+    },
+    {
+      "line": 36,
+      "id": "en/bad-34",
+      "code": "unknown_set",
+      "detail": "There is no such set in the card's language"
+    },
+    {
+      "line": 37,
+      "id": "en/bad-35",
+      "code": "unknown_set",
+      "detail": "There is no such set in the card's language"
+    },
+    {
+      "line": 39,
+      "id": "en/twin-1",
+      "code": "duplicate",
+      "detail": "This is in the delivery already"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+GET /api/v1/changes/cards?cursor=<epoch>.hMcQqEDj.4.
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.hMcQqEDj.5.",
+  "more": false,
+  "sets": [],
+  "cards": [],
+  "removedSets": [],
+  "removedCards": [
+    "en/moss1-002"
+  ]
+}

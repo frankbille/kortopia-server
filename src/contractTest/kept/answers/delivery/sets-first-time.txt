@@ -1,0 +1,15 @@
+POST /api/v1/ingest/sets
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 3,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 0,
+  "refused": []
+}

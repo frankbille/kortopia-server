@@ -1,0 +1,15 @@
+POST /api/v1/ingest/cards?allowRemovals=101
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 0,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 101,
+  "refusedCount": 0,
+  "refused": []
+}

@@ -1,0 +1,54 @@
+GET /api/v1/cards/en/moss1-001/prices/history?from=2024-06-11
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "card": "en/moss1-001",
+  "series": [
+    {
+      "version": "normal",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "points": [
+        {
+          "day": "2024-06-11",
+          "market": 150,
+          "low": 20
+        },
+        {
+          "day": "2024-06-13",
+          "market": 145,
+          "low": 0
+        }
+      ]
+    },
+    {
+      "version": "normal",
+      "source": "tcgplayer",
+      "currency": "USD",
+      "points": [
+        {
+          "day": "2024-06-11",
+          "market": 175,
+          "low": 110
+        }
+      ]
+    },
+    {
+      "version": "reverse",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "points": [
+        {
+          "day": "2024-06-11",
+          "market": 310
+        },
+        {
+          "day": "2024-06-13"
+        }
+      ]
+    }
+  ]
+}

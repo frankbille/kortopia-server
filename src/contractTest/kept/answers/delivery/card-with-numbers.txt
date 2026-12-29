@@ -1,0 +1,25 @@
+GET /api/v1/cards/en/moss1-020
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "id": "en/moss1-020",
+  "set": "en/moss1",
+  "name": "Countling",
+  "number": "20",
+  "versions": [],
+  "reprinted": false,
+  "stamped": false,
+  "images": {},
+  "extra": {
+    "big": 12345678901234567890,
+    "long": 0.1000000000000000000001,
+    "power": 1E+3,
+    "small": 1.50E-7,
+    "tenth": 0.1,
+    "whole": 1.0,
+    "zero": 0.0
+  }
+}

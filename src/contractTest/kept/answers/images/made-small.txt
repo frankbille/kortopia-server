@@ -1,0 +1,8 @@
+GET /api/v1/images/en/moss1-002/small
+
+200
+cache-control: private, no-cache
+content-type: image/jpeg
+etag: "<checksum of the small picture made of Fernling>"
+
+<the bytes of the small picture made of Fernling>
