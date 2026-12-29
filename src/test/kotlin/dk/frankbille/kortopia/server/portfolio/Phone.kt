@@ -31,6 +31,10 @@ fun change(type: String, copy: String, id: String, vararg fields: Pair<String, A
     for ((name, value) in fields) if (value != null) put(name, value)
 }
 
+/** Of an import. */
+fun entry(id: String = newId(), quantity: Int = 1, version: String = "normal", card: Any = pebblit()) =
+    mapOf("id" to id, "card" to card, "version" to version, "quantity" to quantity, "addedAt" to AT)
+
 val Map<String, Any>.copyId get() = get("copy") as String
 
 data class Local(val card: String, val version: String, val condition: String)

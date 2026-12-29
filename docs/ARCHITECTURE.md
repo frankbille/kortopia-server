@@ -17,7 +17,10 @@ the European Central Bank <--- once a day --- exchange rates
 | `carddelivery`, `pricedelivery`, `imagedelivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
 | `cardindex` | What is inside a card's JSON and has to be searched or counted |
 | `pricestatistics` | The totals of prices for each day |
-| `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
+| `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
+| `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
+| `portfolio.value` | What each portfolio was worth on each day |
+| `housekeeping` | `HousekeepingService`: throws away what is no longer good for anything, and looks for work that was left |
 | `user` | The users, and who they are at the providers |
 | `session` | Who is signed in to the app and to the backoffice, and for how long a provider's group lets somebody in (`MembershipService`) |
 | `provider` | Signing in with OpenID Connect, and asking a provider again |
@@ -31,7 +34,6 @@ the European Central Bank <--- once a day --- exchange rates
 | `database` | The connection, and what entities have in common |
 | `web` | Errors, limits on size, the log of requests, caching, answers as text, and `safeText` for text from elsewhere that is kept |
 | `settings`, `exceptions`, `validation` | What can be set, the errors, and checks of what is sent |
-| the package itself | `Housekeeping` |
 
 `api/openapi.yaml` is the contract. The migrations explain the tables.
 
@@ -61,9 +63,11 @@ the European Central Bank <--- once a day --- exchange rates
 their last change in `rev`. A cursor is a place in that order, and "what changed" is the rows after it.
 
 - **A writer takes the row in `feed` first and keeps it until it commits.** So there is one writer at a time for each feed, and numbers become visible in order. With an ordinary sequence, change 8
-  could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `FeedService.write` or `Portfolio.write`.
+  could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `FeedService.write` or `PortfolioWriteService.write`.
 - **A reader asks for the last number first, and then for nothing newer than that.** Then it doesn't matter that it needs several queries.
 - The number is only raised if something was written (`Change.revision` was asked for).
+- **A portfolio's writer locks the user's row before it reads anything it decides on**, so no entity may be loaded before `PortfolioWriteService.write`. Who takes several locks takes them in this order: `feed`, the user, `portfolio_value_work`.
+- A sync is taken in by `PortfolioChangeIntakeService`: first in memory (`CopiesInRequest`), then each row is written once. A bad change is refused by itself.
 - A row has only its last change. A phone that was away for a year gets each card once, not every change.
 - **The epoch** is a random text in `server_state` and in every cursor. A new one makes all cursors useless, which is needed after a restore: the numbers then begin again from an earlier place, and would be
   given out a second time.
@@ -79,16 +83,17 @@ itself needs to search by has a column. The order of fields in the text must sta
 `portfolio_value` has a row for each user, source, currency and day. It is made from the copies and `price_point`, so it can always be made again. What was chosen, and why, is in
 [DECISIONS.md](DECISIONS.md#the-value-of-each-day).
 
-1. **Whoever changes something says which days it touches**, in the same transaction: `Values.changed`, `newDay` and `repriced` write the first day in `portfolio_value_work`. So nothing is
+1. **Whoever changes something says which days it touches**, in the same transaction: `PortfolioValueMarkService.markPortfolio`, `markNewDay` and `markCards` write the first day in `portfolio_value_work`. So nothing is
    forgotten if the server stops, and the migration does the same for the portfolios that were there before.
-2. **Then one thread works it out**, one user at a time, from that day to the newest delivery. Neither a phone nor a delivery waits for it. It holds no lock while it reads. If the user was marked
+2. **Then one thread works it out** (`PortfolioValueService` has it, `PortfolioValueCalculationService` does the work), one user at a time, from that day to the newest delivery. Neither a phone nor a delivery waits for it. It holds no lock while it reads. If the user was marked
    again meanwhile (`marks`), the result is thrown away and it begins again.
 3. **Only days that became another get a new `rev`**, so the phones hear of nothing else. A day is never removed, as the phones wouldn't hear of it.
 
 - Anything new that changes a copy or a price has to mark it too. Otherwise the days are wrong until something else touches them.
 - `portfolio_copy_past` has what a copy was before each change. When it came and went is in `portfolio_copy`.
+- **The points of each series are looked up over the primary key, one series at a time** (`SeriesPriceRepository`). With an ordinary list of series, the database can choose to go through all of `price_point`.
 - A delivery marks twice, also after its transaction: a card that was being added at that very moment wasn't in any portfolio the first time.
-- **When the rule for what a copy is worth changes**, such as with its condition: change `grade` and `worth` in `ValueCalculation.kt`, and add a migration with
+- **When the rule for what a copy is worth changes**, such as with its condition: change `findGrade` and `calculateWorth` in `CopyWorth.kt`, and add a migration with
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
 

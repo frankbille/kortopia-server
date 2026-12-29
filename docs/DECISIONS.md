@@ -245,7 +245,7 @@ numbers are.
 
 - **The portfolio as it was when the day ended, with the prices of that day.** A card that is added and removed on the same day is in no day.
 - **A day begins at midnight in Central Europe.** Cardmarket makes its prices at night and dates them there, and it is the owner's time too. With UTC, a card added just after midnight would count on the day before.
-  It is one constant in `ValueCalculation.kt`, not a setting: another zone would make all days that are there already wrong.
+  It is one constant in `PortfolioDays.kt`, not a setting: another zone would make all days that are there already wrong.
 - **The days begin when a copy first had a price, and end with the newest delivery.** Before that there would only be zeros that look like a value. A day that is skipped is filled in when the next prices
   arrive, with the last prices from before, and `olderPrice` says so. The same goes for a single card that is missing one day.
 - **A copy is worth the usual price, else the lowest offer**, as in the app.

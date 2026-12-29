@@ -83,7 +83,7 @@ class CardIndexService(
             }
             return correctedCards
         } catch (exception: Exception) {
-            log.error("The index of the cards couldn't be checked", exception) // tried again by Housekeeping
+            log.error("The index of the cards couldn't be checked", exception) // tried again by HousekeepingService
             return 0
         }
     }

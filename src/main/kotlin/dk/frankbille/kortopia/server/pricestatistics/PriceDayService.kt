@@ -48,7 +48,7 @@ class PriceDayService(
                 try {
                     check()
                 } catch (exception: Exception) {
-                    // Tried again by Housekeeping.
+                    // Tried again by HousekeepingService.
                     log.error("Couldn't see which days of prices to work out", exception)
                 }
             }
