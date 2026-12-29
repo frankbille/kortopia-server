@@ -628,6 +628,8 @@ table portfolio_change
     id: 00000000-0000-1000-8000-000000000010
     received_at: <now>
 
+table portfolio_condition_replaced
+
 table portfolio_copy
   a row
     user_id: <Anna's id>
