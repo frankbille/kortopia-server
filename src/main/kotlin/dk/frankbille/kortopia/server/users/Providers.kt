@@ -241,16 +241,19 @@ class Providers(
             return@write known
         }
         if (!settings.signUp && person.inUsersGroup != true) throw noUser()
-        if (person.inUsersGroup == true && (known != null || looksLikeSomebody(person, users))) throw notTied()
+        if (person.inUsersGroup == true && looksLikeSomebody(person, users)) throw notTied()
         // Without an email that already belongs to somebody: this is then another user.
         val new = users.create(freeName(person, users), email.takeIf { known == null }, null, administrator = false, emailTrusted = false)
         add(new.id, person)
         new
     }
 
-    /** A user with the same name that this provider doesn't know yet. With another person of the provider on it, the name is only the same by chance. */
+    /**
+     * A user with the same email, verified or not, as this only keeps somebody out. Or with the same name, if this provider doesn't know that user yet:
+     * with another person of the provider on it, the name is only the same by chance.
+     */
     private fun looksLikeSomebody(person: Person, users: Users): Boolean =
-        name(person)?.let(users::byLogin)?.let { !hasAnother(it.id, person.issuer) } ?: false
+        person.email?.let(users::byLogin) != null || name(person)?.let(users::byLogin)?.let { !hasAnother(it.id, person.issuer) } ?: false
 
     /** Asked for by the user, who is signed in. */
     fun link(user: String, person: Person) = db.write {
@@ -268,6 +271,21 @@ class Providers(
         val password = jdbc.query("SELECT password_hash FROM app_user WHERE id = ?", { rs, _ -> rs.getString(1) ?: "" }, user).first()
         if (others.size == 1 && password.isEmpty()) throw ApiException(HttpStatus.CONFLICT, "last_way_in", "Set a password first")
         jdbc.update("DELETE FROM identity WHERE id = ? AND user_id = ?", identity, user)
+    }
+
+    /**
+     * By an administrator, when somebody's account at the provider was made again: it is then another person to us, and the old one is in the way.
+     * All sessions end, as nothing says any more that the user is in the group. With their email on the user, the next sign-in finds it.
+     */
+    fun forget(user: String) = db.write {
+        jdbc.update("UPDATE app_user SET portfolio_rev = portfolio_rev WHERE id = ?", user) // one at a time for each user
+        val found = jdbc.query("SELECT administrator, password_hash FROM app_user WHERE id = ?", { rs, _ -> rs.getBoolean(1) to rs.getString(2) }, user).firstOrNull()
+            ?: throw notFound("There is no such user")
+        // An administrator is never found by email, so this could leave the server without anybody to look after it.
+        if (found.first && found.second == null) throw ApiException(HttpStatus.CONFLICT, "last_way_in", "Set a password first")
+        jdbc.update("DELETE FROM identity WHERE user_id = ?", user)
+        jdbc.update("DELETE FROM session WHERE user_id = ?", user)
+        Unit
     }
 
     fun forgetExpired() {

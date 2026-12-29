@@ -27,7 +27,7 @@ data class SyncKeyName(val name: String)
 /** Only for administrators, see [Security]. An administrator can't see anybody's portfolio. */
 @RestController
 @RequestMapping("/api/v1/admin")
-class AdministrationApi(private val users: Users, private val keys: SyncKeys, private val cursors: Cursors) {
+class AdministrationApi(private val users: Users, private val providers: Providers, private val keys: SyncKeys, private val cursors: Cursors) {
     @GetMapping("/users")
     fun users() = UserList(users.all().map(::answer))
 
@@ -42,6 +42,10 @@ class AdministrationApi(private val users: Users, private val keys: SyncKeys, pr
     @DeleteMapping("/users/{user}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun delete(@PathVariable user: String) = users.delete(user)
+
+    @DeleteMapping("/users/{user}/identities")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun forgetProviders(@PathVariable user: String) = providers.forget(user)
 
     @GetMapping("/sync-keys")
     fun keys() = SyncKeyList(keys.all())

@@ -21,7 +21,7 @@ class PagingTest {
 
     @Test
     fun `the links keep what else was asked for, and stay here`() {
-        val paging = paging("2", 101, query = mapOf("q" to arrayOf("moss & \"hollow\"#"), "set" to arrayOf("en/moss1", "en/moss2"), "page" to arrayOf("2")))
+        val paging = paging("2", 101, query = mapOf("q" to arrayOf("moss & \"hollow\"#"), "set" to arrayOf("en/moss1", "en/moss2"), "page" to arrayOf("2"), "_csrf" to arrayOf("secret")))
         assertThat(paging.next).isEqualTo("/backoffice/cards?q=moss+%26+%22hollow%22%23&set=en%2Fmoss1&set=en%2Fmoss2&page=3")
         assertThat(paging.previous).endsWith("&page=1")
         assertThat(paging("1", 101).previous).isNull()

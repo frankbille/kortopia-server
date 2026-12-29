@@ -23,7 +23,7 @@ class Paging(asked: String?, val total: Long, val size: Int = 50, path: String, 
     val next: String? get() = if (page < pages) address(page + 1) else null
 
     private fun address(number: Long): String {
-        val kept = query.filterKeys { it != "page" }.flatMap { (name, values) -> values.map { name to it } }
+        val kept = query.filterKeys { it != "page" && it != "_csrf" }.flatMap { (name, values) -> values.map { name to it } }
         return path + "?" + (kept + ("page" to number.toString())).joinToString("&") { (name, value) -> "${encode(name)}=${encode(value)}" }
     }
 

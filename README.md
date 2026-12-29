@@ -142,7 +142,10 @@ What then happens:
   user. They sign in with the password and add the provider in the app (`POST /api/v1/me/identities`), or an administrator writes their email from the provider on the user.
 - The app asks to sign in with the provider again every 30 days (`KORTOPIA_GROUP_DAYS`). One device is enough for all of a person's devices.
 - **Taken out of the users' group**: out of the app the next time they sign in anywhere on this server, else within those 30 days. To do it at once, turn their user off
-  (`PATCH /api/v1/admin/users/<id>` with `{"disabled": true}`). Their portfolio is never deleted.
+  (`PATCH /api/v1/admin/users/<id>` with `{"disabled": true}`). Do both: somebody who is still in the group, and changes both name and email there, is a new person to the server.
+  Their portfolio is never deleted.
+- **An account that was made again at the provider** is another person to the server, and gets `no_user`. Write the email on the user (`PATCH /api/v1/admin/users/<id>` with `{"email": "..."}`), and
+  call `DELETE /api/v1/admin/users/<id>/identities`. The next time they sign in, they have their portfolio again. An administrator signs in with the password and adds the provider instead.
 - **Taken out of the administrators' group**: out of the backoffice within 8 hours.
 - A user the provider knows can't get around this with a password. An administrator with a password can: that is the way in when the provider is away.
 - **To go back**, empty the settings again. The backoffice is gone, and the app works as before.

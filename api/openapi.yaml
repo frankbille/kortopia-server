@@ -647,6 +647,22 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /admin/users/{user}/identities:
+    parameters: [{ name: user, in: path, required: true, schema: { type: string } }]
+    delete:
+      tags: [Administration]
+      operationId: forgetProviders
+      summary: Forget which persons at the providers the user is, and end all their sessions
+      description: |
+        For somebody whose account at the provider was made again. With their email on the user, the next sign-in with the provider finds the user and the portfolio.
+
+        `last_way_in` (409): an administrator without a password, who couldn't get in afterwards.
+      responses:
+        "204": { description: "Forgotten" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
   /admin/sync-keys:
     get:
       tags: [Administration]

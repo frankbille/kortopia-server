@@ -266,6 +266,51 @@ class GroupsTest {
     }
 
     @Test
+    fun `somebody whose account at the provider was made again gets their portfolio back with an administrator's help`() {
+        person("mira", "users")
+        val first = toApp()
+        val id = first["user"].get("id").asString()
+        assertThat(Phone(first.client()).sync(add())).isEmpty()
+        provider.claims = provider.claims + ("sub" to "made-again")
+        assertThat(toApp()["code"].asString()).isEqualTo("no_user")
+
+        val path = "/admin/users/$id/identities"
+        assertThat(server.anonymous().delete(path).status).isEqualTo(401)
+        assertThat(first.client().delete(path).status).isEqualTo(403)
+        val chief = server.admin()
+        assertThat(chief.delete("/admin/users/nobody/identities").status).isEqualTo(404)
+        assertThat(chief.patch("/admin/users/$id", mapOf("email" to "mira@example.org")).status).isEqualTo(200)
+        assertThat(toApp()["code"].asString()).describedAs("the old one is in the way").isEqualTo("no_user")
+        assertThat(chief.delete(path).status).isEqualTo(204)
+        assertThat(first.client().isIn()).isFalse()
+
+        val phone = Phone(toApp().client())
+        phone.sync()
+        assertThat(phone.copies).hasSize(1)
+        assertThat(usernames()).containsExactly("mira")
+    }
+
+    @Test
+    fun `an administrator without a password isn't cut off from the provider`() {
+        person("mira", "users")
+        val id = toApp()["user"].get("id").asString()
+        server.bean<Users>().change(id, null, null, administrator = true, disabled = null)
+        assertThat(server.admin().delete("/admin/users/$id/identities")["code"].asString()).isEqualTo("last_way_in")
+        assertThat(toApp().status).isEqualTo(200)
+    }
+
+    @Test
+    fun `an email that isn't verified still shows that there may be a user already`() {
+        val users = server.bean<Users>()
+        val mira = users.create("mira", "mira@example.org", null, administrator = false, emailTrusted = true)
+        users.change(mira.id, null, null, null, disabled = true)
+        person("mira", "users")
+        provider.claims = provider.claims + mapOf("preferred_username" to "other", "email_verified" to false)
+        assertThat(toApp()["code"].asString()).isEqualTo("no_user")
+        assertThat(usernames()).containsExactly("mira")
+    }
+
+    @Test
     fun `a code from before somebody was taken out is worth nothing`() {
         person("mira", "users")
         val before = code()
