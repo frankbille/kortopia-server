@@ -4,24 +4,34 @@ import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.synckey.SyncKeyService
 import dk.frankbille.kortopia.server.user.UserService
-import java.util.concurrent.CompletableFuture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CompletableFuture
 
-class AdministrationTest {
+class UserAdministrationTest {
     private val server = Server.shared
 
     @BeforeEach
     fun reset() = server.reset()
 
-    private fun signIn(login: String, password: String) =
-        server.anonymous().post("/auth/sign-in", mapOf("login" to login, "password" to password, "device" to "x"))
+    private fun signIn(
+        login: String,
+        password: String,
+    ) = server.anonymous().post("/auth/sign-in", mapOf("login" to login, "password" to password, "device" to "x"))
 
     @Test
     fun `makes, changes, disables and deletes users`() {
         val admin = server.admin()
-        val made = admin.post("/admin/users", mapOf("username" to "Åse.2", "email" to "aase@example.org", "password" to "seven green teapots"))
+        val made =
+            admin.post(
+                "/admin/users",
+                mapOf(
+                    "username" to "Åse.2",
+                    "email" to "aase@example.org",
+                    "password" to "seven green teapots",
+                ),
+            )
         assertThat(made.status).isEqualTo(201)
         val id = made["id"].asString()
         val session = Client(server, signIn("åse.2", "seven green teapots")["key"].asString())
@@ -32,11 +42,17 @@ class AdministrationTest {
         admin.patch("/admin/users/$id", mapOf("disabled" to false))
         assertThat(session.get("/me").status).describedAs("the session is gone for good").isEqualTo(401)
 
-        assertThat(admin.patch("/admin/users/$id", mapOf("password" to "eight blue kettles", "email" to "")).json.has("email")).isFalse()
+        assertThat(
+            admin.patch("/admin/users/$id", mapOf("password" to "eight blue kettles", "email" to "")).json.has("email"),
+        ).isFalse()
         assertThat(signIn("aase@example.org", "eight blue kettles").status).isEqualTo(401)
         assertThat(signIn("Åse.2", "eight blue kettles").status).isEqualTo(200)
 
-        assertThat(admin.get("/admin/users")["users"].toList().map { it.get("username").asString() }).containsExactly(Server.ADMIN, "Åse.2")
+        assertThat(
+            admin.get("/admin/users")["users"].toList().map {
+                it.get("username").asString()
+            },
+        ).containsExactly(Server.ADMIN, "Åse.2")
         assertThat(admin.delete("/admin/users/$id").status).isEqualTo(204)
         assertThat(admin.delete("/admin/users/$id").status).isEqualTo(404)
         assertThat(admin.patch("/admin/users/$id", mapOf("disabled" to true)).status).isEqualTo(404)
@@ -47,11 +63,15 @@ class AdministrationTest {
         val admin = server.admin()
         admin.post("/admin/users", mapOf("username" to "Mira", "email" to "mira@example.org"))
         assertThat(admin.post("/admin/users", mapOf("username" to "mIRA")).status).isEqualTo(409)
-        assertThat(admin.post("/admin/users", mapOf("username" to "other", "email" to "MIRA@example.org")).status).isEqualTo(409)
+        assertThat(
+            admin.post("/admin/users", mapOf("username" to "other", "email" to "MIRA@example.org")).status,
+        ).isEqualTo(409)
         val other = admin.post("/admin/users", mapOf("username" to "other"))["id"].asString()
         assertThat(admin.patch("/admin/users/$other", mapOf("email" to "Mira@Example.org")).status).isEqualTo(409)
         for (name in listOf("a", "mira@example.org", "with space", "x".repeat(41), "a/b", "")) {
-            assertThat(admin.post("/admin/users", mapOf("username" to name), wrong = true).status).describedAs(name).isEqualTo(400)
+            assertThat(
+                admin.post("/admin/users", mapOf("username" to name), wrong = true).status,
+            ).describedAs(name).isEqualTo(400)
         }
     }
 
@@ -65,8 +85,20 @@ class AdministrationTest {
         val users = server.bean<UserService>()
         repeat(5) { round ->
             server.createUser("second$round", isAdministrator = true)
-            val both = listOf(Server.ADMIN, "second$round").map { server.signedIn(it) to users.findUserByLogin(it)!!.id }
-            both.map { (client, id) -> CompletableFuture.supplyAsync { client.patch("/admin/users/$id", mapOf("administrator" to false)) } }.forEach { it.get() }
+            val both =
+                listOf(
+                    Server.ADMIN,
+                    "second$round",
+                ).map { server.signedIn(it) to users.findUserByLogin(it)!!.id }
+            both
+                .map { (client, id) ->
+                    CompletableFuture.supplyAsync {
+                        client.patch(
+                            "/admin/users/$id",
+                            mapOf("administrator" to false),
+                        )
+                    }
+                }.forEach { it.get() }
             val left = users.findUsers().single { it.isAdministrator }
             server.signedIn(left.username).patch("/admin/users/$me", mapOf("administrator" to true))
             server.admin().delete("/admin/users/${both.last().second}")
@@ -80,7 +112,9 @@ class AdministrationTest {
         for (client in listOf(user to 403, server.sync() to 403, server.anonymous() to 401)) {
             assertThat(client.first.get("/admin/users").status).isEqualTo(client.second)
             assertThat(client.first.post("/admin/users", mapOf("username" to "x1")).status).isEqualTo(client.second)
-            assertThat(client.first.patch("/admin/users/x", mapOf("administrator" to true)).status).isEqualTo(client.second)
+            assertThat(
+                client.first.patch("/admin/users/x", mapOf("administrator" to true)).status,
+            ).isEqualTo(client.second)
             assertThat(client.first.delete("/admin/users/x").status).isEqualTo(client.second)
             assertThat(client.first.get("/admin/sync-keys").status).isEqualTo(client.second)
             assertThat(client.first.post("/admin/sync-keys", mapOf("name" to "x")).status).isEqualTo(client.second)
@@ -98,7 +132,11 @@ class AdministrationTest {
         val listed = admin.get("/admin/sync-keys")
         assertThat(listed["keys"].single().get("name").asString()).isEqualTo("nightly")
         assertThat(listed.text).doesNotContain(key)
-        assertThat(server.db.jdbc.queryForList("SELECT * FROM sync_key").toString()).doesNotContain(key.removePrefix("kpk_"))
+        assertThat(
+            server.db.jdbc
+                .queryForList("SELECT * FROM sync_key")
+                .toString(),
+        ).doesNotContain(key.removePrefix("kpk_"))
         assertThat(server.bean<SyncKeyService>().authenticate(key)).isNotNull()
 
         val sync = Client(server, key)
