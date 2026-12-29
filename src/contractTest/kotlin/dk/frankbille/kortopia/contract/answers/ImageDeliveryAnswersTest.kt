@@ -11,6 +11,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.JsonNode
 
 /** What the program that delivers is told about pictures. Each test has cards of its own. */
 class ImageDeliveryAnswersTest {
@@ -117,6 +118,88 @@ class ImageDeliveryAnswersTest {
             val answer = deliver("large:$card" to Drawings.png(5, width = 3000, height = 16))
 
             kept.compare("delivery/pictures-very-wide", answer)
+        }
+    }
+
+    @Nested
+    inner class KeptByTheCard {
+
+        private fun imagesOf(card: String): JsonNode =
+            phone.get("/cards/$card").expect(200).json.get("images")
+
+        private fun imagesInChanges(
+            cursor: String,
+            card: String,
+        ): JsonNode =
+            phone.get("/changes/cards?cursor=$cursor").expect(200).json.get("cards")
+                .single { it.get("id").asString() == card }
+                .get("images")
+
+        private fun line(
+            card: String,
+            name: String,
+        ): Map<String, Any> =
+            mapOf("id" to card, "set" to "en/moss1", "name" to name, "number" to "1")
+
+        @Test
+        fun `a changed card has the same pictures`() {
+            val card = newCards("renamed", 1).single()
+            val picture = Drawings.png(20)
+            deliver("large:$card" to picture).expect(200)
+            val images = imagesOf(card)
+            val before = cursor()
+
+            deliverer.deliver("/ingest/cards", listOf(line(card, "Old Mosskin"))).expect(200)
+
+            assertThat(images.properties().map { it.key }).containsExactlyInAnyOrder("small", "large")
+            assertThat(imagesOf(card)).isEqualTo(images)
+            assertThat(imagesInChanges(before, card)).isEqualTo(images)
+            assertThat(phone.get("/images/$card/large").expect(200).body).isEqualTo(picture)
+            phone.get("/images/$card/small").expect(200)
+        }
+
+        @Test
+        fun `a card that is removed and delivered again has the same pictures`() {
+            val card = newCards("returns", 1).single()
+            val picture = Drawings.png(21)
+            deliver("large:$card" to picture).expect(200)
+            val images = imagesOf(card)
+            deliverer.deliver("/ingest/cards", listOf(mapOf("id" to card, "removed" to true))).expect(200)
+            val before = cursor()
+
+            deliverer.deliver("/ingest/cards", listOf(line(card, "Mosskin"))).expect(200)
+
+            assertThat(imagesOf(card)).isEqualTo(images)
+            assertThat(imagesInChanges(before, card)).isEqualTo(images)
+            assertThat(phone.get("/images/$card/large").expect(200).body).isEqualTo(picture)
+            phone.get("/images/$card/small").expect(200)
+        }
+
+        @Test
+        fun `a picture that two cards have stays for one when the other gets a new one`() {
+            val (first, second) = newCards("shared", 2)
+            val shared = Drawings.png(22)
+            deliver("large:$first" to shared, "large:$second" to shared).expect(200)
+
+            deliver("large:$first" to Drawings.png(23)).expect(200)
+
+            assertThat(phone.get("/images/$second/large").expect(200).body).isEqualTo(shared)
+            phone.get("/images/$second/small").expect(200)
+        }
+
+        @Test
+        fun `a strict delivery that is refused leaves the old picture`() {
+            val card = newCards("unchanged", 1).single()
+            val old = Drawings.png(24)
+            deliver("large:$card" to old).expect(200)
+            val images = imagesOf(card)
+            val files = listOf("large:$card" to Drawings.png(25), "small:$card" to "Not a picture".toByteArray())
+
+            deliverer.deliverPictures(files, "?strict=true").expect(422)
+
+            assertThat(imagesOf(card)).isEqualTo(images)
+            val version = images.get("large").asString()
+            assertThat(phone.get("/images/$card/large?v=$version").expect(200).body).isEqualTo(old)
         }
     }
 
