@@ -4,6 +4,8 @@ import dk.frankbille.kortopia.server.backoffice.CatalogStatisticsService
 import dk.frankbille.kortopia.server.backoffice.card.CardPageService
 import dk.frankbille.kortopia.server.backoffice.card.SearchWords
 import dk.frankbille.kortopia.server.card.index.CardIndexService
+import dk.frankbille.kortopia.server.feed.CursorService
+import dk.frankbille.kortopia.server.feed.Position
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.price
@@ -227,7 +229,7 @@ class UpgradeTest {
             )
         server.use {
             server.settled()
-            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys)
                 .containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
@@ -300,7 +302,7 @@ class UpgradeTest {
                 check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
             }
             server.settled()
-            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
@@ -343,7 +345,7 @@ class UpgradeTest {
                 Thread.sleep(10)
             }
             server.settled()
-            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
 
             val totals =
@@ -445,7 +447,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
             val activity =
@@ -461,6 +463,102 @@ class UpgradeTest {
             assertThat(jdbc.queryForObject("SELECT key_name FROM delivery", String::class.java)).isEqualTo("nightly")
         }
     }
+
+    @Test
+    fun `conditions that aren't on the scale become one that is or not set, and nothing is lost`() {
+        val third = "00000000-0000-4000-8000-000000000003" // was removed
+        lateinit var before: Map<String, List<String>>
+        val server =
+            Server(
+                prepare = { database ->
+                    fillVersionTwo(database)
+                    Flyway
+                        .configure()
+                        .dataSource(database)
+                        .target("8")
+                        .load()
+                        .migrate()
+                    val jdbc = JdbcTemplate(database)
+
+                    fun insertPast(
+                        copy: String,
+                        offset: Int,
+                        condition: String,
+                    ) = jdbc.update(
+                        "INSERT INTO portfolio_copy_past VALUES ('id-anna', ?, ?, 'normal', ?)",
+                        copy,
+                        toNoon(offset),
+                        condition,
+                    )
+
+                    fun setCondition(
+                        copy: String,
+                        condition: String,
+                    ) = jdbc.update("UPDATE portfolio_copy SET condition = ? WHERE id = ?", condition, copy)
+                    setCondition(FIRST, "Near Mint")
+                    setCondition(SECOND, "a bit bent")
+                    setCondition(third, "NM")
+                    setCondition(BOS, "light-played")
+                    insertPast(FIRST, -4, "mint")
+                    insertPast(FIRST, -3, "LIGHT_PLAYED")
+                    insertPast(FIRST, -2, "psa-10")
+                    before = readEverything(jdbc)
+                },
+            )
+        server.use {
+            server.settled()
+            val jdbc = server.jdbcTemplate
+            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
+            assertThat(readConditions(jdbc)).containsExactly(
+                tuple(FIRST, "near-mint", 3L),
+                tuple(SECOND, "", 3L),
+                tuple(third, "", 3L),
+                tuple(BOS, "light-played", 1L),
+            )
+            val past =
+                jdbc.queryForList(
+                    "SELECT condition FROM portfolio_copy_past WHERE copy_id = ? ORDER BY until_at",
+                    String::class.java,
+                    FIRST,
+                )
+            assertThat(past).containsExactly("", "mint", "light-played", "")
+            val replaced =
+                jdbc.query(
+                    "SELECT copy_id, until_at, was, became FROM portfolio_condition_replaced ORDER BY copy_id, until_at",
+                ) { row, _ -> tuple(row.getString(1), row.getLong(2), row.getString(3), row.getString(4)) }
+            assertThat(replaced).containsExactly(
+                tuple(FIRST, 0L, "Near Mint", "near-mint"),
+                tuple(FIRST, toNoon(-3), "LIGHT_PLAYED", "light-played"),
+                tuple(FIRST, toNoon(-2), "psa-10", ""),
+                tuple(SECOND, 0L, "a bit bent", ""),
+                tuple(third, 0L, "NM", ""),
+            )
+            // Everything else is as it was: only the copies, their past and the users' last numbers were written.
+            val written = setOf("portfolio_copy", "portfolio_copy_past", "app_user")
+            assertThat(readEverything(jdbc) - written).isEqualTo(before - written)
+            assertThat(jdbc.queryForList("SELECT portfolio_rev FROM app_user ORDER BY id", Long::class.java))
+                .containsExactly(3, 1, 0)
+
+            // A phone that had everything before the update hears of what it has to change, and nobody else does.
+            val anna = Phone(server.signedIn("anna"))
+            anna.cursor = server.bean<CursorService>().write("portfolio id-anna", Position.after(2))
+            anna.sync()
+            assertThat(
+                anna.copies.mapValues { it.value.condition },
+            ).isEqualTo(mapOf(FIRST to "near-mint", SECOND to ""))
+            assertThat(anna.sync(alter(SECOND, condition = "poor"))).isEmpty()
+            assertThat(anna.fresh().getValue(SECOND).condition).isEqualTo("poor")
+            val bo = Phone(server.signedIn("bo"))
+            bo.cursor = server.bean<CursorService>().write("portfolio id-bo", Position.after(1))
+            bo.sync()
+            assertThat(bo.copies).isEmpty()
+        }
+    }
+
+    private fun readConditions(jdbc: JdbcTemplate) =
+        jdbc.query("SELECT id, condition, rev FROM portfolio_copy ORDER BY id") { row, _ ->
+            tuple(row.getString(1), row.getString(2), row.getLong(3))
+        }
 
     /** In the order they were run. */
     private fun readMigrations(jdbc: JdbcTemplate) =
@@ -631,7 +729,7 @@ class UpgradeTest {
         insertCopy("anna", FIRST, 1, "normal", -10, null, 1)
         insertCopy("anna", SECOND, 2, "normal", -3, null, 1)
         insertCopy("anna", "00000000-0000-4000-8000-000000000003", 1, "reverse", -4, -1, 2)
-        insertCopy("bo", "00000000-0000-4000-8000-000000000004", 2, "normal", -1, null, 1)
+        insertCopy("bo", BOS, 2, "normal", -1, null, 1)
     }
 
     private companion object {
@@ -651,5 +749,6 @@ class UpgradeTest {
             )
         const val FIRST = "00000000-0000-4000-8000-000000000001"
         const val SECOND = "00000000-0000-4000-8000-000000000002"
+        const val BOS = "00000000-0000-4000-8000-000000000004"
     }
 }

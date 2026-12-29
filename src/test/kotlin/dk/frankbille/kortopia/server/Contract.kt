@@ -47,6 +47,16 @@ object Contract {
             }
         }
 
+    /** The texts that a schema allows, in the order they are written. */
+    fun allowedTexts(schema: String): List<String> =
+        document
+            .get("components")
+            .get("schemas")
+            .get(schema)
+            .get("enum")
+            .values()
+            .map { it.asString() }
+
     /**
      * The schemas used in JSON answers that don't allow more fields. A generated client would refuse an answer from a
      * newer server.

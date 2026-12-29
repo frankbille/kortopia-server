@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.portfolio.value
 
+import dk.frankbille.kortopia.server.portfolio.copy.CardCondition
 import dk.frankbille.kortopia.server.portfolio.copy.PastCopy
 
 /** The holdings of one user, by card and version. */
@@ -27,7 +28,7 @@ class Holdings {
     /** From a day and until another. What only was so within a day, isn't so at the end of any. */
     private fun add(
         cardVersion: CardVersion,
-        condition: String,
+        condition: CardCondition?,
         from: Long,
         until: Long,
     ) {

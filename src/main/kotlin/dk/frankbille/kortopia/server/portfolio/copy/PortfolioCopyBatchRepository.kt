@@ -63,7 +63,7 @@ class PortfolioCopyBatchRepository(
                     .addValue("copyId", copy.copyId)
                     .addValue("untilAt", copy.untilAt)
                     .addValue("version", copy.version)
-                    .addValue("condition", copy.condition)
+                    .addValue("condition", copy.condition.toText())
             }
         jdbcTemplate.batchUpdate(
             """
@@ -103,6 +103,6 @@ class PortfolioCopyBatchRepository(
     /** With the type, so that the driver needn't ask the database what kind of nothing an empty time is. */
     private fun MapSqlParameterSource.addState(state: CopyState) =
         addValue("version", state.version)
-            .addValue("condition", state.condition)
+            .addValue("condition", state.condition.toText())
             .addValue("removedAt", state.removedAt, Types.BIGINT)
 }

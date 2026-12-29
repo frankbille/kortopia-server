@@ -5,7 +5,7 @@ class StoredCopy(
     val id: String,
     val card: String,
     val version: String,
-    val condition: String,
+    val condition: CardCondition?,
     val addedAt: Long,
     val removedAt: Long?,
     val revision: Long,

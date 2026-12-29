@@ -5,5 +5,5 @@ class PastCopy(
     val copyId: String,
     val untilAt: Long,
     val version: String,
-    val condition: String,
+    val condition: CardCondition?,
 )

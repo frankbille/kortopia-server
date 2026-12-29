@@ -483,7 +483,7 @@ class PortfolioHistoryServiceTest {
             phone.does(add)
             val cursor = news().cursor
 
-            phone.does(altered(add.copyId, at(13), condition = "worn"))
+            phone.does(altered(add.copyId, at(13), condition = "played"))
 
             assertThat(past()).containsExactly(listOf(add.copyId, at(13), "normal", "mint"))
             val news = news(cursor)
@@ -498,7 +498,7 @@ class PortfolioHistoryServiceTest {
             val add = have(at(12), condition = "mint")
             phone.does(add)
 
-            phone.does(altered(add.copyId, at(13), condition = "worn"))
+            phone.does(altered(add.copyId, at(13), condition = "played"))
 
             // The copy had a price on both days, and the condition has no part in the price.
             assertThat(days()[13]).isEqualTo(Day(150, fromPrices = 50))

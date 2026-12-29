@@ -11,5 +11,5 @@ class PortfolioCopyPast(
     @EmbeddedId
     val id: PortfolioCopyPastId,
     val version: String,
-    val condition: String,
+    val condition: CardCondition?,
 )

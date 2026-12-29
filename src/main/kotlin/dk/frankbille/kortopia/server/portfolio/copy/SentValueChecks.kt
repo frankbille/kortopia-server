@@ -65,6 +65,16 @@ fun checkTime(
 
 fun checkVersion(value: String?): String = checkText(value, "version", LONGEST_VERSION)
 
+/** Null when it isn't set, which is sent as empty text. */
+fun checkCondition(value: String): CardCondition? {
+    if (value.isEmpty()) {
+        return null
+    }
+    return CardCondition.find(value) ?: throw InvalidInputException(
+        "condition must be empty or one of ${CardCondition.entries.joinToString { it.code }}",
+    )
+}
+
 fun checkCard(input: SavedCardInput?): SavedCard {
     if (input == null) {
         throw InvalidInputException("card is missing")

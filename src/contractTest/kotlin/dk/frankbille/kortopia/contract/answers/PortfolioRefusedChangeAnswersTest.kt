@@ -89,7 +89,7 @@ class PortfolioRefusedChangeAnswersTest {
             card("versions", List(20) { "v".repeat(100) }),
             mapOf("version" to null),
             mapOf("version" to "v".repeat(101)),
-            mapOf("condition" to "c".repeat(41)),
+            mapOf("condition" to "worn"),
             mapOf("at" to null),
             mapOf("at" to 0),
             mapOf("at" to 32_503_680_000_000),
@@ -98,7 +98,7 @@ class PortfolioRefusedChangeAnswersTest {
         return adds + listOf(
             PhoneChanges.change(200, 1),
             PhoneChanges.change(201, 1, "version" to "v".repeat(101)),
-            PhoneChanges.change(202, 1, "condition" to "c".repeat(41)),
+            PhoneChanges.change(202, 1, "condition" to "near mint"),
             PhoneChanges.change(203, 9, "condition" to "mint"),
             PhoneChanges.change(204, 1, "copy" to "not a UUID", "condition" to "mint"),
             PhoneChanges.remove(change = 205, copy = 1, at = 0),

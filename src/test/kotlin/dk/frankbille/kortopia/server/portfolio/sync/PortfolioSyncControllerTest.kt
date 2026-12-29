@@ -2,6 +2,7 @@ package dk.frankbille.kortopia.server.portfolio.sync
 
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
+import dk.frankbille.kortopia.server.Contract
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.fixture.price
 import dk.frankbille.kortopia.server.portfolio.AT
@@ -11,6 +12,7 @@ import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
 import dk.frankbille.kortopia.server.portfolio.at
 import dk.frankbille.kortopia.server.portfolio.change
+import dk.frankbille.kortopia.server.portfolio.copy.CardCondition
 import dk.frankbille.kortopia.server.portfolio.copyId
 import dk.frankbille.kortopia.server.portfolio.does
 import dk.frankbille.kortopia.server.portfolio.entry
@@ -24,6 +26,7 @@ import dk.frankbille.kortopia.server.portfolio.remove
 import dk.frankbille.kortopia.server.portfolio.restore
 import dk.frankbille.kortopia.server.portfolio.time
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -93,11 +96,11 @@ class PortfolioSyncControllerTest {
             one.sync(copy)
             two.sync()
             one.sync(remove(copy.copyId))
-            assertThat(two.sync(alter(copy.copyId, condition = "worn"))).isEmpty()
+            assertThat(two.sync(alter(copy.copyId, condition = "played"))).isEmpty()
             assertThat(two.copies).isEmpty()
             assertThat(one.fresh()).isEmpty()
             one.sync(restore(copy.copyId))
-            assertThat(one.copies[copy.copyId]!!.condition).isEqualTo("worn")
+            assertThat(one.copies[copy.copyId]!!.condition).isEqualTo("played")
         }
 
         @Test
@@ -108,10 +111,10 @@ class PortfolioSyncControllerTest {
             one.sync(copy)
             two.sync()
             one.sync(alter(copy.copyId, condition = "mint"))
-            two.sync(alter(copy.copyId, condition = "worn"))
+            two.sync(alter(copy.copyId, condition = "played"))
             one.sync(alter(copy.copyId, version = "reverse"))
             two.sync()
-            assertThat(one.copies[copy.copyId]).isEqualTo(Local("en/moss-1", "reverse", "worn"))
+            assertThat(one.copies[copy.copyId]).isEqualTo(Local("en/moss-1", "reverse", "played"))
             assertThat(two.copies).isEqualTo(one.copies)
         }
 
@@ -125,11 +128,11 @@ class PortfolioSyncControllerTest {
             val changes = arrayOf(alter(copy.copyId, condition = "mint"), remove(other.copyId))
             one.sync(*changes)
             two.sync()
-            two.sync(alter(copy.copyId, condition = "worn"), restore(other.copyId))
+            two.sync(alter(copy.copyId, condition = "played"), restore(other.copyId))
             // The answer to the first phone was lost.
             assertThat(one.sync(*changes)).isEmpty()
             assertThat(one.fresh()).isEqualTo(two.fresh())
-            assertThat(one.copies[copy.copyId]!!.condition).isEqualTo("worn")
+            assertThat(one.copies[copy.copyId]!!.condition).isEqualTo("played")
             assertThat(one.copies.keys).containsExactlyInAnyOrder(copy.copyId, other.copyId)
         }
     }
@@ -146,7 +149,7 @@ class PortfolioSyncControllerTest {
                 one.sync(
                     copy,
                     alter(copy.copyId, condition = "mint", id = id),
-                    alter(copy.copyId, condition = "worn", id = id.uppercase()),
+                    alter(copy.copyId, condition = "played", id = id.uppercase()),
                 )
             assertThat(refused).isEmpty()
             assertThat(one.copies[copy.copyId]!!.condition).isEqualTo("mint")
@@ -229,6 +232,79 @@ class PortfolioSyncControllerTest {
     }
 
     @Nested
+    inner class Conditions {
+
+        /** The list in the contract is what the app follows, so it is held against the scale and the database. */
+        @Test
+        fun `every condition in the contract can be saved, both on a new copy and on one that is there`() {
+            val one = phone()
+            val conditions = Contract.allowedTexts("Condition")
+            assertThat(conditions).isEqualTo(listOf("") + CardCondition.entries.map { it.code })
+            val added = conditions.map { add(condition = it) }
+            val changed = conditions.map { add(condition = if (it == "good") "mint" else "good") }
+
+            assertThat(one.syncAll(added + changed)).isEmpty()
+            assertThat(
+                one.syncAll(changed.zip(conditions) { copy, to -> alter(copy.copyId, condition = to) }),
+            ).isEmpty()
+
+            for (copies in listOf(added, changed)) {
+                assertThat(copies.map { one.copies.getValue(it.copyId).condition }).isEqualTo(conditions)
+            }
+            assertThat(one.fresh()).isEqualTo(one.copies)
+        }
+
+        @Test
+        fun `a change of the version leaves the condition, and a condition can be taken away again`() {
+            val one = phone()
+            val copy = add(condition = "light-played")
+            one.sync(copy, alter(copy.copyId, version = "reverse"))
+            assertThat(one.copies[copy.copyId]).isEqualTo(Local("en/moss-1", "reverse", "light-played"))
+
+            assertThat(one.sync(alter(copy.copyId, condition = ""))).isEmpty()
+            assertThat(one.copies[copy.copyId]).isEqualTo(Local("en/moss-1", "reverse", ""))
+        }
+
+        @Test
+        fun `an unknown condition is refused by itself, and the copy stays as it was`() {
+            val one = phone()
+            val copy = add(condition = "good")
+            val other = add()
+            one.sync(copy, other)
+            val unknown = listOf("near mint", "Near-Mint", "NM", "near-mint ", " ", "psa-10")
+            val refused =
+                unknown.map { alter(copy.copyId, version = "reverse", condition = it) } + add(condition = "worn")
+            val good = listOf(alter(other.copyId, condition = "near-mint"), add(condition = "poor"))
+
+            val answer = one.syncAll(good.take(1) + refused + good.drop(1), wrong = true)
+
+            assertThat(codes(answer)).hasSize(refused.size).containsOnly("invalid")
+            assertThat(answer.map { it.get("id").asString() }).isEqualTo(refused.map { it["id"] })
+            assertThat(one.fresh()).isEqualTo(
+                mapOf(
+                    copy.copyId to Local("en/moss-1", "normal", "good"),
+                    other.copyId to Local("en/moss-1", "normal", "near-mint"),
+                    good.last().copyId to Local("en/moss-1", "normal", "poor"),
+                ),
+            )
+        }
+
+        @Test
+        fun `the database takes no other text, neither for what a copy is nor for what it was`() {
+            val one = phone()
+            val copy = add(condition = "mint")
+            one.sync(copy)
+            one.sync(alter(copy.copyId, condition = "good"))
+
+            for (table in listOf("portfolio_copy", "portfolio_copy_past")) {
+                assertThatThrownBy { server.jdbcTemplate.update("UPDATE $table SET condition = 'NM'") }
+                    .describedAs(table)
+                    .hasMessageContaining("${table}_condition_check")
+            }
+        }
+    }
+
+    @Nested
     inner class Refusals {
 
         @Test
@@ -247,6 +323,7 @@ class PortfolioSyncControllerTest {
                     add() + ("at" to 32_503_680_000_000L),
                     add(version = "x".repeat(101)),
                     add(condition = "x".repeat(41)),
+                    add(condition = "psa-10"),
                     add(condition = "a${zero}b"),
                     add(card = pebblit() - "name"),
                     add(card = pebblit() + ("name" to "x".repeat(201))),
@@ -363,7 +440,7 @@ class PortfolioSyncControllerTest {
                 remove(copies[0].copyId),
                 remove(copies[1].copyId),
                 remove(copies[2].copyId),
-                alter(copies[3].copyId, condition = "worn"),
+                alter(copies[3].copyId, condition = "played"),
             )
 
             val first = reader.send(limit = 3)
@@ -425,8 +502,8 @@ class PortfolioSyncControllerTest {
             assertThat(other.copies).isEmpty()
             // The same answers as for ids that nobody has.
             val refused =
-                other.sync(alter(copy.copyId, condition = "torn"), remove(copy.copyId), restore(removed.copyId))
-            val nobody = other.sync(alter(newId(), condition = "torn"), remove(newId()), restore(newId()))
+                other.sync(alter(copy.copyId, condition = "poor"), remove(copy.copyId), restore(removed.copyId))
+            val nobody = other.sync(alter(newId(), condition = "poor"), remove(newId()), restore(newId()))
             assertThat(refused.map { it.get("code").asString() to it.get("detail").asString() })
                 .isEqualTo(nobody.map { it.get("code").asString() to it.get("detail").asString() })
                 .hasSize(3)
@@ -553,7 +630,7 @@ class PortfolioSyncControllerTest {
                                 val added = List(4) { add() }
                                 // Sent twice at the same time now and then, as after an answer that was slow to come.
                                 val changes =
-                                    added + remove(added[0].copyId) + alter(added[1].copyId, condition = "worn")
+                                    added + remove(added[0].copyId) + alter(added[1].copyId, condition = "played")
                                 val again = if (it % 5 == 0) sendToo(writer.client, changes) else null
                                 assertThat(writer.send(changes, limit = 1)["refused"].toList()).isEmpty()
                                 again?.let { status -> assertThat(status.get()).isEqualTo(200) }
@@ -566,7 +643,7 @@ class PortfolioSyncControllerTest {
 
                 val all = phone("check").fresh()
                 assertThat(all.keys).isEqualTo(expected)
-                assertThat(all.values.count { it.condition == "worn" }).isEqualTo(writers * rounds)
+                assertThat(all.values.count { it.condition == "played" }).isEqualTo(writers * rounds)
                 for (reader in readers) assertThat(reader.get().copies).isEqualTo(all)
             } finally {
                 done.set(true)
