@@ -96,10 +96,10 @@ object Contract {
         val operation = item.get(method.lowercase()) ?: error("$method $template isn't in the contract")
         if (status == 503 && operation.get("responses").get("503") == null) {
             // Can be the answer to anything, so it is said once, at the top of the contract.
-            check(
+            val saysUnavailable =
                 contentType?.substringBefore(';') == "application/problem+json" &&
-                    json.readTree(body).get("code")?.asString() == "unavailable",
-            ) { "$method $template answers 503: ${String(body)}" }
+                    json.readTree(body).get("code")?.asString() == "unavailable"
+            check(saysUnavailable) { "$method $template answers 503: ${String(body)}" }
             return validate(
                 "$method $template 503",
                 json.createObjectNode().put("\$ref", "#/components/schemas/Problem"),

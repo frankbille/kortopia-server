@@ -181,13 +181,11 @@ class FakeProvider(
     fun approve(authorize: String): Map<String, String> {
         check(authorize.startsWith("$issuer/authorize?")) { authorize }
         val query = parse(authorize.substringAfter('?'))
-        check(
+        val isAsItShouldBe =
             query["client_id"] == CLIENT &&
                 query["response_type"] == "code" &&
-                query["code_challenge_method"] == "S256",
-        ) {
-            authorize
-        }
+                query["code_challenge_method"] == "S256"
+        check(isAsItShouldBe) { authorize }
         scopes = query["scope"]!!.split(' ')
         nonce = query["nonce"]!!
         challenge = query["code_challenge"]!!
