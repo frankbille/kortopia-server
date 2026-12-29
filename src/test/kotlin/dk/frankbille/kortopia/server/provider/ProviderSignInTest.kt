@@ -5,7 +5,7 @@ import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.key.Keys
-import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import dk.frankbille.kortopia.server.user.administration.ChangeUserInput
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll

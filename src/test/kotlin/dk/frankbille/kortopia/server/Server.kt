@@ -9,8 +9,8 @@ import dk.frankbille.kortopia.server.synckey.SyncKeyRepository
 import dk.frankbille.kortopia.server.user.NewUser
 import dk.frankbille.kortopia.server.user.User
 import dk.frankbille.kortopia.server.user.UserService
-import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
-import dk.frankbille.kortopia.server.useradministration.UserAdministrationService
+import dk.frankbille.kortopia.server.user.administration.ChangeUserInput
+import dk.frankbille.kortopia.server.user.administration.UserAdministrationService
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.jdbc.core.JdbcTemplate

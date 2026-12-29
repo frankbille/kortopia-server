@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice.card
 
 import dk.frankbille.kortopia.server.card.Card
-import dk.frankbille.kortopia.server.cardindex.CardIndexEntry
+import dk.frankbille.kortopia.server.card.index.CardIndexEntry
 import jakarta.persistence.EntityManager
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Predicate

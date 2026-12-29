@@ -2,12 +2,12 @@ package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.portfolio.value.dayOf
 import dk.frankbille.kortopia.server.price.PriceSourceRepository
-import dk.frankbille.kortopia.server.pricestatistics.PriceDayTotalRepository
+import dk.frankbille.kortopia.server.price.statistics.PriceDayTotalRepository
 import org.springframework.stereotype.Service
 import java.time.Clock
 
 /**
- * What the pages read from `price_day`, which `pricestatistics` keeps. It is a few rows for each day, so all of it is
+ * What the pages read from `price_day`, which `price.statistics` keeps. It is a few rows for each day, so all of it is
  * read.
  */
 @Service

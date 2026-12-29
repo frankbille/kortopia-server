@@ -14,9 +14,9 @@ the European Central Bank <--- once a day --- exchange rates
 |---|---|
 | `card`, `price`, `image` | Sets and cards, prices, and pictures: what is stored, and giving it out. `ImageStore` is the only code that touches files |
 | `delivery` | What all deliveries share: `DeliveryLineReader` reads the lines, `DeliveryService` checks and saves them, `DeliveryRecordService` remembers the delivery |
-| `carddelivery`, `pricedelivery`, `imagedelivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
-| `cardindex` | What is inside a card's JSON and has to be searched or counted |
-| `pricestatistics` | The totals of prices for each day |
+| `card.delivery`, `price.delivery`, `image.delivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
+| `card.index` | What is inside a card's JSON and has to be searched or counted |
+| `price.statistics` | The totals of prices for each day |
 | `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
 | `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
 | `portfolio.value` | What each portfolio was worth on each day |
@@ -24,7 +24,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `user` | The users, and who they are at the providers |
 | `session` | Who is signed in to the app and to the backoffice, and for how long a provider's group lets somebody in (`MembershipService`) |
 | `provider` | Signing in with OpenID Connect, and asking a provider again |
-| `signin`, `account`, `useradministration`, `synckey`, `maintenance` | The API for signing in, for a user's own things, and for administrators |
+| `signin`, `account`, `user.administration`, `synckey`, `maintenance` | The API for signing in, for a user's own things, and for administrators |
 | `security` | `SecurityConfiguration` says who may do what, all in one place |
 | `administration` | What everything an administrator does has in common: one at a time, and it is remembered |
 | `attemptlimit`, `password`, `key` | Limits on guessing, passwords, and random keys |
@@ -39,7 +39,7 @@ the European Central Bank <--- once a day --- exchange rates
 
 ## How the code is built
 
-**`synckey` is the example**: small, and it has one of nearly each. A feature has a package, and each class a file.
+**`synckey` is the example**: small, and it has one of nearly each. A feature has a package, and each class a file. What belongs to another feature is a package inside it, such as `price.delivery`: it uses `price`, and never the other way.
 
 | The name ends in | What it does |
 |---|---|
@@ -100,7 +100,7 @@ itself needs to search by has a column. The order of fields in the text must sta
 ## The totals of prices for each day
 
 `price_day` has a row for each source, currency, language and day: how many prices, what they add up to, and how they compare with the last day before that had any. `price_jump` has the prices that look like faults. Only the
-backoffice reads them, and the app hears nothing of it. `pricestatistics` makes both: `PriceDayService` says when, and `PriceDayCalculationService` works a day out. Why, and what the numbers mean, is in [DECISIONS.md](DECISIONS.md#pages-about-prices).
+backoffice reads them, and the app hears nothing of it. `price.statistics` makes both: `PriceDayService` says when, and `PriceDayCalculationService` works a day out. Why, and what the numbers mean, is in [DECISIONS.md](DECISIONS.md#pages-about-prices).
 
 1. **Whoever changes prices, or removes a card or brings it back, marks the days** in the same transaction, in `price_day_work`. So nothing is forgotten if the server stops.
 2. **Then one thread works each day out from all its prices**, the first day first. It never adds to what was there, so it doesn't matter in which order days come, or how often. If the day was marked again meanwhile (`marks`), the result is

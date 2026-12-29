@@ -3,7 +3,7 @@ package dk.frankbille.kortopia.server
 import dk.frankbille.kortopia.server.backoffice.CatalogStatisticsService
 import dk.frankbille.kortopia.server.backoffice.card.CardPageService
 import dk.frankbille.kortopia.server.backoffice.card.SearchWords
-import dk.frankbille.kortopia.server.cardindex.CardIndexService
+import dk.frankbille.kortopia.server.card.index.CardIndexService
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.price

@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice.price
 
-import dk.frankbille.kortopia.server.pricestatistics.PriceJump
-import dk.frankbille.kortopia.server.pricestatistics.PriceJumpId
+import dk.frankbille.kortopia.server.price.statistics.PriceJump
+import dk.frankbille.kortopia.server.price.statistics.PriceJumpId
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository

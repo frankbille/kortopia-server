@@ -9,7 +9,7 @@ import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.user.UserService
-import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import dk.frankbille.kortopia.server.user.administration.ChangeUserInput
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll

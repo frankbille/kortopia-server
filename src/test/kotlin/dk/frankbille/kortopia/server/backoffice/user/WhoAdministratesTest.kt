@@ -19,9 +19,9 @@ import dk.frankbille.kortopia.server.session.BackofficeSessionService
 import dk.frankbille.kortopia.server.synckey.CreateSyncKeyInput
 import dk.frankbille.kortopia.server.synckey.SyncKeyService
 import dk.frankbille.kortopia.server.user.UserService
-import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
-import dk.frankbille.kortopia.server.useradministration.CreateUserInput
-import dk.frankbille.kortopia.server.useradministration.UserAdministrationService
+import dk.frankbille.kortopia.server.user.administration.ChangeUserInput
+import dk.frankbille.kortopia.server.user.administration.CreateUserInput
+import dk.frankbille.kortopia.server.user.administration.UserAdministrationService
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.BeforeEach

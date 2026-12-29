@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice.card
 
-import dk.frankbille.kortopia.server.cardindex.plainText
-import dk.frankbille.kortopia.server.cardindex.withoutLeadingZeros
+import dk.frankbille.kortopia.server.card.index.plainText
+import dk.frankbille.kortopia.server.card.index.withoutLeadingZeros
 
 private const val LONGEST_SEARCH = 100
 

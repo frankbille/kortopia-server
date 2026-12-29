@@ -6,7 +6,7 @@ import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.provider.FakeProvider
 import dk.frankbille.kortopia.server.user.UserService
-import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import dk.frankbille.kortopia.server.user.administration.ChangeUserInput
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll

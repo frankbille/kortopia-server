@@ -7,8 +7,8 @@ import dk.frankbille.kortopia.server.session.BACKOFFICE
 import dk.frankbille.kortopia.server.session.BackofficeAdministrator
 import dk.frankbille.kortopia.server.user.User
 import dk.frankbille.kortopia.server.user.UserService
-import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
-import dk.frankbille.kortopia.server.useradministration.UserAdministrationService
+import dk.frankbille.kortopia.server.user.administration.ChangeUserInput
+import dk.frankbille.kortopia.server.user.administration.UserAdministrationService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity

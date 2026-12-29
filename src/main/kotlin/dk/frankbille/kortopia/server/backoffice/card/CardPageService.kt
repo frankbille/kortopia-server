@@ -12,7 +12,7 @@ import dk.frankbille.kortopia.server.backoffice.findOtherNames
 import dk.frankbille.kortopia.server.backoffice.findText
 import dk.frankbille.kortopia.server.card.Card
 import dk.frankbille.kortopia.server.card.CardRepository
-import dk.frankbille.kortopia.server.cardindex.CardIndexService
+import dk.frankbille.kortopia.server.card.index.CardIndexService
 import dk.frankbille.kortopia.server.image.CardImage
 import dk.frankbille.kortopia.server.image.CardImageRepository
 import org.springframework.data.domain.Pageable

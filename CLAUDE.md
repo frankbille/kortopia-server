@@ -88,7 +88,7 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 
 ## Style
 
-`synckey` is the example for everything, and `backoffice/user` for a page: a package for each feature, controller → service → repository, JPA and not SQL, own classes for what is sent, full words, one class per file.
+`synckey` is the example for everything, and `backoffice/user` for a page: a package for each feature, inside another where it belongs to it (`price.delivery`, not `pricedelivery`), controller → service → repository, JPA and not SQL, own classes for what is sent, full words, one class per file.
 Comments say why. More in "How the code is built" in `docs/ARCHITECTURE.md`.
 
 **The rules in the build decide** (`ArchitectureTest`, `SourceLayoutTest`, ktlint). When one fails, change the code as the message says. Never loosen a rule or add to its lists to get something through.

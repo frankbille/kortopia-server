@@ -1,11 +1,11 @@
 package dk.frankbille.kortopia.server.housekeeping
 
 import dk.frankbille.kortopia.server.attemptlimit.AttemptLimitService
-import dk.frankbille.kortopia.server.cardindex.CardIndexService
+import dk.frankbille.kortopia.server.card.index.CardIndexService
 import dk.frankbille.kortopia.server.delivery.DeliveryRecordService
 import dk.frankbille.kortopia.server.portfolio.change.PortfolioChangeService
 import dk.frankbille.kortopia.server.portfolio.value.PortfolioValueService
-import dk.frankbille.kortopia.server.pricestatistics.PriceDayService
+import dk.frankbille.kortopia.server.price.statistics.PriceDayService
 import dk.frankbille.kortopia.server.provider.SignInAttemptService
 import dk.frankbille.kortopia.server.session.BackofficeSessionService
 import dk.frankbille.kortopia.server.session.SessionService

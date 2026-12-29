@@ -232,8 +232,8 @@ class ArchitectureTest {
                     """
                     A feature may use others, but not one that uses it: the two would be one.
                     Do this: move what both need to the one that is used, or to a package of its own.
-                    docs/ARCHITECTURE.md says which feature uses which. AdministrationService shows how: it is used by
-                    synckey, and knows nothing of keys.
+                    A package inside another counts by itself: price.delivery uses price, and price knows nothing of it.
+                    AdministrationService shows how: it is used by synckey, and knows nothing of keys.
                     """,
                 ).verify()
         }

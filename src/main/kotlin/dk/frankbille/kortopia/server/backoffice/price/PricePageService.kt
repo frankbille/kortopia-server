@@ -18,8 +18,8 @@ import dk.frankbille.kortopia.server.backoffice.QueryParameter
 import dk.frankbille.kortopia.server.backoffice.Reach
 import dk.frankbille.kortopia.server.backoffice.sum
 import dk.frankbille.kortopia.server.portfolio.value.dayOf
-import dk.frankbille.kortopia.server.pricestatistics.JumpRule
-import dk.frankbille.kortopia.server.pricestatistics.PriceDayWorkRepository
+import dk.frankbille.kortopia.server.price.statistics.JumpRule
+import dk.frankbille.kortopia.server.price.statistics.PriceDayWorkRepository
 import org.springframework.data.domain.Limit
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
