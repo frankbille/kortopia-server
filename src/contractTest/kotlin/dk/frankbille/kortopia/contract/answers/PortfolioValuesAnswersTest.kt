@@ -3,6 +3,7 @@ package dk.frankbille.kortopia.contract.answers
 import dk.frankbille.kortopia.contract.http.Client
 import dk.frankbille.kortopia.contract.kept.KeptAnswers
 import dk.frankbille.kortopia.contract.server.TestServer
+import dk.frankbille.kortopia.contract.world.PhoneChanges
 import dk.frankbille.kortopia.contract.world.ValuedPortfolio
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
@@ -116,6 +117,40 @@ class PortfolioValuesAnswersTest {
         private fun day(day: String): JsonNode =
             phone.get("/portfolio/values").json.get("days")
                 .single { it.get("day").asString() == day && it.get("source").asString() == "cardmarket" }
+    }
+
+    @Nested
+    inner class WorkedOutAgain {
+
+        @Test
+        fun `all days come to the same when they are worked out again`() {
+            val before = savedDays()
+
+            server.database.update("UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1")
+            // What was left to do is done when the server starts.
+            server.startAgain()
+            server.waitUntilWorkedOut()
+
+            assertThat(before).isNotEmpty()
+            assertThat(savedDays()).isEqualTo(before)
+        }
+
+        @Test
+        fun `the days of a copy that was removed when it was added stay, with nothing`() {
+            val other = server.newUser("disa")
+            kept.callUser(other.get("/me").text("id"), "Disa")
+            val at = PhoneChanges.JUNE_TENTH_AT_NOON
+            PhoneChanges.sync(other, PhoneChanges.add(change = 1, copy = 1, at = at)).expect(200)
+            server.waitUntilWorkedOut()
+
+            PhoneChanges.sync(other, PhoneChanges.remove(change = 2, copy = 1, at = at)).expect(200)
+            server.waitUntilWorkedOut()
+
+            kept.compare("portfolio/values-only-copy-removed", other.get("/portfolio/values"))
+        }
+
+        private fun savedDays(): List<Map<String, Any?>> =
+            server.database.rows("SELECT * FROM portfolio_value ORDER BY user_id, source, currency, day")
     }
 
     @Nested

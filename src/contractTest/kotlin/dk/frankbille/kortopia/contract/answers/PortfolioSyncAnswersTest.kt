@@ -5,6 +5,7 @@ import dk.frankbille.kortopia.contract.kept.KeptAnswers
 import dk.frankbille.kortopia.contract.server.TestServer
 import dk.frankbille.kortopia.contract.world.PhoneChanges
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.data.Offset
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -91,6 +92,29 @@ class PortfolioSyncAnswersTest {
         }
 
         @Test
+        fun `adding a copy that has been changed since does nothing`() {
+            val phone = newPhone("maren", "Maren")
+            val cursor = cursorWithOneCopy(phone)
+            val changed = PhoneChanges.syncFrom(
+                phone,
+                cursor,
+                PhoneChanges.change(2, 1, "version" to "reverse", "condition" to "played"),
+            ).expect(200).text("cursor")
+
+            val answer = PhoneChanges.syncFrom(phone, changed, PhoneChanges.add(change = 3, copy = 1)).expect(200)
+
+            assertThat(answer.text("cursor")).isEqualTo(changed)
+            assertThat(answer.json.get("copies")).isEmpty()
+            assertThat(answer.json.get("removed")).isEmpty()
+            assertThat(answer.json.get("refused")).isEmpty()
+            val saved = PhoneChanges.sync(phone).expect(200)
+            assertThat(saved.text("cursor")).isEqualTo(changed)
+            val copy = saved.json.get("copies").single()
+            assertThat(copy.get("version").asString()).isEqualTo("reverse")
+            assertThat(copy.get("condition").asString()).isEqualTo("played")
+        }
+
+        @Test
         fun `adding a removed copy says that it is removed`() {
             val phone = newPhone("gunna", "Gunna")
             cursorWithOneCopy(phone)
@@ -135,6 +159,54 @@ class PortfolioSyncAnswersTest {
         }
     }
 
+    /** When a copy stopped being what it was. It decides the value of each day. */
+    @Nested
+    inner class TimeOfAChange {
+
+        @Test
+        fun `a change without a time is from now`() {
+            assertThat(untilAt("nanna", "Nanna")).isCloseTo(System.currentTimeMillis(), A_FEW_MINUTES)
+        }
+
+        @Test
+        fun `a change at time 0 is from now`() {
+            assertThat(untilAt("oda", "Oda", at = 0)).isCloseTo(System.currentTimeMillis(), A_FEW_MINUTES)
+        }
+
+        @Test
+        fun `a change in the year 3000 is from now`() {
+            val until = untilAt("pernille", "Pernille", at = 32_503_680_000_000)
+
+            assertThat(until).isCloseTo(System.currentTimeMillis(), A_FEW_MINUTES)
+        }
+
+        @Test
+        fun `a change from before the copy was added is from when it was added`() {
+            val until = untilAt("rikke", "Rikke", at = PhoneChanges.JUNE_FIRST - 1000)
+
+            assertThat(until).isEqualTo(PhoneChanges.JUNE_FIRST)
+        }
+
+        private fun untilAt(
+            username: String,
+            name: String,
+            at: Long? = null,
+        ): Long {
+            val phone = newPhone(username, name)
+            cursorWithOneCopy(phone)
+            val change = PhoneChanges.change(2, 1, "condition" to "played")
+
+            val answer = PhoneChanges.sync(phone, if (at == null) change else change + ("at" to at)).expect(200)
+
+            assertThat(answer.json.get("refused")).isEmpty()
+            assertThat(answer.json.get("copies").single().get("condition").asString()).isEqualTo("played")
+            return server.database.value(
+                "SELECT until_at FROM portfolio_copy_past WHERE user_id = ?",
+                phone.get("/me").text("id"),
+            ) as Long
+        }
+    }
+
     @Nested
     inner class Paging {
 
@@ -173,4 +245,9 @@ class PortfolioSyncAnswersTest {
             "condition" to "mint",
             "card" to PhoneChanges.card() + ("image" to "3f9a"),
         )
+
+    private companion object {
+
+        val A_FEW_MINUTES: Offset<Long> = Offset.offset(300_000L)
+    }
 }
