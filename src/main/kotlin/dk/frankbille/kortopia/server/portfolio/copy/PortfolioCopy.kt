@@ -24,8 +24,7 @@ class PortfolioCopy(
     /** The app's own copy of name, number and set, as JSON: see [SavedCard]. */
     val card: String,
     val version: String,
-    /** Empty when not set. */
-    val condition: String,
+    val condition: CardCondition?,
     val addedAt: Long,
     /** Null for a copy the user has now. */
     val removedAt: Long?,

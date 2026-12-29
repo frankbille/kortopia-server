@@ -7,12 +7,10 @@ import dk.frankbille.kortopia.server.portfolio.copy.NewCopy
 import dk.frankbille.kortopia.server.portfolio.copy.PastCopy
 import dk.frankbille.kortopia.server.portfolio.copy.TooManyCopiesException
 import dk.frankbille.kortopia.server.portfolio.copy.checkCard
-import dk.frankbille.kortopia.server.portfolio.copy.checkText
+import dk.frankbille.kortopia.server.portfolio.copy.checkCondition
 import dk.frankbille.kortopia.server.portfolio.copy.checkTime
 import dk.frankbille.kortopia.server.portfolio.copy.checkUuid
 import dk.frankbille.kortopia.server.portfolio.copy.checkVersion
-
-private const val LONGEST_CONDITION = 40
 
 /**
  * The copies a request is about, as they become while its changes are taken in.
@@ -69,7 +67,7 @@ class CopiesInRequest(
         val state =
             CopyState(
                 version = checkVersion(input.version),
-                condition = checkText(input.condition ?: "", "condition", LONGEST_CONDITION),
+                condition = input.condition?.let(::checkCondition),
                 removedAt = null,
             )
         val addedAt = minOf(checkTime(input.at, "at"), receivedAt)
@@ -94,9 +92,14 @@ class CopiesInRequest(
             throw InvalidInputException("version or condition is needed")
         }
         val version = input.version?.let(::checkVersion)
-        val condition = input.condition?.let { checkText(it, "condition", LONGEST_CONDITION) }
+        val condition = input.condition?.let(::checkCondition)
         val before = findState(id)
-        val after = before.copy(version = version ?: before.version, condition = condition ?: before.condition)
+        val after =
+            before.copy(
+                version = version ?: before.version,
+                // Empty text was sent to say that it isn't set any more.
+                condition = if (input.condition == null) before.condition else condition,
+            )
         if (after == before) {
             return
         }

@@ -240,6 +240,19 @@ asks for it back.
 Turned down: **one row with a quantity, and a list of plus and minus**. That also works, and is closer to the app today. But a condition would split the
 rows, and "remove one" doesn't say which.
 
+## The condition of a copy
+
+- **The server has the list, and every app follows it.** It was any text of up to 40 characters at first. Then a mistake in an app could save `near mint`, `NM` and `near-mint` for the same thing, and a price that follows the condition
+  would take what it doesn't know as not set, without anybody noticing.
+- **The steps are Cardmarket's seven**, as chosen in the app (frankbille/kortopia#18), where it says what was compared. The codes are those the app already sent.
+- **Another text is refused, also when it is only written in another way.** An app has the list, so it is a mistake there, and it should be seen there.
+- **The database refuses it too**, so that no later mistake in the server can save one.
+- **Text from before the list**: a code in capitals, or with spaces or `_` instead of `-`, became that code, and anything else became not set. `NM` wasn't guessed at, because short forms don't mean the same on all scales: `LP` in America
+  is about Cardmarket's `excellent`. What it was is kept in `portfolio_condition_replaced`, both for the copies and for what they were before, and the phones hear of the copies that changed.
+- **Graded cards** aren't a step on this scale. They need more than a code, such as who graded the card, so they would be a field of their own.
+
+Turned down: **an address that gives out the list**. An app needs a name and an explanation for each step, in its own languages, so a step it only gets the code of is no use to it.
+
 ## The value of each day
 
 The server works it out when prices arrive or a portfolio changes, and the app gets it like prices: what is new or changed since last time. [API.md](API.md#the-value-of-each-day) says what the

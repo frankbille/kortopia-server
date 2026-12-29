@@ -1087,7 +1087,22 @@ components:
         image: { type: string, maxLength: 500 }
         versions: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Version" } }
     Uuid: { type: string, pattern: "^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$", description: "Upper and lower case are the same. Answers have lower case" }
-    Condition: { type: string, maxLength: 40, description: "How worn the copy is. Empty: not set. The server knows no fixed list" }
+    Condition:
+      type: string
+      enum: ["", mint, near-mint, excellent, good, light-played, played, poor]
+      description: |
+        How worn the copy is. This list is the one that counts, and an app follows it. The steps are Cardmarket's, the best first:
+
+        - `mint`: perfect, even up close.
+        - `near-mint`: looks new. A tiny white spot or two, but no scratches.
+        - `excellent`: a little wear that is seen right away, such as white spots along the edges.
+        - `good`: clearly used without a sleeve. White edges, scratches or dirt, but no creases.
+        - `light-played`: very worn all over.
+        - `played`: as worn as a card gets from being played with.
+        - `poor`: damaged by something other than play, such as torn, soaked or drawn on.
+        - Empty: not set.
+
+        A change with anything else is refused with `invalid`. The codes stay as they are, but steps can be added: show one you don't know as its text, and keep it.
     PortfolioSync:
       type: object
       additionalProperties: false

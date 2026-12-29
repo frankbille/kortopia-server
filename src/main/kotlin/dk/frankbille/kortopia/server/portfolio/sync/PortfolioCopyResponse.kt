@@ -1,6 +1,7 @@
 package dk.frankbille.kortopia.server.portfolio.sync
 
 import dk.frankbille.kortopia.server.portfolio.copy.SavedCard
+import dk.frankbille.kortopia.server.portfolio.copy.toText
 
 data class PortfolioCopyResponse(
     val id: String,
@@ -14,7 +15,7 @@ data class PortfolioCopyResponse(
         id = copy.id,
         card = copy.card,
         version = copy.version,
-        condition = copy.condition,
+        condition = copy.condition.toText(),
         addedAt = copy.addedAt,
     )
 }

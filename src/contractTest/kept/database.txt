@@ -211,6 +211,16 @@ table portfolio_change
   index portfolio_change_age: CREATE INDEX portfolio_change_age ON public.portfolio_change USING btree (received_at)
   index portfolio_change_pkey: CREATE UNIQUE INDEX portfolio_change_pkey ON public.portfolio_change USING btree (user_id, id)
 
+table portfolio_condition_replaced
+    user_id         text not null
+    copy_id         text not null
+    until_at        bigint not null
+    was             text not null
+    became          text not null
+  constraint portfolio_condition_replaced_pkey: PRIMARY KEY (user_id, copy_id, until_at)
+  constraint portfolio_condition_replaced_user_id_copy_id_fkey: FOREIGN KEY (user_id, copy_id) REFERENCES portfolio_copy(user_id, id) ON DELETE CASCADE
+  index portfolio_condition_replaced_pkey: CREATE UNIQUE INDEX portfolio_condition_replaced_pkey ON public.portfolio_condition_replaced USING btree (user_id, copy_id, until_at)
+
 table portfolio_copy
     user_id         text not null
     id              text not null
@@ -221,6 +231,7 @@ table portfolio_copy
     added_at        bigint not null
     removed_at      bigint
     rev             bigint not null
+  constraint portfolio_copy_condition_check: CHECK ((condition = ANY (ARRAY[''::text, 'mint'::text, 'near-mint'::text, 'excellent'::text, 'good'::text, 'light-played'::text, 'played'::text, 'poor'::text])))
   constraint portfolio_copy_pkey: PRIMARY KEY (user_id, id)
   constraint portfolio_copy_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
   index portfolio_copy_card: CREATE INDEX portfolio_copy_card ON public.portfolio_copy USING btree (card_id)
@@ -233,6 +244,7 @@ table portfolio_copy_past
     until_at        bigint not null
     version         text not null
     condition       text not null
+  constraint portfolio_copy_past_condition_check: CHECK ((condition = ANY (ARRAY[''::text, 'mint'::text, 'near-mint'::text, 'excellent'::text, 'good'::text, 'light-played'::text, 'played'::text, 'poor'::text])))
   constraint portfolio_copy_past_pkey: PRIMARY KEY (user_id, copy_id, until_at)
   constraint portfolio_copy_past_user_id_copy_id_fkey: FOREIGN KEY (user_id, copy_id) REFERENCES portfolio_copy(user_id, id) ON DELETE CASCADE
   index portfolio_copy_past_pkey: CREATE UNIQUE INDEX portfolio_copy_past_pkey ON public.portfolio_copy_past USING btree (user_id, copy_id, until_at)
@@ -396,3 +408,4 @@ migrations, with Flyway's checksum of each
   V6__card_index.sql -1069843067 done
   V7__totals_of_each_day.sql -1079728800 done
   V8__users_keys_and_deliveries.sql -1128574524 done
+  V9__condition_scale.sql 1435341231 done

@@ -92,7 +92,7 @@ class PortfolioImportService(
                 }
                 val id = checkUuid(entry.id, "id")
                 val card = checkCard(entry.card)
-                val state = CopyState(checkVersion(entry.version), "", null)
+                val state = CopyState(checkVersion(entry.version), condition = null, removedAt = null)
                 val addedAt = minOf(checkTime(entry.addedAt, "addedAt"), now)
                 val quantity =
                     entry.quantity?.takeIf { it in 1..MOST_OF_ONE_ENTRY }

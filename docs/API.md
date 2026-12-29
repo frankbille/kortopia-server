@@ -115,6 +115,10 @@ POST /portfolio/sync
 2. No answer? Keep the queue, and send the same again later. A change that arrived already does nothing.
 3. `410`? Fetch everything without a cursor, and then send an `add` for each copy the app has and didn't get, with the copy's old id and a new id for the change. Copies that were removed on the server come back in `removed`.
 
+**The condition of a copy** is `mint`, `near-mint`, `excellent`, `good`, `light-played`, `played` or `poor`, the best first, or empty when it isn't set. The server decides the list, and `Condition` in `openapi.yaml` says what each one means.
+A change with anything else is refused with `invalid`, and the others in the request are saved. The copy is then as it was on the server, so fetch it again if the app shows something else. Steps can be added later: show a code you don't
+know as its text, and keep it.
+
 A trade goes in one request, so that all of it is saved or nothing. A quantity is the number of copies; when it goes down, the app removes the newest.
 
 **The portfolio from before there was a server** goes to `POST /portfolio/import`: the app's entries, with `id`, `card`, `version`, `quantity` and `addedAt`. Two devices can both do it, and what they have is added together. If the same

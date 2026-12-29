@@ -17,7 +17,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `card.delivery`, `price.delivery`, `image.delivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
 | `card.index` | What is inside a card's JSON and has to be searched or counted |
 | `price.statistics` | The totals of prices for each day |
-| `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
+| `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, the conditions they can have, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
 | `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
 | `portfolio.value` | What each portfolio was worth on each day |
 | `housekeeping` | `HousekeepingService`: throws away what is no longer good for anything, and looks for work that was left |
@@ -99,6 +99,16 @@ itself needs to search by has a column. The order of fields in the text must sta
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
 
+## The condition of a copy
+
+**The server decides which conditions there are.** `CardCondition` (`portfolio.copy`) has the steps, the best first. The list in `api/openapi.yaml` is the same, and the app follows it. Not set is `null` in the code, and empty text in the
+API and the database. Both `portfolio_copy` and `portfolio_copy_past` have a check that refuses anything else. Why is in [DECISIONS.md](DECISIONS.md#the-condition-of-a-copy).
+
+- **To add a step**: put it in `CardCondition` and `api/openapi.yaml`, in its place by how worn it is, and make a migration that drops both checks and adds them again with the new code. `PortfolioSyncControllerTest` fails if the three differ.
+  A code that is there is never changed or removed: it is on phones.
+- **The server has the step before an app sends it.** Until then the change is refused, and the app goes back to what the server has.
+- **Once a new step is in use, one can't go back to an image that doesn't know it**: it stops with an error when it reads such a copy, instead of saying that it isn't set and maybe saving that.
+
 ## The totals of prices for each day
 
 `price_day` has a row for each source, currency, language and day: how many prices, what they add up to, and how they compare with the last day before that had any. `price_jump` has the prices that look like faults. Only the
@@ -158,7 +168,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 ## Room for what is coming
 
 - **Japanese and Chinese cards**: the language is in every id and row, and sets and cards have `names` for other languages. Nothing is known about any source; references are only stored.
-- **The condition of a card**: every copy has one, as text, and what it was before is kept. Prices for each condition would be a new column in `price_series`.
+- **Prices for each condition** would be a new column in `price_series`. What a copy's condition is, and was, is kept already: see below.
 - **Trade mode**: a trade is one request to `/portfolio/sync`.
 - **More sources of prices**: `source` and `currency` are part of what a price is for.
 - **Other ways to sign in**: add to `signin`; a session is the same however it began.
