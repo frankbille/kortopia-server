@@ -3,7 +3,7 @@
 <body>
 <!--/* What the pages about cards share. */-->
 
-<form th:fragment="search(q, language)" class="search" method="get" action="/backoffice/cards" role="search">
+<form th:fragment="search(q, language, languages)" class="search" method="get" action="/backoffice/cards" role="search">
   <input type="search" name="q" th:value="${q}" maxlength="100" aria-label="Name, number or id" placeholder="Name, number or id">
   <select name="language" aria-label="Language" th:if="${languages != null}">
     <option value="">All languages</option>
@@ -13,7 +13,7 @@
   <button type="submit">Search</button>
 </form>
 
-<p th:fragment="preparing" class="note" th:if="${preparing}">The server has just started and is still looking through the cards. For a moment, the search and the printed numbers don't have them all.</p>
+<p th:fragment="preparing(isPreparing)" class="note" th:if="${isPreparing}">The server has just started and is still looking through the cards. For a moment, the search and the printed numbers don't have them all.</p>
 
 <nav th:fragment="choices(label, choices)" class="choices" th:attr="aria-label=${label}">
   <a th:each="choice : ${choices}" th:href="${choice.address}" th:attr="aria-current=${choice.here ? 'true' : null}"><span th:text="${choice.title}">All</span> <span class="count" th:if="${choice.count != null}" th:text="${format.number(choice.count)}">12</span></a>

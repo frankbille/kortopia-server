@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${list.title}, ~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${page.head.title}, ~{::main})}">
 <body>
 <main>
-  <header th:replace="~{backoffice/missing-cards :: head}"></header>
-  <p th:if="${sets.isEmpty()}">None.</p>
-  <div class="table" th:unless="${sets.isEmpty()}" tabindex="0">
+  <header th:replace="~{backoffice/missing-cards :: head(${page.head})}"></header>
+  <p th:if="${page.sets.isEmpty()}">None.</p>
+  <div class="table" th:unless="${page.sets.isEmpty()}" tabindex="0">
     <table>
       <thead><tr><th>Set</th><th class="number">Released</th><th class="number">Cards</th><th class="number">Printed size</th><th class="number less">Last changed</th></tr></thead>
       <tbody>
-        <tr th:each="one : ${sets}">
+        <tr th:each="one : ${page.sets}">
           <td class="title"><a th:href="${one.set.address}" th:text="${one.set.name}">Moss Hollow</a> <span class="more" th:text="${format.language(one.set.language)}">English</span></td>
           <td class="number day" th:text="${one.set.released == null ? '–' : one.set.released}">2030-06-14</td>
           <td class="number" th:text="${format.number(one.counts.cards)}">0</td>
@@ -18,7 +18,7 @@
       </tbody>
     </table>
   </div>
-  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <nav th:replace="~{backoffice/pager :: pager(${page.head.paging})}"></nav>
 </main>
 </body>
 </html>

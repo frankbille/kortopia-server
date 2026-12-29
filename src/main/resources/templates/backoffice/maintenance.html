@@ -3,26 +3,26 @@
 <body>
 <main>
   <h1>Maintenance</h1>
-  <p class="ok" role="status" th:if="${done != null}" th:text="${done}">All apps fetch everything again.</p>
+  <p class="ok" role="status" th:if="${page.notice != null}" th:text="${page.notice}">All apps fetch everything again.</p>
   <h2>After a backup has been put back</h2>
   <p>The apps then have to fetch everything again, or they can miss changes.</p>
   <p><a class="button" href="/backoffice/maintenance/fetch-again">Make all apps fetch everything again…</a></p>
 
   <h2>What administrators did</h2>
-  <p th:if="${lines.isEmpty()}">Nothing yet.</p>
-  <div class="table" th:unless="${lines.isEmpty()}" tabindex="0">
+  <p th:if="${page.actions.isEmpty()}">Nothing yet.</p>
+  <div class="table" th:unless="${page.actions.isEmpty()}" tabindex="0">
     <table>
       <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
       <tbody>
-        <tr th:each="line : ${lines}">
-          <td th:text="${format.time(line.done.at)}">15 June 2030, 14:00</td>
-          <td class="title"><span th:text="${line.done.who}">mira</span> <span class="more" th:text="${line.done.inBackoffice ? 'here' : 'through the API'}">here</span></td>
-          <td class="title"><span th:text="${line.what}">Turned off the user</span> <strong th:if="${line.done.about != null}" th:text="${line.done.about}">theo</strong></td>
+        <tr th:each="action : ${page.actions}">
+          <td th:text="${format.time(action.at)}">15 June 2030, 14:00</td>
+          <td class="title"><span th:text="${action.who}">mira</span> <span class="more" th:text="${action.inBackoffice ? 'here' : 'through the API'}">here</span></td>
+          <td class="title"><span th:text="${action.what}">Turned off the user</span> <strong th:if="${action.about != null}" th:text="${action.about}">theo</strong></td>
         </tr>
       </tbody>
     </table>
   </div>
-  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
   <p class="note">What was changed here, and through the API with an administrator's own key. What a program delivers is under <a th:href="${to.DELIVERIES}">Deliveries</a>.</p>
 </main>
 </body>

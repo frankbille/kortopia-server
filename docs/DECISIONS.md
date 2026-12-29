@@ -9,8 +9,7 @@ in the same pull request.
 |---|---|---|
 | Platform | Kotlin, Spring Boot 4.2, Java 25 | The owner knows it, and sign-in, migrations and the database come ready and maintained |
 | App to server | Our own small sync over plain HTTP and JSON, described in OpenAPI | The speed comes from a local copy and "what changed since", not from a query language |
-| Main database | PostgreSQL 18 | Better bulk updates than MySQL, and the closest relative of the embedded one |
-| Embedded database | SQLite | The same SQL, so the same migrations and the same tests run on both |
+| Database | PostgreSQL 18, and no other | Better bulk updates than MySQL. A second one costs in every query |
 | Images | A folder on a volume | Simple, and easy to back up. The code has one small place to change for S3 later |
 | Old prices | One row per card, version, source and day | About 1 GB a year, and 2 GB with all languages and two sources. Simple beats clever |
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
@@ -37,8 +36,9 @@ half year. Java 25 from Temurin is supported until at least September 2033.
 - **Ktor** saves some memory, but moves security and OIDC into our own code.
 - **Go** is best on memory and start time by far. It would be right if the server had to run on a very small machine.
 - **Java's AOT cache** was tried. It isn't worth it, see [MEASUREMENTS.md](MEASUREMENTS.md).
-- **GraalVM native** starts in a tenth of a second, but builds slowly and breaks in its own ways, with SQLite's native code among other things.
-- Plain SQL through JDBC, no JPA: bulk updates are the heart of this server, and those have to be written in SQL anyway.
+- **GraalVM native** starts in a tenth of a second, but builds slowly and breaks in its own ways.
+- **Spring Data JPA for nearly everything, and SQL where very many rows are written or counted.** At first all of it was SQL, over 200 statements. Most of them read or
+  changed a few rows, and JPA does that with less code and fewer mistakes. See [Data](#data-jpa-and-where-it-isnt-used).
 
 Links: [Spring Boot versions](https://endoflife.date/spring-boot), [system requirements](https://docs.spring.io/spring-boot/system-requirements.html),
 [Temurin support](https://adoptium.net/support), [start and memory, measured by others](https://ankurm.com/spring-boot-jdk-aot-cache-jep-514-515-startup-benchmarks/),
@@ -97,26 +97,36 @@ something the other doesn't.
 input. Nothing is renamed, removed or given another meaning. The app must ignore fields and values it doesn't know. What can't be done that way
 becomes `/api/v2`, next to the old one, for as long as somebody has the old app.
 
-## Database: PostgreSQL, and SQLite to get started
+## Database: PostgreSQL, and no other
 
 - **PostgreSQL 18** (supported until November 2030). It can insert or update thousands of rows in one statement, and leave the ones that didn't
   change alone (`ON CONFLICT ... DO UPDATE ... WHERE`). **MySQL** has no `WHERE` there and can't return what it changed.
   PostgreSQL 19 came in November 2026. Flyway, which runs our migrations, is only confirmed up to 18, and nothing in 19 is needed here.
-- **SQLite** in the same process, in one file. Its `ON CONFLICT` and `RETURNING` are written like PostgreSQL's.
-- **H2** is the usual choice with Spring. But it only has `ON CONFLICT DO NOTHING`, so every bulk update would have to be written twice.
-- **Embedded PostgreSQL** (zonky) has no difference at all, but it starts another program, can't run as root, and is made for tests.
+- **SQLite** could be used instead at first, to get started without a database server. That was taken out. Everything had to be written so that both
+  understood it and be tested twice, and the compose file starts a PostgreSQL by itself anyway. Without a database in the settings the server
+  doesn't start, and says what is missing.
 
-**What two databases cost**: we only use SQL that both understand. There is one set of migrations, and all tests run on both. The rules that make it work:
-
-- Times and days are whole numbers (milliseconds and days since 1970), and structures are JSON in a text column.
-- Ids are made by the program, not by the database.
-- One small piece of code differs per database: how a long list of ids is given to a query.
-
-SQLite is good enough for a family. It lets one writer in at a time, so a big delivery makes other writers wait for a moment. Use PostgreSQL when more people use it.
+The tables still look like that: times and days are whole numbers (milliseconds and days since 1970), structures are JSON in a text column, and ids are
+made by the program. It works well, and changing it would mean rewriting everybody's data for nothing.
 
 Links: [PostgreSQL versions](https://endoflife.date/postgresql), [MySQL insert or update](https://dev.mysql.com/doc/refman/9.7/en/insert-on-duplicate.html),
-[H2 and PostgreSQL](https://h2database.com/html/features.html), [SQLite insert or update](https://sqlite.org/lang_upsert.html),
-[what Flyway supports](https://documentation.red-gate.com/fd/supported-databases-and-versions-143754067.html), [zonky](https://github.com/zonkyio/embedded-postgres).
+[what Flyway supports](https://documentation.red-gate.com/fd/supported-databases-and-versions-143754067.html).
+
+### Data: JPA, and where it isn't used
+
+A repository has names like `findByIdAndIsRemovedFalse`, and a query in JPQL where a name isn't enough. A few classes have SQL, and `ArchitectureTest` has the list of them:
+writing up to 500,000 prices in one delivery, and adding up all prices of a day. JPA would have to make an object for each row, and there the database is many times faster.
+
+JPA costs a start that takes twice as long and 75 to 100 MB of memory, measured in [MEASUREMENTS.md](MEASUREMENTS.md#with-jpa). What it gives is less code, that looks like other programs.
+
+What JPA offers and isn't used, because each of them hides when the database is asked, or what it is asked:
+
+- **Relations between entities.** An entity has the id of the other one, and a query joins them. Then nothing is fetched by surprise, and nothing one by one.
+- **Ids made by the database, and a version column.** The program makes the ids, as from the start. What only one may win (using a code, renewing a key) is one `UPDATE` or `DELETE`
+  that has the old value in it, and says how many rows it met.
+- **Keeping the session open while an answer is written** (`open-in-view`), and **making tables from the classes** (`ddl-auto`). Flyway's migrations are the only thing that changes a table.
+- **Entities in answers.** What is sent has a class of its own, so a new column can't change the API.
+- **SQL in annotations** (`@NativeQuery`). SQL is only in the classes made for it, where it can be found.
 
 ## What the real sources look like
 
@@ -188,7 +198,7 @@ Looked up on 29 December 2026. The rates are the [euro reference rates](https://
 | What talks to the internet | The server, to one address that is written in the code | Only the sync, as today |
 
 The last line is what speaks for the sync, and the reason for it to be a setting. What a source's data means otherwise belongs in the sync. But that is about which price belongs to which card, which takes many rules that change.
-Here there is one file with a number for each currency. If it should move some day, `RateFetcher` is the only part to replace.
+Here there is one file with a number for each currency. If it should move some day, `BankClient`, `BankCalendar` and `BankFileReader` are what to replace.
 
 **What the bank allows, and when it publishes**
 
@@ -237,7 +247,7 @@ numbers are.
 
 - **The portfolio as it was when the day ended, with the prices of that day.** A card that is added and removed on the same day is in no day.
 - **A day begins at midnight in Central Europe.** Cardmarket makes its prices at night and dates them there, and it is the owner's time too. With UTC, a card added just after midnight would count on the day before.
-  It is one constant in `ValueCalculation.kt`, not a setting: another zone would make all days that are there already wrong.
+  It is one constant in `PortfolioDays.kt`, not a setting: another zone would make all days that are there already wrong.
 - **The days begin when a copy first had a price, and end with the newest delivery.** Before that there would only be zeros that look like a value. A day that is skipped is filled in when the next prices
   arrive, with the last prices from before, and `olderPrice` says so. The same goes for a single card that is missing one day.
 - **A copy is worth the usual price, else the lowest offer**, as in the app.
@@ -327,7 +337,7 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
 
 - **Everything is counted when a page is opened.** With 47,000 cards that is fast enough, see [MEASUREMENTS.md](MEASUREMENTS.md#the-backoffice), and it can't be wrong. Stored totals would have to follow every delivery of sets, cards, pictures and
   prices, and somebody would have to find out when they no longer agree.
-- **Only what is inside a card's JSON is prepared**, in `card_index`. PostgreSQL and SQLite read JSON in different ways, it takes too long for all cards, and neither finds `Pébblit` when somebody types `pebblit`. It is written in the same transaction as the
+- **Only what is inside a card's JSON is prepared**, in `card_index`. The database can read JSON, but it takes too long for all cards, and it doesn't find `Pébblit` when somebody types `pebblit`. It is written in the same transaction as the
   card. It is also compared with all cards at each start, in the background, so it corrects itself after a restore, or after an older version has been running. Turned down: **a column in `card`** (every row would be written again), **filling it in the
   migration** (the server would be away longer, and it would only be right that one time), and **a search engine**.
 - **"Of the printed" counts numbers, not cards.** A set of 102 can have 120 cards and still lack number 17. So it is how many of the numbers from 1 to 102 there is a card for. It can't be more than 100%, and the page of the set says which ones are missing. Where the size
@@ -346,8 +356,8 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
 
 - **Totals for each day are stored, one row for each language.** Going through a year of prices takes seconds. Each day is worked out from all its prices, in the background after the delivery. Turned down: **inside the delivery** (it would be slower,
   and the days that are there already need the other way anyway), and **adding and subtracting what changed** (faster, but one mistake would stay for good).
-- **An index on the day**, although it takes 7 bytes for each price with PostgreSQL and 12 with SQLite. Without it, a day has to be collected from all over the table, once for each price. It is made by the migration, which takes some seconds once. Turned down:
-  **making it in the background**, which needs code for what happens when it is stopped halfway, on both databases.
+- **An index on the day**, although it takes 7 bytes for each price. Without it, a day has to be collected from all over the table, once for each price. It is made by the migration, which takes some seconds once. Turned down:
+  **making it in the background**, which needs code for what happens when it is stopped halfway.
 - **The total is one of each version, at the usual price, else the lowest offer**, as the app counts. Cards that are removed don't count on any day, and are back on all of them when they come back.
 - **A change of the total is always divided in two: prices that rose or fell, and prices that came or went.** The percent is only of the first. It is the same division as for [the value of a portfolio](#the-value-of-each-day). The two days
   are compared by the versions that have a price on both, and never by adding up the days between: over a day that came only in part, a rise would seem to be cards that went and came. So a language that gets its first prices doesn't look like a rise. Below the chart of the total is one of how many prices are in it, for the same reason. Turned down: **only the cards that are there

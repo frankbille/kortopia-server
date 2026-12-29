@@ -3,28 +3,28 @@
 <body>
 <main>
   <h1>Users</h1>
-  <p class="ok" role="status" th:if="${done != null}" th:text="${done}">The user is deleted.</p>
+  <p class="ok" role="status" th:if="${page.notice != null}" th:text="${page.notice}">The user is deleted.</p>
   <div class="table" tabindex="0">
     <table>
       <thead><tr><th>Name</th><th>Role</th><th>Last active</th><th class="number">Devices</th></tr></thead>
       <tbody>
-        <tr th:each="person : ${people}">
+        <tr th:each="person : ${page.people}">
           <td class="title"><a th:href="${to.user(person.id)}" th:text="${person.name}">mira</a> <strong class="gone" th:if="${person.disabled}">Turned off</strong></td>
           <td class="title"><span th:text="${person.administrator ? 'User and administrator' : 'User'}">User</span></td>
-          <td><span th:if="${person.activeAt != null}" th:text="${format.ago(person.activeAt, now)}">3 hours ago</span><span class="more" th:if="${person.activeAt == null}">Not known</span></td>
+          <td><span th:if="${person.activeAt != null}" th:text="${format.ago(person.activeAt, page.now)}">3 hours ago</span><span class="more" th:if="${person.activeAt == null}">Not known</span></td>
           <td class="number" th:text="${format.number(person.devices)}">2</td>
         </tr>
       </tbody>
     </table>
   </div>
-  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
   <p class="note">Devices are those they are signed in on now. When somebody was last active is known to within an hour.</p>
 
-  <th:block th:unless="${outsiders.isEmpty()}">
+  <th:block th:unless="${page.outsiders.isEmpty()}">
     <h2>Administrators without a user</h2>
     <p>A group at the provider lets them into this backoffice, but they have no user here and so no cards. To keep them out, take them out of the group.</p>
     <dl class="list">
-      <div th:each="outsider : ${outsiders}"><dt th:text="${outsider.name}">mira</dt><dd>Last signed in here <span th:text="${format.ago(outsider.signedInAt, now)}">3 hours ago</span></dd></div>
+      <div th:each="outsider : ${page.outsiders}"><dt th:text="${outsider.name}">mira</dt><dd>Last signed in here <span th:text="${format.ago(outsider.signedInAt, page.now)}">3 hours ago</span></dd></div>
     </dl>
   </th:block>
 </main>

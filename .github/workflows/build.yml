@@ -1,6 +1,6 @@
 name: Build
 
-# Tests everything on both databases, and that the API and the database are what they were.
+# Tests everything, and that the API and the database are what they were.
 # A push to main or a version tag also publishes the image, once the tests have passed.
 # After a push to main, the owner's server then updates itself.
 # A pull request can never publish or deploy: its token can only read, and those jobs don't run. Never use pull_request_target here.
@@ -31,7 +31,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { database: SQLite, task: test }
           - { database: PostgreSQL, task: testPostgres }
           - { database: contract, task: contractTest }
     steps:

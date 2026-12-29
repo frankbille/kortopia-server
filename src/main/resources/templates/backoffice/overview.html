@@ -4,35 +4,35 @@
 <main>
   <h1>Overview</h1>
 
-  <p class="ok" th:if="${status.problems.isEmpty()}"><span class="icon" aria-hidden="true">✓</span> All is well</p>
-  <div class="notice" th:unless="${status.problems.isEmpty()}">
+  <p class="ok" th:if="${page.problems.isEmpty()}"><span class="icon" aria-hidden="true">✓</span> All is well</p>
+  <div class="notice" th:unless="${page.problems.isEmpty()}">
     <h2><span class="icon" aria-hidden="true">!</span> Something looks wrong</h2>
     <ul>
-      <li th:each="problem : ${status.problems}" th:text="${problem}">What is wrong</li>
+      <li th:each="problem : ${page.problems}" th:text="${problem}">What is wrong</li>
     </ul>
   </div>
 
   <h2>What is here</h2>
   <dl class="tiles">
-    <div><dt>Sets</dt><dd th:text="${format.number(status.sets)}">0</dd></div>
-    <div><dt>Cards</dt><dd th:text="${format.number(status.cards)}">0</dd></div>
-    <div><dt>Cards with a picture</dt><dd th:text="${format.number(status.pictures)}">0</dd></div>
-    <div><dt>Prices now</dt><dd th:text="${format.number(status.prices)}">0</dd></div>
-    <div><dt>Prices over all days</dt><dd th:text="${status.history.text}">0</dd></div>
+    <div><dt>Sets</dt><dd th:text="${format.number(page.sets)}">0</dd></div>
+    <div><dt>Cards</dt><dd th:text="${format.number(page.cards)}">0</dd></div>
+    <div><dt>Cards with a picture</dt><dd th:text="${format.number(page.pictures)}">0</dd></div>
+    <div><dt>Prices now</dt><dd th:text="${format.number(page.prices)}">0</dd></div>
+    <div><dt>Prices over all days</dt><dd th:text="${page.history.text}">0</dd></div>
     <div>
       <dt><a th:href="${to.USERS}">Users</a></dt>
-      <dd th:text="${format.number(status.users)}">0</dd>
-      <dd class="more" th:if="${status.turnedOff > 0}" th:text="${format.number(status.turnedOff)} + ' turned off'">1 turned off</dd>
+      <dd th:text="${format.number(page.users)}">0</dd>
+      <dd class="more" th:if="${page.turnedOff > 0}" th:text="${format.number(page.turnedOff)} + ' turned off'">1 turned off</dd>
     </div>
   </dl>
 
   <h2>Last delivery</h2>
   <dl class="list">
-    <div th:each="arrival : ${status.arrivals}">
+    <div th:each="arrival : ${page.arrivals}">
       <dt th:text="${arrival.what}">Cards</dt>
       <dd th:if="${arrival.at != null}">
         <span th:text="${format.time(arrival.at)}">15 June 2030, 14:00</span>
-        <span class="more" th:text="${format.ago(arrival.at, status.now)}">3 hours ago</span>
+        <span class="more" th:text="${format.ago(arrival.at, page.now)}">3 hours ago</span>
       </dd>
       <dd th:if="${arrival.at == null}" th:text="${arrival.otherwise}">Never</dd>
     </div>
@@ -40,14 +40,14 @@
   <p><a th:href="${to.DELIVERIES}">All deliveries</a></p>
 
   <h2>Newest prices</h2>
-  <p th:if="${status.sources.isEmpty()}">Not yet.</p>
-  <div class="table" th:unless="${status.sources.isEmpty()}" tabindex="0">
+  <p th:if="${page.sources.isEmpty()}">Not yet.</p>
+  <div class="table" th:unless="${page.sources.isEmpty()}" tabindex="0">
     <table>
       <thead>
         <tr><th>Source</th><th>Currency</th><th class="number">Newest day</th></tr>
       </thead>
       <tbody>
-        <tr th:each="source : ${status.sources}" th:classappend="${source.old} ? 'old'">
+        <tr th:each="source : ${page.sources}" th:classappend="${source.old} ? 'old'">
           <td th:text="${source.source}">cardmarket</td>
           <td th:text="${source.currency}">EUR</td>
           <td class="number">
@@ -61,10 +61,10 @@
 
   <h2>The server</h2>
   <dl class="list">
-    <div><dt>Version</dt><dd th:text="${status.version}">dev</dd></div>
-    <div><dt>Space for the database</dt><dd th:text="${format.size(status.databaseBytes)}">1.2 GB</dd></div>
-    <div><dt>Space for pictures</dt><dd th:text="${format.size(status.pictureBytes)}">1.2 GB</dd></div>
-    <div><dt>Free on the disk</dt><dd th:text="${format.size(status.freeBytes)} + ' of ' + ${format.size(status.diskBytes)}">12.0 GB of 40.0 GB</dd></div>
+    <div><dt>Version</dt><dd th:text="${page.version}">dev</dd></div>
+    <div><dt>Space for the database</dt><dd th:text="${format.size(page.databaseBytes)}">1.2 GB</dd></div>
+    <div><dt>Space for pictures</dt><dd th:text="${format.size(page.pictureBytes)}">1.2 GB</dd></div>
+    <div><dt>Free on the disk</dt><dd th:text="${format.size(page.freeBytes)} + ' of ' + ${format.size(page.diskBytes)}">12.0 GB of 40.0 GB</dd></div>
   </dl>
 </main>
 </body>

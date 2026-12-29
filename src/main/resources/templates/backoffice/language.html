@@ -1,27 +1,27 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${series == null ? format.language(language) : (series.isEmpty() ? 'Without a series' : series)}, ~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${page.series == null ? format.language(page.language) : (page.series.isEmpty() ? 'Without a series' : page.series)}, ~{::main})}">
 <body>
 <main>
   <nav class="path" aria-label="Where this is">
     <a th:href="${to.CARDS}">Cards</a>
-    <a th:if="${series != null}" th:href="${to.language(language)}" th:text="${format.language(language)}">English</a>
+    <a th:if="${page.series != null}" th:href="${to.language(page.language)}" th:text="${format.language(page.language)}">English</a>
   </nav>
-  <h1 th:text="${series == null ? format.language(language) : (series.isEmpty() ? 'Without a series' : series)}">English</h1>
-  <p th:replace="~{backoffice/parts :: preparing}"></p>
-  <form th:replace="~{backoffice/parts :: search(null, ${language})}"></form>
+  <h1 th:text="${page.series == null ? format.language(page.language) : (page.series.isEmpty() ? 'Without a series' : page.series)}">English</h1>
+  <p th:replace="~{backoffice/parts :: preparing(${page.isPreparing})}"></p>
+  <form th:replace="~{backoffice/parts :: search(null, ${page.language}, null)}"></form>
   <dl class="tiles four">
-    <div><dt>Sets</dt><dd th:text="${format.number(total.sets)}">0</dd></div>
-    <div><dt>Cards</dt><dd th:text="${format.number(total.cards)}">0</dd></div>
-    <div><dt>With a picture</dt><dd th:text="${format.number(total.pictures)}">0</dd><dd class="more" th:text="${format.share(total.pictures, total.cards)}">96%</dd></div>
-    <div><dt>With a price</dt><dd th:text="${format.number(total.prices)}">0</dd><dd class="more" th:text="${format.share(total.prices, total.cards)}">96%</dd></div>
+    <div><dt>Sets</dt><dd th:text="${format.number(page.total.sets)}">0</dd></div>
+    <div><dt>Cards</dt><dd th:text="${format.number(page.total.cards)}">0</dd></div>
+    <div><dt>With a picture</dt><dd th:text="${format.number(page.total.pictures)}">0</dd><dd class="more" th:text="${format.share(page.total.pictures, page.total.cards)}">96%</dd></div>
+    <div><dt>With a price</dt><dd th:text="${format.number(page.total.prices)}">0</dd><dd class="more" th:text="${format.share(page.total.prices, page.total.cards)}">96%</dd></div>
   </dl>
-  <th:block th:if="${groups != null}">
+  <th:block th:if="${page.groups != null}">
     <h2>Series</h2>
-    <div th:replace="~{backoffice/parts :: groups(${groups}, ${sorting}, 'Series', 'Newest set', true)}"></div>
+    <div th:replace="~{backoffice/parts :: groups(${page.groups}, ${page.sorting}, 'Series', 'Newest set', true)}"></div>
   </th:block>
   <h2>Sets</h2>
-  <div th:replace="~{backoffice/parts :: groups(${sets}, ${sorting}, 'Set', 'Released', false)}"></div>
-  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <div th:replace="~{backoffice/parts :: groups(${page.sets}, ${page.sorting}, 'Set', 'Released', false)}"></div>
+  <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
 </main>
 </body>
 </html>

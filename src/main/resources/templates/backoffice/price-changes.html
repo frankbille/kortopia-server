@@ -3,20 +3,20 @@
 <body>
 <main>
   <header th:replace="~{backoffice/prices-parts :: head('Largest changes', 'changes')}"></header>
-  <p th:if="${day == null}">There are no prices yet.</p>
-  <th:block th:unless="${day == null}">
+  <p th:if="${page.comparison == null or page.comparison.day == null}">There are no prices yet.</p>
+  <th:block th:unless="${page.comparison == null or page.comparison.day == null}">
     <th:block th:replace="~{backoffice/prices-parts :: which}"></th:block>
-    <nav th:replace="~{backoffice/parts :: choices('Since', ${sinces})}"></nav>
-    <nav th:replace="~{backoffice/parts :: choices('Order', ${orders})}"></nav>
-    <nav th:replace="~{backoffice/parts :: choices('The higher price is at least', ${leasts})}"></nav>
-    <p th:if="${before == null}">There are no prices from so long before, so nothing to compare with yet.</p>
-    <th:block th:unless="${before == null}">
-      <p th:text="'From ' + ${format.day(before.day)} + ' to ' + ${format.day(day.day)} + '.'">From 7 June 2030 to 14 June 2030.</p>
-      <p class="notice" th:if="${day.part}" th:text="'Only a part of the prices came on ' + ${format.day(day.day)} + ', so cards may be missing here.'">Only a part of the prices came.</p>
+    <nav th:replace="~{backoffice/parts :: choices('Since', ${page.comparison.sinces})}"></nav>
+    <nav th:replace="~{backoffice/parts :: choices('Order', ${page.comparison.orders})}"></nav>
+    <nav th:replace="~{backoffice/parts :: choices('The higher price is at least', ${page.comparison.leasts})}"></nav>
+    <p th:if="${page.comparison.before == null}">There are no prices from so long before, so nothing to compare with yet.</p>
+    <th:block th:unless="${page.comparison.before == null}">
+      <p th:text="'From ' + ${format.day(page.comparison.before.day)} + ' to ' + ${format.day(page.comparison.day.day)} + '.'">From 7 June 2030 to 14 June 2030.</p>
+      <p class="notice" th:if="${page.comparison.day.part}" th:text="'Only a part of the prices came on ' + ${format.day(page.comparison.day.day)} + ', so cards may be missing here.'">Only a part of the prices came.</p>
       <h2>Rises</h2>
-      <div th:replace="~{backoffice/price-changes :: moves(${rises})}"></div>
+      <div th:replace="~{backoffice/price-changes :: moves(${page.comparison.rises})}"></div>
       <h2>Falls</h2>
-      <div th:replace="~{backoffice/price-changes :: moves(${falls})}"></div>
+      <div th:replace="~{backoffice/price-changes :: moves(${page.comparison.falls})}"></div>
       <p class="note">Only the usual price, and only cards that have one on both days. The lowest offer is what one person asks, so it says little. The higher of the two prices must be at least what is chosen above, as a cent is a lot for a very cheap card.</p>
     </th:block>
   </th:block>
@@ -29,9 +29,9 @@
       <tbody>
         <tr th:each="move : ${moves}">
           <td th:replace="~{backoffice/prices-parts :: card(${move.card})}">Pebblit</td>
-          <td class="number" th:text="${format.amount(move.before, currency)}">1.20 EUR</td>
-          <td class="number" th:text="${format.amount(move.now, currency)}">2.40 EUR</td>
-          <td class="number"><strong th:text="${format.change(move.change, currency)}">+1.20 EUR</strong> <span class="more" th:text="${format.percent(move.before, move.now)}">+100.0%</span></td>
+          <td class="number" th:text="${format.amount(move.before, page.comparison.currency)}">1.20 EUR</td>
+          <td class="number" th:text="${format.amount(move.now, page.comparison.currency)}">2.40 EUR</td>
+          <td class="number"><strong th:text="${format.change(move.change, page.comparison.currency)}">+1.20 EUR</strong> <span class="more" th:text="${format.percent(move.before, move.now)}">+100.0%</span></td>
         </tr>
       </tbody>
     </table>

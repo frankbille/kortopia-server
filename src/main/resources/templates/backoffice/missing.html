@@ -3,8 +3,8 @@
 <body>
 <main>
   <h1>What is missing</h1>
-  <p th:if="${rows.isEmpty()}">There are no sets yet.</p>
-  <th:block th:unless="${rows.isEmpty()}">
+  <p th:if="${page.rows.isEmpty()}">There are no sets yet.</p>
+  <th:block th:unless="${page.rows.isEmpty()}">
     <p>The large numbers are what stands out: other cards in the same set have it, or the card had a price before. Sets where no card has it are counted by themselves.</p>
     <div class="table" tabindex="0">
       <table class="missing">
@@ -18,7 +18,7 @@
           </tr>
         </thead>
         <tbody>
-          <tr th:each="row : ${rows}">
+          <tr th:each="row : ${page.rows}">
             <td><a th:href="${to.language(row.language)}" th:text="${format.language(row.language)}">English</a></td>
             <td class="number" th:replace="~{backoffice/missing :: gap(${row.pictures}, 'pictures', 'No pictures yet')}">1</td>
             <td class="number" th:replace="~{backoffice/missing :: gap(${row.prices}, 'prices', 'No prices yet')}">1</td>

@@ -65,7 +65,7 @@ the next issue. **A pull request with that label is never merged by the orchestr
 
 - what costs money, or shares data with a service that isn't used already;
 - the rules in this file, the workflows on GitHub and the protection of `main`;
-- who can sign in, read or change what: `Security.kt`, sessions, passwords, providers, and what can be read without signing in;
+- who can sign in, read or change what: `SecurityConfiguration`, sessions, passwords, providers, and what can be read without signing in;
 - a migration that removes or rewrites portfolios or users, and anything that breaks `/api/v1` for an app that is out;
 - updates of dependencies by Dependabot to a new major version. The others are merged like everything else.
 
@@ -86,17 +86,20 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 - The GitHub repo is public. Never commit card data, prices, card images, passwords, tokens, keys, dumps of a database or personal data.
 - **Everything in tests, examples and measurements is invented**: "Pebblit" in "Moss Hollow". Never real Pokémon, sets or prices. Pictures are drawn by the tests.
 
+## Style
+
+`synckey` is the example, and `backoffice/user` for a page. A package for each feature, inside another where it belongs (`price.delivery`), controller → service → repository, JPA and not SQL, one class per file.
+
+**The rules in the build decide** (`ArchitectureTest`, `SourceLayoutTest`, ktlint). When one fails, change the code as it says; never loosen a rule or add to its lists. `./gradlew ktlintFormat` does the layout.
+
 ## Testing
 
-`./gradlew test` and `./gradlew testPostgres`: the same tests on both databases, about half a minute each. GitHub runs both, and should be done within 10 minutes. The first is enough while working; run both before finishing.
+`./gradlew test` needs Docker. `./gradlew contractTest` holds the API, the settings and the database still. GitHub runs both, within 10 minutes.
 
-`./gradlew contractTest` holds the API, the settings and the database still (`src/contractTest`). It starts the finished program and knows nothing of the code. GitHub runs it as well.
-
-- **A change to `src/contractTest` or its kept answers is a change to the contract.** Say in the pull request what is different and why, and what it means for an app that is out.
-  `./gradlew writeKeptAnswers` writes the kept answers again: read every line that changed. Never do it only to make a test pass.
-- Test through HTTP, as the app does, with `Server` and `Client`. Every answer is then checked against the contract.
-- **Change `api/openapi.yaml` first.** The tests fail when the server and the contract differ.
-- What has to do with who may see what needs a test that tries to do the forbidden thing.
+- **A change to `src/contractTest` or its kept answers is a change to the contract**, and the pull request says why. After `./gradlew writeKeptAnswers`,
+  read every line that changed. Never run it only to make a test pass.
+- **Change `api/openapi.yaml` first.** Test through HTTP with `Server` and `Client`: every answer is then checked against the contract.
+- Who may see what needs a test that tries the forbidden thing.
 
 ## Text
 

@@ -4,20 +4,20 @@
 <main>
   <nav class="path" aria-label="Where this is"><a th:href="${to.CARDS}">Cards</a></nav>
   <h1>Search</h1>
-  <p th:replace="~{backoffice/parts :: preparing}"></p>
-  <form th:replace="~{backoffice/parts :: search(${q}, ${language})}"></form>
-  <p th:if="${cards.isEmpty() and sets.isEmpty()}">Nothing was found. Part of a name is enough, but a number has to be whole: 4, 004 or 4/102. An id can be searched for by its beginning.</p>
-  <th:block th:unless="${sets.isEmpty()}">
+  <p th:replace="~{backoffice/parts :: preparing(${page.isPreparing})}"></p>
+  <form th:replace="~{backoffice/parts :: search(${page.typed}, ${page.language}, ${page.languages})}"></form>
+  <p th:if="${page.cards.isEmpty() and page.sets.isEmpty()}">Nothing was found. Part of a name is enough, but a number has to be whole: 4, 004 or 4/102. An id can be searched for by its beginning.</p>
+  <th:block th:unless="${page.sets.isEmpty()}">
     <h2>Sets</h2>
     <ul class="links">
-      <li th:each="one : ${sets}"><a th:href="${one.set.address}" th:text="${one.set.name}">Moss Hollow</a> <span class="more" th:text="${format.language(one.set.language)} + ' · ' + ${format.count(one.counts.cards, 'card')}">English · 112 cards</span></li>
+      <li th:each="one : ${page.sets}"><a th:href="${one.set.address}" th:text="${one.set.name}">Moss Hollow</a> <span class="more" th:text="${format.language(one.set.language)} + ' · ' + ${format.count(one.counts.cards, 'card')}">English · 112 cards</span></li>
     </ul>
-    <p class="note" th:if="${moreSets > 0}" th:text="'And ' + ${format.count(moreSets, 'other set')} + '.'">And 3 other sets.</p>
+    <p class="note" th:if="${page.moreSets > 0}" th:text="'And ' + ${format.count(page.moreSets, 'other set')} + '.'">And 3 other sets.</p>
   </th:block>
-  <th:block th:unless="${cards.isEmpty()}">
-    <h2 th:text="${format.count(paging.total, 'card')}">12 cards</h2>
-    <div th:replace="~{backoffice/parts :: cards(${cards}, true)}"></div>
-    <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <th:block th:unless="${page.cards.isEmpty()}">
+    <h2 th:text="${format.count(page.paging.total, 'card')}">12 cards</h2>
+    <div th:replace="~{backoffice/parts :: cards(${page.cards}, true)}"></div>
+    <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
   </th:block>
 </main>
 </body>

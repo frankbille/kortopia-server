@@ -3,13 +3,13 @@
 <body>
 <main>
   <h1>Deliveries</h1>
-  <nav th:replace="~{backoffice/parts :: choices('Which', ${choices})}"></nav>
-  <p th:if="${deliveries.isEmpty()}">None.</p>
-  <div class="table" th:unless="${deliveries.isEmpty()}" tabindex="0">
+  <nav th:replace="~{backoffice/parts :: choices('Which', ${page.choices})}"></nav>
+  <p th:if="${page.deliveries.isEmpty()}">None.</p>
+  <div class="table" th:unless="${page.deliveries.isEmpty()}" tabindex="0">
     <table class="deliveries">
       <thead><tr><th>When</th><th>What</th><th class="number">Added</th><th class="number">Changed</th><th class="number">Unchanged</th><th class="number">Removed</th><th class="number">Refused</th><th class="number">Took</th></tr></thead>
       <tbody>
-        <tr th:each="one : ${deliveries}" th:classappend="${one.saved} ? '' : 'old'">
+        <tr th:each="one : ${page.deliveries}" th:classappend="${one.saved} ? '' : 'old'">
           <td><a th:href="${to.delivery(one.id)}" th:text="${format.time(one.beganAt)}">15 June 2030, 07:00</a></td>
           <td class="title"><span th:text="${one.what}">Prices</span>
             <span class="more" th:if="${one.about != null}" th:text="${one.about}">cardmarket, EUR, 2030-06-15</span>
@@ -26,7 +26,7 @@
       </tbody>
     </table>
   </div>
-  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
   <p class="note">Where nothing was saved, the numbers are what would have been. Pictures are sent a few at a time, so those that come from the same key with less than 10 minutes between them are one line, for up to a day. Deliveries are deleted after a year, and only the newest 10,000 are kept.</p>
 </main>
 </body>

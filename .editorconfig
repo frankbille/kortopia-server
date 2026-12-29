@@ -1,3 +1,10 @@
 [*.{kt,kts}]
-max_line_length = 140
 indent_size = 4
+max_line_length = 120
+ktlint_code_style = ktlint_official
+# A class begins with an empty line here, see SourceLayoutTest.
+ktlint_standard_no-empty-first-line-in-class-body = disabled
+
+# They hold the contract still, so they aren't touched only for their layout.
+[src/contractTest/**]
+ktlint = disabled

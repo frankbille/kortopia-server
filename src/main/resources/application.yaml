@@ -7,6 +7,12 @@ spring:
     deserialization:
       fail-on-unknown-properties: true # a field with a typing error must not be lost in silence
       fail-on-null-for-primitives: true
+  jpa:
+    open-in-view: false # everything is read inside a service
+    hibernate.ddl-auto: none # only the migrations change the database
+    properties:
+      hibernate.jdbc.batch_size: 500
+      hibernate.order_inserts: true
   flyway:
     validate-migration-naming: true
     out-of-order: true # pull requests are merged in another order than they were numbered, see Pitfalls in docs/ARCHITECTURE.md
@@ -49,5 +55,6 @@ logging:
     root: warn
     dk.frankbille.kortopia: info
     org.flywaydb: warn
+    org.hibernate.orm.jdbc.error: off # the exception says the same, to somebody who knows whether it is a problem
     # Would write what was asked for, or keys, if somebody turned the level up.
     org.springframework.security: warn

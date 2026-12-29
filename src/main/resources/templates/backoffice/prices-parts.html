@@ -10,13 +10,13 @@
     <a th:href="${to.PRICES + '/changes'}" th:attr="aria-current=${here == 'changes' ? 'page' : null}">Largest changes</a>
     <a th:href="${to.PRICES + '/faults'}" th:attr="aria-current=${here == 'faults' ? 'page' : null}">Look like faults</a>
   </nav>
-  <p class="note" th:if="${left > 0}" th:text="${format.count(left, 'day is', 'days are')} + ' still being worked out, so some of this is missing or from before. It is done by itself.'">2 days are still being worked out.</p>
+  <p class="note" th:if="${page.left > 0}" th:text="${format.count(page.left, 'day is', 'days are')} + ' still being worked out, so some of this is missing or from before. It is done by itself.'">2 days are still being worked out.</p>
 </header>
 
 <th:block th:fragment="which">
   <!--/* The conditions are outside, as th:replace goes before th:if. */-->
-  <th:block th:if="${origins != null}"><nav th:replace="~{backoffice/parts :: choices('Source', ${origins})}"></nav></th:block>
-  <th:block th:if="${languages != null}"><nav th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav></th:block>
+  <th:block th:if="${page.choices.origins != null}"><nav th:replace="~{backoffice/parts :: choices('Source', ${page.choices.origins})}"></nav></th:block>
+  <th:block th:if="${page.choices.languages != null}"><nav th:replace="~{backoffice/parts :: choices('Language', ${page.choices.languages})}"></nav></th:block>
 </th:block>
 
 <!--/* The name of a card in a list. */-->

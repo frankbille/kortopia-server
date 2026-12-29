@@ -1,6 +1,6 @@
 # Architecture
 
-Kotlin, Spring Boot and plain SQL. One program, one database (PostgreSQL, or SQLite to get started) and one folder with pictures. Why it is like that is in [DECISIONS.md](DECISIONS.md).
+Kotlin, Spring Boot and Spring Data JPA. One program, one PostgreSQL database and one folder with pictures. Why it is like that is in [DECISIONS.md](DECISIONS.md).
 
 ```
 kortopia-sync (another repo) --- sync key ---> /ingest   \
@@ -12,17 +12,52 @@ the European Central Bank <--- once a day --- exchange rates
 
 | Package (`dk.frankbille.kortopia.server`) | What is in it |
 |---|---|
-| `catalog` | Sets and cards: delivering them, and giving them out. `Lines` and `Delivery` are what all deliveries share, and `DeliveryLog` remembers them |
-| `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
-| `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
-| `users` | Signing in, sessions, providers, sync keys. `Security` says who may do what, all in one place, and `Administration` is all that administrators can change |
-| `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `users` |
-| `rates` | Exchange rates: `RateFetcher` gets them, `judge` says which to believe, `RatesApi` gives them out |
-| `db` | The connection, and `Feeds`: how changes get their numbers |
-| `web` | Errors, limits on size, the log of requests, caching, and `remembered` for text from elsewhere that is kept |
-| the package itself | `Settings`, `Passwords`, `Housekeeping` |
+| `card`, `price`, `image` | Sets and cards, prices, and pictures: what is stored, and giving it out. `ImageStore` is the only code that touches files |
+| `delivery` | What all deliveries share: `DeliveryLineReader` reads the lines, `DeliveryService` checks and saves them, `DeliveryRecordService` remembers the delivery |
+| `card.delivery`, `price.delivery`, `image.delivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
+| `card.index` | What is inside a card's JSON and has to be searched or counted |
+| `price.statistics` | The totals of prices for each day |
+| `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
+| `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
+| `portfolio.value` | What each portfolio was worth on each day |
+| `housekeeping` | `HousekeepingService`: throws away what is no longer good for anything, and looks for work that was left |
+| `user` | The users, and who they are at the providers |
+| `session` | Who is signed in to the app and to the backoffice, and for how long a provider's group lets somebody in (`MembershipService`) |
+| `provider` | Signing in with OpenID Connect, and asking a provider again |
+| `signin`, `account`, `user.administration`, `synckey`, `maintenance` | The API for signing in, for a user's own things, and for administrators |
+| `security` | `SecurityConfiguration` says who may do what, all in one place |
+| `administration` | What everything an administrator does has in common: one at a time, and it is remembered |
+| `attemptlimit`, `password`, `key` | Limits on guessing, passwords, and random keys |
+| `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `provider` and `session` |
+| `rate` | Exchange rates: `ExchangeRateScheduler` says when to get them, `RateJudge` which to believe, `ExchangeRateController` gives them out |
+| `feed` | How changes get their numbers, and the cursors that phones have |
+| `database` | The connection, and what entities have in common |
+| `web` | Errors, limits on size, the log of requests, caching, answers as text, and `safeText` for text from elsewhere that is kept |
+| `settings`, `exceptions`, `validation` | What can be set, the errors, and checks of what is sent |
 
 `api/openapi.yaml` is the contract. The migrations explain the tables.
+
+## How the code is built
+
+**`synckey` is the example**: small, and it has one of nearly each. A feature has a package, and each class a file. What belongs to another feature is a package inside it, such as `price.delivery`: it uses `price`, and never the other way.
+
+| The name ends in | What it does |
+|---|---|
+| `Controller` | Takes the request and gives the answer. It only knows services |
+| `Service` | The rules, and the transactions |
+| `Repository` | Asks the database. `…BatchRepository` and `…StatisticsRepository` are the ones with SQL |
+| `Input`, `Response` | What the API takes and gives. `…Page` and `…Row` are the same for the backoffice |
+| no ending | An entity (a row in the database), or a small class for values that go together |
+
+- **The build holds the rules**: `ArchitectureTest` (layers, names, SQL, entities, circles between packages), `SourceLayoutTest` and ktlint. When one fails, the message says what to do instead, and which class shows how.
+- **Each error has a code in `ErrorCode` and an exception with a name**, at the bottom of the file that throws it. `ExceptionHandlers` makes the answers. What is sent is checked with annotations on the `Input`.
+- **Take the lock first, then load.** An entity that was loaded before is from before what one waited for. `FeedService.write` takes the lock and opens the transaction.
+- **Slow work comes before the transaction**, such as hashing a password or asking a provider. Where a method has both, it uses `TransactionOperations` for the part that writes.
+- **Don't mix SQL or `@Modifying` queries with loaded entities of the same rows** in one transaction: the entities don't hear of it, and may write the old values back.
+- An entity whose id the program makes extends `AssignedIdEntity`. Otherwise JPA asks for the row before each `INSERT`.
+- **A delivery makes no entities of cards and prices.** It reads small classes (`SELECT new …`) and writes with SQL, or the memory would be full after some ten thousand.
+- **Many ids go into a query with `anyOf(card.id, :ids)`** and not `IN`, which writes each of them into the statement: with thousands, that took longer than finding the rows. `AnyOfFunction` makes it. `IN` is fine for a few, such as languages.
+- A query in `@Query` is complete as it is written: Spring Data can't add a `Sort` to it (`PlainQueryEnhancerSelector` says why).
 
 ## How sync works
 
@@ -30,9 +65,11 @@ the European Central Bank <--- once a day --- exchange rates
 their last change in `rev`. A cursor is a place in that order, and "what changed" is the rows after it.
 
 - **A writer takes the row in `feed` first and keeps it until it commits.** So there is one writer at a time for each feed, and numbers become visible in order. With an ordinary sequence, change 8
-  could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `Feeds.write` or `Portfolio.write`.
+  could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `FeedService.write` or `PortfolioWriteService.write`.
 - **A reader asks for the last number first, and then for nothing newer than that.** Then it doesn't matter that it needs several queries.
-- The number is only raised if something was written (`Change.rev` was asked for).
+- The number is only raised if something was written (`Change.revision` was asked for).
+- **A portfolio's writer locks the user's row before it reads anything it decides on**, so no entity may be loaded before `PortfolioWriteService.write`. Who takes several locks takes them in this order: `feed`, the user, `portfolio_value_work`.
+- A sync is taken in by `PortfolioChangeIntakeService`: first in memory (`CopiesInRequest`), then each row is written once. A bad change is refused by itself.
 - A row has only its last change. A phone that was away for a year gets each card once, not every change.
 - **The epoch** is a random text in `server_state` and in every cursor. A new one makes all cursors useless, which is needed after a restore: the numbers then begin again from an earlier place, and would be
   given out a second time.
@@ -48,23 +85,24 @@ itself needs to search by has a column. The order of fields in the text must sta
 `portfolio_value` has a row for each user, source, currency and day. It is made from the copies and `price_point`, so it can always be made again. What was chosen, and why, is in
 [DECISIONS.md](DECISIONS.md#the-value-of-each-day).
 
-1. **Whoever changes something says which days it touches**, in the same transaction: `Values.changed`, `newDay` and `repriced` write the first day in `portfolio_value_work`. So nothing is
+1. **Whoever changes something says which days it touches**, in the same transaction: `PortfolioValueMarkService.markPortfolio`, `markNewDay` and `markCards` write the first day in `portfolio_value_work`. So nothing is
    forgotten if the server stops, and the migration does the same for the portfolios that were there before.
-2. **Then one thread works it out**, one user at a time, from that day to the newest delivery. Neither a phone nor a delivery waits for it. It holds no lock while it reads. If the user was marked
+2. **Then one thread works it out** (`PortfolioValueService` has it, `PortfolioValueCalculationService` does the work), one user at a time, from that day to the newest delivery. Neither a phone nor a delivery waits for it. It holds no lock while it reads. If the user was marked
    again meanwhile (`marks`), the result is thrown away and it begins again.
 3. **Only days that became another get a new `rev`**, so the phones hear of nothing else. A day is never removed, as the phones wouldn't hear of it.
 
 - Anything new that changes a copy or a price has to mark it too. Otherwise the days are wrong until something else touches them.
 - `portfolio_copy_past` has what a copy was before each change. When it came and went is in `portfolio_copy`.
+- **The points of each series are looked up over the primary key, one series at a time** (`SeriesPriceRepository`). With an ordinary list of series, the database can choose to go through all of `price_point`.
 - A delivery marks twice, also after its transaction: a card that was being added at that very moment wasn't in any portfolio the first time.
-- **When the rule for what a copy is worth changes**, such as with its condition: change `grade` and `worth` in `ValueCalculation.kt`, and add a migration with
+- **When the rule for what a copy is worth changes**, such as with its condition: change `findGrade` and `calculateWorth` in `CopyWorth.kt`, and add a migration with
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
 
 ## The totals of prices for each day
 
 `price_day` has a row for each source, currency, language and day: how many prices, what they add up to, and how they compare with the last day before that had any. `price_jump` has the prices that look like faults. Only the
-backoffice reads them, and the app hears nothing of it. `PriceDays` makes both. Why, and what the numbers mean, is in [DECISIONS.md](DECISIONS.md#pages-about-prices).
+backoffice reads them, and the app hears nothing of it. `price.statistics` makes both: `PriceDayService` says when, and `PriceDayCalculationService` works a day out. Why, and what the numbers mean, is in [DECISIONS.md](DECISIONS.md#pages-about-prices).
 
 1. **Whoever changes prices, or removes a card or brings it back, marks the days** in the same transaction, in `price_day_work`. So nothing is forgotten if the server stops.
 2. **Then one thread works each day out from all its prices**, the first day first. It never adds to what was there, so it doesn't matter in which order days come, or how often. If the day was marked again meanwhile (`marks`), the result is
@@ -74,7 +112,7 @@ backoffice reads them, and the app hears nothing of it. `PriceDays` makes both. 
 
 - After an update the days that are there already are filled in by themselves, in the same way. It rests after each day for as long as the day took. If the server is restarted, it goes on where it was.
 - **`price_point_day` is the index that lets one day be read** without the rest. Never ask `price_point` for something without a series or a day.
-- Anything new that changes a price or whether a card counts has to call `PriceDays.changed`. If it doesn't, the totals are wrong for up to a day.
+- Anything new that changes a price or whether a card counts has to call `PriceDayMarkService`. If it doesn't, the totals are wrong for up to a day.
 - **When a rule in it changes**, such as what looks like a fault: add a migration with `UPDATE price_day_work SET todo = TRUE, marks = marks + 1;`. Otherwise it takes a day before all days follow it.
 
 ## Backoffice pages
@@ -82,36 +120,40 @@ backoffice reads them, and the app hears nothing of it. `PriceDays` makes both. 
 Pages are made on the server with Thymeleaf (`templates/backoffice`), without JavaScript, with one style sheet of our own. How to add one, and how to test it, is written at `Backoffice` in the tests.
 
 - **A page never loads everything into memory, or holds up the app.** The database counts, and long lists are shown a page at a time (`Paging` and `pager.html`). Reading has no transaction.
-- **`price_point` is never gone through.** One day of it can be read, over the index `price_point_day`. Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
-- `last_delivery` says when each kind was last saved, also when nothing in it was new. `Deliveries` writes it.
-- What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
-- **What the pages about cards ask the database is in `Catalog`**, and nothing it counts is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
+- **`price_point` is never gone through.** One day of it can be read, over the index `price_point_day`. Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`OverviewPageService.countHistory`).
+- `last_delivery` says when each kind was last saved, also when nothing in it was new. `DeliveryRecordService` writes it.
+- What the overview calls wrong is in `ServerProblems`. Cards are delivered by hand now and then, so old cards aren't.
+- **The pages about cards are in `backoffice.card`, and those about what is missing in `backoffice.missing`.** What both show is in `backoffice`: `CatalogStatisticsService` (sets, with what there is of their cards), `CardRowService` (lines of cards)
+  and `PriceConditions` (the JPQL for "has a price" and "has had one"). Nothing that is counted is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
-- **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndex` writes it with the card, and compares all of it with the cards each time the server starts.
-  To change what is in it, change `CardIndex.index`: the next start does the rest, without a migration. Nothing the app gets comes from it.
-- Addresses are made in `To`, because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
-- **What the pages about prices ask is in `PriceTotals`** (the days, and which of them stand out) **and `PriceChanges`** (single cards). Two sources or currencies are never added together: a page shows one `Origin` at a time.
+- **Only the counting over all cards is SQL** (`CatalogStatisticsRepository`), and the lists are JPQL. The search is built with JPA's criteria (`CardSearchRepository`), as the number of words differs.
+  `HAS_HAD_PRICE` is `IN` and not `EXISTS` on purpose: with `EXISTS` the list of cards without a price took several times as long.
+- **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, and compares all of it with the cards each time the server starts.
+  To change what is in it, change `CardIndexService.indexCard`: the next start does the rest, without a migration. Nothing the app gets comes from it.
+- Addresses are made in `PageAddresses` (`to` on the pages), because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
+- **The days of the pages about prices are read by `PriceTotalsService`**, and which of them stand out is judged by `PriceDayRule`.
+  The first page uses them too, so they are in `backoffice`, as is `CardPriceService` for a single card. The largest changes and what looks like a fault are queries in `backoffice.price`. Two sources or currencies are never added together: a page shows one `Origin` at a time.
 - **Charts are SVG in the page**, drawn by `Chart` and shown with `chart.html`. The picture is stretched to the width, and the amounts and days are ordinary text beside it. The browser is told to use no style from the page itself, so what lines look like is in
   `style.css`, where they differ in more than colour. Days are joined only when they follow each other. Whoever uses a chart shows the numbers as text too.
 - In Thymeleaf, `th:replace` goes before `th:if` on the same tag. Put the condition on a `th:block` around it.
-- **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `Security.kt` for all of `/backoffice` is what guards them.
-- **What the pages about users ask is in `People`.** `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
-- **A page changes something only through `Administration`**, as the API does, and then sends the browser on (`Said`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
-  Something new to do is a function there that begins with `check` and `remember`, and a name in `Deed`.
-- **`DeliveryLog` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
+- **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `SecurityConfiguration` for all of `/backoffice` is what guards them.
+- **What the pages about users show is put together in `UserPageService`** (`backoffice.user`). It counts portfolios through `portfolio.copy` and `portfolio.change`, which only read. `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
+- **A page changes something only through the service that the API uses too**, and then sends the browser on (`Notice`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
+  The service calls `requireAdministrator` first and `recordAction` when it is done, and something new has a name in `AdministratorActionType`.
+- **`DeliveryRecordService` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
 - A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
 
 ## Exchange rates
 
 `exchange_rate` has a row for each day, with the rates as the app gets them. Why it is like this is in [DECISIONS.md](DECISIONS.md#exchange-rates).
 
-- **`RateFetcher` looks at the clock every 10 minutes, and asks only when a new day should be there**: after 16:15 in Frankfurt on a day the banks are open. If it isn't, it asks again after 1, 2, 4, 8 and then every 12 hours. So it is
+- **`ExchangeRateScheduler` looks at the clock every 10 minutes, and asks only when a new day should be there**: after 16:15 in Frankfurt on a day the banks are open. If it isn't, it asks again after 1, 2, 4, 8 and then every 12 hours. So it is
   mostly one request a day, and none on a weekend.
 - **The file has the last 90 days.** So the days when the server was off are filled in, and a day that the bank corrected comes again. After more than 90 days off, some days stay empty.
-- **`judge` is where strange answers stop.** The bank never changes a day once the next one is out. So only the newest day we have can be replaced, and a file that disagrees about an older one isn't used.
+- **`RateJudge` is where strange answers stop.** The bank never changes a day once the next one is out. So only the newest day we have can be replaced, and a file that disagrees about an older one isn't used.
   A day where a currency is missing, or a rate has moved more than 10%, waits until the next day says the same.
 - The rates touch nothing else. No price, value or portfolio is changed by them, and nobody waits for them.
-- `source` and `base` are the same for all rows, so they are in the code (`RatesApi`) and not in the table.
+- `source` and `base` are the same for all rows, so they are in the code (`ExchangeRatesResponse`) and not in the table.
 
 ## Room for what is coming
 
@@ -119,26 +161,26 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **The condition of a card**: every copy has one, as text, and what it was before is kept. Prices for each condition would be a new column in `price_series`.
 - **Trade mode**: a trade is one request to `/portfolio/sync`.
 - **More sources of prices**: `source` and `currency` are part of what a price is for.
-- **Other ways to sign in**: add to `users`; a session is the same however it began.
+- **Other ways to sign in**: add to `signin`; a session is the same however it began.
 
 ## Security
 
-- `Security.kt`: what isn't mentioned is refused. A sync key can only deliver. Every statement about a portfolio has `user_id = ?`, from the session and never from the request.
+- `SecurityConfiguration`: what isn't mentioned is refused. A sync key can only deliver. Every statement about a portfolio has `user_id = ?`, from the session and never from the request.
 - An administrator can't read a portfolio through the API. But they can give a user a new password and sign in as them, and whoever runs the server can read the database. Don't promise more than that.
-- **What not even an administrator can do is in `Administration` and `Users.whyNeeded`**: turn off or delete themselves, or remove the last administrator or the last one with a password. `Administration.check` lets one administrator act at a time, and looks
+- **What not even an administrator can do is in `UserAdministrationService` and `UserService.findReasonToKeep`**: turn off or delete themselves, or remove the last administrator or the last one with a password. `AdministrationService.requireAdministrator` lets one administrator act at a time, and looks
   again whether they still are one. It takes the lock on `server_state` before anything else; a delivery takes that on its feed. Don't take both in the other order, nor touch `app_user` before it.
-- **Text from elsewhere that is kept or shown to administrators goes through `remembered`**: it takes out keys, emails and what can't be seen, and has a longest length.
+- **Text from elsewhere that is kept or shown to administrators goes through `safeText`**: it takes out keys, emails and what can't be seen, and has a longest length.
 - Sessions and keys are random and stored as SHA-256. Passwords are Argon2id, at most two at a time because each takes 19 MB.
-- Limits on attempts are in memory (`Attempts`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
-- What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 256 MB for all its data, and
+- Limits on attempts are in memory (`AttemptLimitService`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
+- What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 224 MB for all its data, and
   stops if it runs out. Think of that when something new comes from outside.
 - What lasts needs the password again: a new password, a new way to sign in, deleting the user.
 - The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.
-- Providers: the steps, and what protects each of them, are described at `Providers`.
-- Groups: `Providers.judge` says what they mean, and `Membership` how long that lasts. Every request with a person's key asks `Membership.condition`.
-- **`Refreshes` asks the provider again while the app is in use**, beside the request. A refresh token is good for one use, so `take` lets one ask at a time, and the next token is saved before the answer is believed. Nothing is held while the provider
+- Providers: the steps, and what protects each of them, are described at `ProviderSignInService`.
+- Groups: `ProviderGroupService` says what they mean, and `MembershipService` how long that lasts. Every request with a person's key asks for it in `SessionRepository.findUsableSession`.
+- **`MembershipCheckService` asks the provider again while the app is in use**, beside the request. A refresh token is good for one use, so `SessionTokenService.takeToken` lets one ask at a time, and the next token is saved before the answer is believed. Nothing is held while the provider
   is asked: no transaction and no connection. `SealedTokens` says how the token is locked. When a session gets another key, `next_token_key` has to follow `next_hash` in every statement.
-- **The backoffice has rules of its own in `Security.kt`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
+- **The backoffice has rules of its own in `SecurityConfiguration`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
   being written for it. What changes something is a `POST` from a form with `th:action`, which gets the token by itself; a `GET` never changes anything.
 
 ## Development
@@ -147,16 +189,16 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 
 | Command | What it does |
 |---|---|
-| `./gradlew test` | All tests on SQLite |
-| `./gradlew testPostgres` | The same tests on PostgreSQL, in a container that comes and goes by itself |
+| `./gradlew test` | All tests, with a PostgreSQL in a container that comes and goes by itself |
+| `./gradlew testPostgres` | The same, by the name GitHub calls it |
 | `./gradlew test --tests '*Portfolio*'` | Some of them |
 | `./gradlew contractTest` | The tests that hold the API and the database still, on the program from this checkout |
 | `./gradlew contractTest -PcontractImage=ghcr.io/frankbille/kortopia-server:latest` | The same on a published image |
 | `./gradlew writeKeptAnswers` | Writes what they compare with again. `--tests '*Card*'` does it for some of them |
-| `./gradlew bootRun` | Starts the server, with the two `KORTOPIA_ADMIN_` variables set |
+| `./gradlew bootRun` | Starts the server, with a database and an administrator in the settings: see README |
 | `docker build -t ghcr.io/frankbille/kortopia-server:try .` | The image. `KORTOPIA_VERSION=try docker compose up -d` starts it |
 | `scripts/smoke.py http://localhost:8080` | Goes through a running server from outside |
-| `scripts/measure.py postgres ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data, or with `sqlite` |
+| `scripts/measure.py ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data |
 
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
 written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`). **No test uses the internet**: fetching exchange rates is turned off for all of them in `src/test/resources/config`, and those that are about it have a source of their own (`FakeBank`).
@@ -175,7 +217,7 @@ They get the finished program, start it with settings, a PostgreSQL and a data f
 When one fails, the message says which line of which file is another. If the change is meant, write the files again, read the difference, and explain it in the pull request.
 A new migration has to be written into `kept/database.txt` in the same way, and is held from then on.
 
-GitHub (`.github/workflows/build.yml`) runs all tests on both databases and the contract tests, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
+GitHub (`.github/workflows/build.yml`) runs all tests and the contract tests, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
 images that were tried are then published. Pull requests do everything but publish.
 
 After a push to `main`, the job `deploy` asks Coolify to start the new `latest`, and waits until `/api/v1/server` has this commit in `version`. A newer commit is fine too. One push to `main` is finished before
@@ -185,13 +227,12 @@ the next one starts, so they can't overtake each other, and an old run that is s
 
 ## Pitfalls
 
-- **SQL has to work on both databases.** `testPostgres` finds what SQLite accepts and PostgreSQL doesn't, such as names that are reserved. Lists go in with `db.among` and `db.list`.
-- **SQLite lets one writer in at a time.** Reading needs no transaction, and must not have one: it would wait for the writer. A write transaction must never wait for the network or for an upload.
-- `batchUpdate` on PostgreSQL turns many inserts into one, so the same key can't be in a batch twice.
+- **A write transaction must never wait for the network or for an upload.** Others wait for what it has locked.
+- `batchUpdate` turns many inserts into one, so the same key can't be in a batch twice.
 - Give the types to `batchUpdate` when a value may be null. Otherwise the driver asks the database for each one.
 - **Settings as environment variables**: a dash becomes an underscore, except in what comes after a provider's name, which has none: `KORTOPIA_OIDC_MAIN_CLIENTID`.
 - A card id can have a `%` in it, so `%25` in an address is allowed. An id must never be part of a file's name.
-- A migration that has been released is never edited. Add a new one, with SQL for both databases.
+- A migration that has been released is never edited. Add a new one. The first ones say that they are for SQLite too: that is history.
 - **Two pull requests that are open at the same time need different numbers for their migrations**, and may be merged in any order. So Flyway also runs one with a lower number than the last (`out-of-order`), and a migration
   may only need those that are on `main` already.
   But an image that has the higher number and not the lower one then doesn't start on that database (`Detected applied migration not resolved locally`), so going back is harder. If it can still be changed, give the one that comes last the highest number.
