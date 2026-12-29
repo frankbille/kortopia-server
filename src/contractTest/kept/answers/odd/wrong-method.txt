@@ -1,0 +1,12 @@
+DELETE /api/v1/cards/en/moss1-001
+
+405
+allow: GET
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 405,
+  "code": "method_not_allowed",
+  "detail": "Not possible with this method"
+}

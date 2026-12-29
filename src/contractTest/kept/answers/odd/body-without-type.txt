@@ -1,0 +1,12 @@
+POST /api/v1/cards/lookup
+
+415
+accept: application/json, application/*+json
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 415,
+  "code": "invalid",
+  "detail": "The request doesn't follow the contract"
+}

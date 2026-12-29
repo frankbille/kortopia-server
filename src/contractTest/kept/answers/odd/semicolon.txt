@@ -1,0 +1,12 @@
+GET /api/v1/cards/en/moss1-001;a=b
+
+401
+cache-control: no-store
+content-type: application/problem+json
+www-authenticate: Bearer
+
+{
+  "status": 401,
+  "code": "not_signed_in",
+  "detail": "Sign in first"
+}

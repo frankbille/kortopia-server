@@ -1,0 +1,15 @@
+GET /api/v1/sets/en/fern1
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "set": {
+    "id": "en/fern1",
+    "language": "en",
+    "name": "Fern \"Gully\" & Sons"
+  },
+  "cards": []
+}
