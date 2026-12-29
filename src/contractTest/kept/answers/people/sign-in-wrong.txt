@@ -1,0 +1,11 @@
+POST /api/v1/auth/sign-in
+
+401
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 401,
+  "code": "wrong_login",
+  "detail": "The username or the password is wrong"
+}

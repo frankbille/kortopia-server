@@ -1,0 +1,14 @@
+PATCH /api/v1/admin/users/<an id>
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "id": "<an id>",
+  "username": "birk",
+  "administrator": false,
+  "disabled": false,
+  "hasPassword": false,
+  "createdAt": <now>
+}

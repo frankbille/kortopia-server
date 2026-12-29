@@ -1,0 +1,15 @@
+POST /api/v1/admin/users
+
+201
+cache-control: no-store
+content-type: application/json
+
+{
+  "id": "<an id>",
+  "username": "Ulrikke",
+  "email": "Ulrikke@example.org",
+  "administrator": true,
+  "disabled": false,
+  "hasPassword": true,
+  "createdAt": <now>
+}

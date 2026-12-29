@@ -1,0 +1,18 @@
+POST /api/v1/auth/sign-up
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "key": "<a new key that begins with kps_>",
+  "expiresAt": <now + 180 days>,
+  "user": {
+    "id": "<an id>",
+    "username": "hedda",
+    "email": "Hedda@example.org",
+    "administrator": false,
+    "hasPassword": true,
+    "identities": []
+  }
+}

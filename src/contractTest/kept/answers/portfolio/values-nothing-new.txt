@@ -1,0 +1,11 @@
+GET /api/v1/portfolio/values?cursor=<epoch>.<Asrun's values>.3.
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Asrun's values>.3.",
+  "more": false,
+  "days": []
+}

@@ -1,0 +1,32 @@
+GET /api/v1/portfolio/values?limit=2
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Asrun's values>.1.19885.cardmarket.EUR",
+  "more": true,
+  "days": [
+    {
+      "day": "2024-06-10",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 375,
+      "copies": 4,
+      "unpriced": 1,
+      "olderPrice": 0
+    },
+    {
+      "day": "2024-06-11",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 765,
+      "copies": 6,
+      "unpriced": 1,
+      "olderPrice": 0,
+      "fromPrices": 75,
+      "fromCards": 315
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+POST /api/v1/portfolio/sync
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Elna's portfolio>.3.",
+  "more": false,
+  "refused": [],
+  "copies": [],
+  "removed": []
+}

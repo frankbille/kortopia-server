@@ -1,0 +1,11 @@
+POST /api/v1/admin/sync-keys
+
+201
+cache-control: no-store
+content-type: application/json
+
+{
+  "id": "<an id>",
+  "name": "Fern delivery",
+  "key": "<a new key that begins with kpk_>"
+}

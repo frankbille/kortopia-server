@@ -38,6 +38,27 @@ class KeptAnswers {
         answer: Answer,
     ) {
         checkWhatEveryAnswerHas(answer)
+        write(name, answer)
+    }
+
+    /**
+     * For a request that is refused before it gets as far as the rules for who may do what, such as one that is
+     * too large. Such an answer has none of the headers that the others have.
+     */
+    fun compareRefusedAtOnce(
+        name: String,
+        answer: Answer,
+    ) {
+        for (header in ON_EVERY_ANSWER.keys) {
+            assertThat(answer.header(header)).describedAs("$header in $answer").isNull()
+        }
+        write(name, answer)
+    }
+
+    private fun write(
+        name: String,
+        answer: Answer,
+    ) {
         KeptFile("answers/$name").compare(
             buildString {
                 appendLine(disguise.hide(answer.request))

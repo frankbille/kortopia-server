@@ -1,0 +1,11 @@
+DELETE /api/v1/admin/users/<an id>
+
+409
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 409,
+  "code": "yourself",
+  "detail": "You can't delete yourself"
+}

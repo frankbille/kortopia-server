@@ -1,0 +1,34 @@
+GET /api/v1/me/sessions
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "sessions": [
+    {
+      "id": "<an id>",
+      "device": "eja's phone",
+      "signedInAt": <now>,
+      "lastUsedAt": <now>,
+      "expiresAt": <now + 180 days>,
+      "current": true
+    },
+    {
+      "id": "<an id>",
+      "device": "Old tablet",
+      "signedInAt": 1717000000000,
+      "lastUsedAt": 1718000000000,
+      "expiresAt": <now + 180 days>,
+      "current": false
+    },
+    {
+      "id": "<an id>",
+      "device": "New tablet",
+      "signedInAt": 1717500000000,
+      "lastUsedAt": 1717600000000,
+      "expiresAt": <now + 180 days>,
+      "current": false
+    }
+  ]
+}

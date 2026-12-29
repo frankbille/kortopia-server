@@ -1,0 +1,17 @@
+1 keeper api USER_MADE Unna
+2 keeper api EMAIL_SET Unna
+3 keeper api EMAIL_SET Unna
+4 keeper api PASSWORD_SET Unna
+5 keeper api USER_TURNED_OFF Unna
+6 keeper api USER_TURNED_ON Unna
+7 keeper api MADE_ADMINISTRATOR Unna
+8 keeper api NO_LONGER_ADMINISTRATOR Unna
+9 keeper api PROVIDERS_FORGOTTEN Unna
+10 keeper api USER_DELETED Unna
+11 keeper api KEY_MADE Moss delivery
+12 keeper api KEY_WITHDRAWN Moss delivery
+13 keeper api FETCH_AGAIN null
+14 keeper api USER_MADE Vigga
+15 keeper api MADE_ADMINISTRATOR Vigga
+16 Vigga api USER_MADE ylva
+17 Vigga api MADE_ADMINISTRATOR ylva

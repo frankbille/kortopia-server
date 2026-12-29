@@ -1,0 +1,6 @@
+POST /api/v1/auth/sign-out
+
+204
+cache-control: no-store
+
+(empty)

@@ -1,0 +1,19 @@
+POST /api/v1/portfolio/sync
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Nille's portfolio>.1.",
+  "more": false,
+  "refused": [
+    {
+      "id": "00000000-0000-1000-9000-000000000001",
+      "code": "invalid",
+      "detail": "version has a character that can't be saved"
+    }
+  ],
+  "copies": [],
+  "removed": []
+}
