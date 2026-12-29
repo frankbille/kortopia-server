@@ -97,6 +97,8 @@ All are environment variables. The server refuses to start if something is missi
 | `KORTOPIA_DATA_DIR` | `/data` in the image | The pictures, and SQLite's database |
 | `KORTOPIA_PUBLIC_CATALOG` | `false` | `true`: anybody can read cards, prices and pictures without signing in. They are other people's: think before you hand them out |
 | `KORTOPIA_SIGN_UP` | `false` | `true`: anybody can make a user. It then also tells whether a username is taken |
+| `KORTOPIA_EXCHANGE_RATES` | `true` | `false`: fetch no exchange rates. Otherwise the server gets them from the European Central Bank once every working day, see below |
+| `KORTOPIA_EXCHANGE_RATES_URL` | the bank's file | Another address with a file of the same kind, for trying things out |
 | `KORTOPIA_TRUST_PROXY` | `false` | `true` behind a proxy, and **only** then: it says who is asking, which limits how often one address can try to sign in |
 | `KORTOPIA_SESSION_DAYS` | `180` | How long a device stays signed in without being used |
 | `KORTOPIA_PUBLIC_URL` | none | The server's https address. Needed for signing in with a provider |
@@ -110,6 +112,10 @@ All are environment variables. The server refuses to start if something is missi
 
 For more providers, add variables with another word than `MAIN`. At the provider, register the address
 `https://<your server>/api/v1/auth/oidc/main/callback`, with the same word in small letters.
+
+**Exchange rates** are the only thing the server fetches from the internet by itself, apart from signing in with a provider. It asks `www.ecb.europa.eu` for one public file, and sends nothing about
+the server, its users or their cards. If it doesn't work, everything else goes on, the last rates stay, and the log says so. What was fetched is still given to the app when it is turned off.
+In Coolify, add `KORTOPIA_EXCHANGE_RATES` with `false` to the environment variables; a service made from an older compose file needs the line from [docker-compose.coolify.yml](docker-compose.coolify.yml) too.
 
 Tags of the image: `latest` is the newest on `main`, `sha-<12 characters>` is one exact version and never moves, and `1.2.3` is a release.
 

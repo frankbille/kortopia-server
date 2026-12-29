@@ -75,6 +75,7 @@ jobs:
         env:
           KORTOPIA_VERSION: try
           KORTOPIA_ADMIN_USERNAME: keeper
+          KORTOPIA_EXCHANGE_RATES: "false" # nothing here asks the bank
         run: |
           export KORTOPIA_DB_PASSWORD=$(openssl rand -hex 24) KORTOPIA_ADMIN_PASSWORD=$(openssl rand -hex 24)
           docker compose up --detach --wait --pull missing

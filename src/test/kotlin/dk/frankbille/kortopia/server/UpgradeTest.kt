@@ -7,6 +7,8 @@ import dk.frankbille.kortopia.server.catalog.prices
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
+import dk.frankbille.kortopia.server.rates.FakeBank
+import dk.frankbille.kortopia.server.rates.RateFetcher
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
 import org.flywaydb.core.Flyway
@@ -74,6 +76,52 @@ class UpgradeTest {
             )
             assertThat(values(bo).last()).isEqualTo(tuple(day(1), 1300L, 1, 0, 100L, 0L))
         }
+    }
+
+    @Test
+    fun `a database from the version before gets exchange rates, and nothing else changes`(): Unit = FakeBank().use { bank ->
+        lateinit var before: Map<String, List<String>>
+        val server = Server(
+            "--kortopia.exchange-rates=true", "--kortopia.exchange-rates-url=${bank.url}",
+            prepare = { database ->
+                fillVersionTwo(database)
+                before = everything(JdbcTemplate(database))
+            },
+        )
+        server.use {
+            server.settled()
+            assertThat(everything(server.db.jdbc)).isEqualTo(before)
+            assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "session", "identity", "oidc_attempt", "sync_key")
+
+            val anna = server.signedIn("anna")
+            assertThat(anna.get("/rates")["code"].asString()).isEqualTo("no_rates")
+            assertThat(values(anna)).containsExactly(tuple(day(0), 1340L, 2, 0, null, null))
+
+            bank.publish("2030-06-14")
+            server.bean<RateFetcher>().run()
+            assertThat(anna.get("/rates")["day"].asString()).isEqualTo("2030-06-14")
+        }
+    }
+
+    /** Every table that was there before. */
+    private fun everything(jdbc: JdbcTemplate) = listOf(
+        "server_state", "feed", "card_set", "card", "card_image", "price_series", "price_point", "price_source", "app_user", "session", "identity",
+        "oidc_attempt", "sync_key", "portfolio_copy", "portfolio_change", "portfolio_value", "portfolio_value_work", "portfolio_copy_past",
+    ).associateWith { table -> jdbc.queryForList("SELECT * FROM $table").map { it.toString() }.sorted() }
+
+    /** As the version before leaves it, with the value of a day worked out already. */
+    private fun fillVersionTwo(database: DataSource) {
+        fillVersionOne(database)
+        Flyway.configure().dataSource(database).target("2").load().migrate()
+        val jdbc = JdbcTemplate(database)
+        fun insert(table: String, vararg values: Any?) {
+            jdbc.update("INSERT INTO $table VALUES (${values.joinToString { "?" }})", *values)
+        }
+        insert("server_state", 1, "made-up-epoch")
+        insert("portfolio_value", "id-anna", "cardmarket", "EUR", newest, 1340, 2, 0, 0, null, null, 1)
+        insert("portfolio_copy_past", "id-anna", FIRST, noon(-5), "reverse", "")
+        insert("portfolio_change", "id-anna", "00000000-0000-4000-8000-000000000009", noon(0))
+        jdbc.update("UPDATE portfolio_value_work SET from_day = NULL, rev = 1")
     }
 
     private fun values(client: Client): List<org.assertj.core.groups.Tuple> {

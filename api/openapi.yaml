@@ -22,6 +22,7 @@ tags:
   - name: Me
   - name: Cards
   - name: Prices
+  - name: Exchange rates
   - name: Images
   - name: Portfolio
   - name: Delivery
@@ -399,6 +400,51 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "404": { $ref: "#/components/responses/Problem" }
 
+  # Exchange rates ----------------------------------------------------------------------------------------------------
+  /rates:
+    get:
+      tags: [Exchange rates]
+      operationId: getRates
+      summary: The latest exchange rates, and which day they are from
+      description: |
+        What one euro is worth. The server converts nothing: amounts stay in the currency they came in, and what is shown is up to the app.
+        To convert an amount, divide it by the rate of its own currency and multiply it by that of the other.
+
+        `404 no_rates`: the server has no rates yet, or has been set not to fetch any. Show the amounts in their own currency.
+      parameters:
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: The rates
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Rates" } } }
+        "304": { description: "Nothing changed" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /rates/history:
+    get:
+      tags: [Exchange rates]
+      operationId: getRateHistory
+      summary: The exchange rates of each day, for showing what something was worth on an earlier day
+      description: |
+        There are no rates for weekends and some holidays: use those of the last day before. Nothing is made up, so `days` may be empty.
+
+        Only the newest day can still be corrected. So ask from the newest day you have, and replace it with what comes.
+      parameters:
+        - { name: from, in: query, description: "The first day. All there are if left out", schema: { $ref: "#/components/schemas/Day" } }
+        - { name: to, in: query, description: "The last day. The newest if left out", schema: { $ref: "#/components/schemas/Day" } }
+        - { $ref: "#/components/parameters/IfNoneMatch" }
+      responses:
+        "200":
+          description: The days in order, the oldest first
+          headers: { ETag: { $ref: "#/components/headers/ETag" } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/RateHistory" } } }
+        "304": { description: "Nothing changed" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+
   # Images ------------------------------------------------------------------------------------------------------------
   /images/{language}/{card}/{size}:
     get:
@@ -740,7 +786,7 @@ components:
         apiVersion: { type: integer }
         version: { type: string, description: "Of the server's code" }
         signUp: { type: boolean, description: "Can people make a user for themselves?" }
-        publicCatalog: { type: boolean, description: "Can cards, prices and pictures be read without signing in?" }
+        publicCatalog: { type: boolean, description: "Can cards, prices, exchange rates and pictures be read without signing in?" }
         providers:
           type: array
           description: To sign in with, besides a password
@@ -939,6 +985,35 @@ components:
           type: array
           items: { $ref: "#/components/schemas/PriceSource" }
         prices: { type: array, items: { $ref: "#/components/schemas/Price" } }
+    Rates:
+      type: object
+      required: [day, base, source, rates]
+      properties:
+        day: { $ref: "#/components/schemas/Day" }
+        base: { $ref: "#/components/schemas/RateBase" }
+        source: { $ref: "#/components/schemas/RateSource" }
+        rates: { $ref: "#/components/schemas/RatesByCurrency" }
+    RateHistory:
+      type: object
+      required: [base, source, days]
+      properties:
+        base: { $ref: "#/components/schemas/RateBase" }
+        source: { $ref: "#/components/schemas/RateSource" }
+        days: { type: array, items: { $ref: "#/components/schemas/RateDay" } }
+    RateDay:
+      type: object
+      required: [day, rates]
+      properties:
+        day: { $ref: "#/components/schemas/Day" }
+        rates: { $ref: "#/components/schemas/RatesByCurrency" }
+    RateBase: { type: string, description: "The currency that all rates are for one of", examples: [EUR] }
+    RateSource: { type: string, description: "Whose rates they are. `ecb`: the European Central Bank, which has to be named where they are shown", examples: [ecb] }
+    RatesByCurrency:
+      type: object
+      description: |
+        How much of each currency one of `base` is worth. `EUR` (always 1), `DKK` and `USD` are always there, and more may come. One can also go away, as when a country gets the euro.
+      additionalProperties: { type: number, exclusiveMinimum: 0 }
+      examples: [{ DKK: 7.5012, EUR: 1, USD: 1.25 }]
     PriceHistory:
       type: object
       required: [card, series]
