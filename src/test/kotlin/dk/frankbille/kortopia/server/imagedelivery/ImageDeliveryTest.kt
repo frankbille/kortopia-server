@@ -1,5 +1,9 @@
 package dk.frankbille.kortopia.server.imagedelivery
 
+import dk.frankbille.kortopia.server.Answer
+import dk.frankbille.kortopia.server.Client
+import dk.frankbille.kortopia.server.Contract
+import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.counts
@@ -11,12 +15,8 @@ import dk.frankbille.kortopia.server.fixture.removed
 import dk.frankbille.kortopia.server.fixture.saved
 import dk.frankbille.kortopia.server.fixture.set
 import dk.frankbille.kortopia.server.fixture.sets
-import dk.frankbille.kortopia.server.Answer
-import dk.frankbille.kortopia.server.Client
-import dk.frankbille.kortopia.server.Contract
-import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.web.sha256
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
+import dk.frankbille.kortopia.server.web.sha256
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -45,12 +45,24 @@ class ImageDeliveryTest {
         sync.cards(card("en/mh-1"), card("en/mh-2"), card("en/odd-%3F", "en/odd"))
     }
 
-    private fun images(card: String = "en/mh-1") = user.get("/cards/$card")["images"]
+    private fun findImages(card: String = "en/mh-1") = user.get("/cards/$card")["images"]
 
-    private fun stored(): List<String> =
-        if (!Files.exists(folder)) emptyList() else Files.walk(folder).use { all -> all.filter(Files::isRegularFile).map { it.name }.toList() }
+    private fun findStoredFiles(): List<String> =
+        if (!Files.exists(folder)) {
+            emptyList()
+        } else {
+            Files.walk(folder).use { all ->
+                all.filter(Files::isRegularFile).map { it.name }.toList()
+            }
+        }
 
-    private fun fetch(size: String, card: String = "en/mh-1"): Answer = user.get("/images/$card/$size").also { assertThat(it.status).isEqualTo(200) }
+    private fun fetch(
+        size: String,
+        card: String = "en/mh-1",
+    ): Answer =
+        user.get("/images/$card/$size").also {
+            assertThat(it.status).isEqualTo(200)
+        }
 
     @Test
     fun `makes a small picture of a large one`() {
@@ -64,10 +76,14 @@ class ImageDeliveryTest {
         assertThat(small.headers.firstValue("Content-Type")).contains("image/jpeg")
         assertThat(read(small.bytes).width).isEqualTo(240)
         assertThat(read(small.bytes).height).isEqualTo(330)
-        assertThat(images().get("large").asString()).isEqualTo(sha256(large).take(16))
-        assertThat(images().get("small").asString()).isEqualTo(sha256(small.bytes).take(16))
-        assertThat(stored()).containsExactlyInAnyOrder(sha256(large), sha256(small.bytes))
-        assertThat(user.get("/changes/cards")["cards"].values().single { it["id"].asString() == "en/mh-1" }["images"]).isEqualTo(images())
+        assertThat(findImages().get("large").asString()).isEqualTo(sha256(large).take(16))
+        assertThat(findImages().get("small").asString()).isEqualTo(sha256(small.bytes).take(16))
+        assertThat(findStoredFiles()).containsExactlyInAnyOrder(sha256(large), sha256(small.bytes))
+        assertThat(
+            user.get("/changes/cards")["cards"].values().single {
+                it["id"].asString() == "en/mh-1"
+            }["images"],
+        ).isEqualTo(findImages())
     }
 
     @Test
@@ -124,7 +140,7 @@ class ImageDeliveryTest {
         val other = picture(300, 400, colour = Color.RED)
         assertThat(sync.images("large:en/mh-1" to other).saved().counts()).containsExactly(0, 1, 0, 0)
         assertThat(fetch("small").bytes).isEqualTo(small)
-        assertThat(stored()).containsExactlyInAnyOrder(sha256(large), sha256(other), sha256(small))
+        assertThat(findStoredFiles()).containsExactlyInAnyOrder(sha256(large), sha256(other), sha256(small))
     }
 
     @Test
@@ -135,22 +151,26 @@ class ImageDeliveryTest {
 
         sync.images("large:en/mh-1" to large).saved()
         assertThat(sha256(fetch("small").bytes)).isNotEqualTo(made)
-        assertThat(stored()).hasSize(2).doesNotContain(made)
+        assertThat(findStoredFiles()).hasSize(2).doesNotContain(made)
 
         val small = picture(150, 200, "jpg", Color.GREEN)
         assertThat(sync.images("small:en/mh-1" to small).saved().counts()).containsExactly(0, 1, 0, 0)
-        assertThat(stored()).containsExactlyInAnyOrder(sha256(large), sha256(small))
+        assertThat(findStoredFiles()).containsExactlyInAnyOrder(sha256(large), sha256(small))
         val listed = sync.get("/ingest/images")
-        listed.text.lines().filter { it.isNotEmpty() }.forEach { Contract.checkLine("ImageLine", it) }
-        assertThat(listed.lines.map { listOf(it["size"].asString(), it["sha256"].asString(), it["derived"].asString()) })
-            .containsExactly(listOf("large", sha256(large), "false"), listOf("small", sha256(small), "false"))
+        listed.text
+            .lines()
+            .filter { it.isNotEmpty() }
+            .forEach { Contract.checkLine("ImageLine", it) }
+        assertThat(
+            listed.lines.map { listOf(it["size"].asString(), it["sha256"].asString(), it["derived"].asString()) },
+        ).containsExactly(listOf("large", sha256(large), "false"), listOf("small", sha256(small), "false"))
     }
 
     @Test
     fun `a file that two cards share stays as long as one of them has it`() {
         val shared = picture(200, 280)
         sync.images("large:en/mh-1" to shared, "large:en/mh-2" to shared).saved()
-        assertThat(stored()).hasSize(2)
+        assertThat(findStoredFiles()).hasSize(2)
 
         sync.images("large:en/mh-1" to picture(200, 280, colour = Color.RED)).saved()
 
@@ -160,13 +180,13 @@ class ImageDeliveryTest {
     @Test
     fun `a picture is kept for good by its version, and otherwise checked each time`() {
         sync.images("large:en/mh-1" to picture(300, 400)).saved()
-        val version = images().get("large").asString()
+        val version = findImages().get("large").asString()
 
-        fun caching(query: String) = user.get("/images/en/mh-1/large$query").headers.allValues("Cache-Control")
+        fun findCacheControl(query: String) = user.get("/images/en/mh-1/large$query").headers.allValues("Cache-Control")
 
-        assertThat(caching("?v=$version")).containsExactly("private, max-age=31536000, immutable")
-        assertThat(caching("?v=0000000000000000")).containsExactly("private, no-cache")
-        assertThat(caching("")).containsExactly("private, no-cache")
+        assertThat(findCacheControl("?v=$version")).containsExactly("private, max-age=31536000, immutable")
+        assertThat(findCacheControl("?v=0000000000000000")).containsExactly("private, no-cache")
+        assertThat(findCacheControl("")).containsExactly("private, no-cache")
         val etag = fetch("large").headers.firstValue("ETag").get()
         val again = user.get("/images/en/mh-1/large", "If-None-Match" to etag)
         assertThat(again.status).isEqualTo(304)
@@ -196,7 +216,11 @@ class ImageDeliveryTest {
 
     @Test
     fun `reads JPEG and both kinds of WebP`() {
-        for ((content, type) in listOf(LOSSY to "image/webp", LOSSLESS to "image/webp", picture(48, 64, "jpg") to "image/jpeg")) {
+        for ((content, type) in listOf(
+            LOSSY to "image/webp",
+            LOSSLESS to "image/webp",
+            picture(48, 64, "jpg") to "image/jpeg",
+        )) {
             sync.images("large:en/mh-1" to content).saved()
 
             assertThat(fetch("large").headers.firstValue("Content-Type")).contains(type)
@@ -208,19 +232,20 @@ class ImageDeliveryTest {
     fun `refuses what isn't a whole picture of a sensible size`() {
         val png = picture(300, 400)
         val jpeg = picture(300, 400, "jpg")
-        val wrong = listOf(
-            "text".toByteArray() to "not_an_image",
-            ByteArray(0) to "not_an_image",
-            picture(300, 400, "gif") to "not_an_image",
-            png.copyOf(png.size / 2) to "not_an_image",
-            jpeg.copyOf(jpeg.size / 2) to "not_an_image",
-            LOSSY.copyOf(LOSSY.size / 2) to "not_an_image",
-            LOSSLESS.copyOf(LOSSLESS.size / 2) to "not_an_image",
-            pngSaying(60_000, 60_000) to "invalid",
-            pngSaying(3001, 20) to "invalid",
-            picture(15, 100) to "invalid",
-            webpSaying(16_000, 16_000) to "invalid",
-        )
+        val wrong =
+            listOf(
+                "text".toByteArray() to "not_an_image",
+                ByteArray(0) to "not_an_image",
+                picture(300, 400, "gif") to "not_an_image",
+                png.copyOf(png.size / 2) to "not_an_image",
+                jpeg.copyOf(jpeg.size / 2) to "not_an_image",
+                LOSSY.copyOf(LOSSY.size / 2) to "not_an_image",
+                LOSSLESS.copyOf(LOSSLESS.size / 2) to "not_an_image",
+                drawPngSaying(60_000, 60_000) to "invalid",
+                drawPngSaying(3001, 20) to "invalid",
+                picture(15, 100) to "invalid",
+                buildWebpSaying(16_000, 16_000) to "invalid",
+            )
 
         for ((content, code) in wrong) {
             val answer = sync.images("large:en/mh-1" to content)
@@ -228,8 +253,8 @@ class ImageDeliveryTest {
             assertThat(answer.status).describedAs("$code ${content.size}").isEqualTo(422)
             assertThat(answer.refusals()).describedAs("${content.size}").containsExactly(1 to code)
         }
-        assertThat(stored()).isEmpty()
-        assertThat(images().size()).isZero()
+        assertThat(findStoredFiles()).isEmpty()
+        assertThat(findImages().size()).isZero()
     }
 
     @Test
@@ -237,7 +262,16 @@ class ImageDeliveryTest {
         val png = picture(300, 400)
         val good = (1..70).map { card("en/mh-1$it", "en/mh") }
         sync.cards(*good.toTypedArray())
-        val wrong = listOf("large:en/../../x", "medium:en/mh-1", "en/mh-1", "large:", "../../x", "large:en/nothing", "large:en/mh-11")
+        val wrong =
+            listOf(
+                "large:en/../../x",
+                "medium:en/mh-1",
+                "en/mh-1",
+                "large:",
+                "../../x",
+                "large:en/nothing",
+                "large:en/mh-11",
+            )
 
         val answer = sync.images(*(good.map { "large:${it["id"]}" to png } + wrong.map { it to png }).toTypedArray())
 
@@ -246,23 +280,26 @@ class ImageDeliveryTest {
         assertThat(answer.refusals().map { it.second })
             .containsExactly("invalid", "invalid", "invalid", "invalid", "invalid", "unknown_card", "duplicate")
         assertThat(answer.refusals().map { it.first }).containsExactly(71, 72, 73, 74, 75, 76, 77)
-        assertThat(stored()).hasSize(2).allMatch { it.matches(Regex("[0-9a-f]{64}")) }
+        assertThat(findStoredFiles()).hasSize(2).allMatch { it.matches(Regex("[0-9a-f]{64}")) }
     }
 
     @Test
     fun `saves nothing and leaves no file when the delivery is refused`() {
         val before = picture(300, 400)
         sync.images("large:en/mh-1" to before).saved()
-        val files = stored()
+        val files = findStoredFiles()
 
-        val answer = sync.images(
-            "large:en/mh-1" to picture(300, 400, colour = Color.RED), "large:en/mh-2" to "x".toByteArray(), query = "?strict=true",
-        )
+        val answer =
+            sync.images(
+                "large:en/mh-1" to picture(300, 400, colour = Color.RED),
+                "large:en/mh-2" to "x".toByteArray(),
+                query = "?strict=true",
+            )
 
         assertThat(answer.status).isEqualTo(422)
         assertThat(answer["code"].asString()).isEqualTo("strict")
         assertThat(answer.counts()).containsExactly(0, 1, 0, 0)
-        assertThat(stored()).containsExactlyInAnyOrderElementsOf(files)
+        assertThat(findStoredFiles()).containsExactlyInAnyOrderElementsOf(files)
         assertThat(fetch("large").bytes).isEqualTo(before)
     }
 
@@ -277,47 +314,84 @@ class ImageDeliveryTest {
     }
 
     /** A PNG of a few bytes that says it is huge. */
-    private fun pngSaying(width: Int, height: Int): ByteArray {
+    private fun drawPngSaying(
+        width: Int,
+        height: Int,
+    ): ByteArray {
         val out = ByteArrayOutputStream()
         out.write(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
-        fun chunk(type: String, data: ByteArray) {
+
+        fun writeChunk(
+            type: String,
+            data: ByteArray,
+        ) {
             val content = type.toByteArray() + data
             out.write(ByteBuffer.allocate(4).putInt(data.size).array())
             out.write(content)
             out.write(ByteBuffer.allocate(4).putInt(CRC32().apply { update(content) }.value.toInt()).array())
         }
-        chunk("IHDR", ByteBuffer.allocate(13).putInt(width).putInt(height).put(8).put(2).put(0).put(0).put(0).array())
-        chunk("IDAT", ByteArrayOutputStream().also { DeflaterOutputStream(it).use { z -> z.write(ByteArray(100)) } }.toByteArray())
-        chunk("IEND", ByteArray(0))
+        writeChunk(
+            "IHDR",
+            ByteBuffer
+                .allocate(13)
+                .putInt(width)
+                .putInt(height)
+                .put(8)
+                .put(2)
+                .put(0)
+                .put(0)
+                .put(0)
+                .array(),
+        )
+        writeChunk(
+            "IDAT",
+            ByteArrayOutputStream()
+                .also {
+                    DeflaterOutputStream(it).use { z ->
+                        z.write(ByteArray(100))
+                    }
+                }.toByteArray(),
+        )
+        writeChunk("IEND", ByteArray(0))
         return out.toByteArray()
     }
 
     /** A WebP that says it is small at the start, and holds a picture that says it is huge. */
-    private fun webpSaying(width: Int, height: Int): ByteArray {
-        fun little(value: Int, bytes: Int) = ByteArray(bytes) { (value shr (8 * it)).toByte() }
+    private fun buildWebpSaying(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        fun toLittleEndian(
+            value: Int,
+            bytes: Int,
+        ) = ByteArray(bytes) { (value shr (8 * it)).toByte() }
         val inner = LOSSY.copyOfRange(20, LOSSY.size)
-        little(width, 2).copyInto(inner, 6)
-        little(height, 2).copyInto(inner, 8)
-        val extended = "VP8X".toByteArray() + little(10, 4) + little(0, 4) + little(47, 3) + little(63, 3)
-        val all = "WEBP".toByteArray() + extended + "VP8 ".toByteArray() + little(inner.size, 4) + inner
-        return "RIFF".toByteArray() + little(all.size, 4) + all
+        toLittleEndian(width, 2).copyInto(inner, 6)
+        toLittleEndian(height, 2).copyInto(inner, 8)
+        val extended =
+            "VP8X".toByteArray() + toLittleEndian(10, 4) + toLittleEndian(0, 4) + toLittleEndian(47, 3) +
+                toLittleEndian(63, 3)
+        val all = "WEBP".toByteArray() + extended + "VP8 ".toByteArray() + toLittleEndian(inner.size, 4) + inner
+        return "RIFF".toByteArray() + toLittleEndian(all.size, 4) + all
     }
 
     private companion object {
-        /* 48x64 test patterns, drawn by ffmpeg's `testsrc` and packed with cwebp. */
-        val LOSSY: ByteArray = Base64.getDecoder().decode(
-            "UklGRm4CAABXRUJQVlA4IGICAACQDwCdASowAEAAPu1wrVIppqQipWsxMB2JbADDo99Ej7Fet2gnIH+g+47IAeYD9VfIA7AD+q9RX/J/9p7AH6q+lz+o3whf" +
-            "tB+1XtUXfr92boQWqsJmB7oAIbv9bXBgo4n06di7CPTE3u9oI1WIp6B9HB389IFPCWSS5Owf/n9rO7PKuC4AAP70Lq6wGeda4uoqNogWQnDjGeBx2JsVTo5z" +
-            "/58Uku7vkL6WAUWXNIezwv5fRsEXfx4wm40Zq2xGsmPYFqn5Q//+lQoWlHcQo3LFb+XO1ijVAsByznOQHpv2PpjfofkHbgxAKPoz+4kXRhNN/8NetV1EYt/+" +
-            "JjuhDHwP6UG4/z6kL+nXFYx8a9hKLTN48zwB/m6vqRx/yKfQm29g0VtoRF4AV/7zYdIFWZySIxoSDAVab2rVFKS4Z6GRyfSNUw7ZObM8bVXkDKmgD/3GtT9i" +
-            "2AprcTX3e8ya0TK/+KvT6WkHgoweQoaNNvJch9fF5LiCd+hHtrLlh4LxWtpv7+l2H2fEA7h60GE0IYoazrJQYvecKDnKOiyNdeXZhg0ngkkLBwJDX2RL42fY" +
-            "T9+9/NIqEIBqqqVTIIINvVed66Mgzf4yWuhDzkAK2YtVv/5MAnFVUkQ+9dEREG8SAti65/iB67sIMVlgG8eNiS60IWmvEcL2/gijzuWFP22URWEMP54/xR4U" +
-            "//g0bWfzqpv0Nv/fxtdl9GkTVeafCcC5PneQ7FYh32oR2dcoFCdi37vk9qZw84jZz16EMwLyyZ4b3OtMP8ImL4SGMB9y0p+e6xd2fP4OftY149cQP77wMAAA",
-        )
-        val LOSSLESS: ByteArray = Base64.getDecoder().decode(
-            "UklGRtwAAABXRUJQVlA4TNAAAAAvL8APAJkLLET0P3ozEDHg/Y9FBeQAbOM24CRJ9l8qmQQPwnfOnhDJoI0kId03AlKRCkYYhGwkqfMk7y/xKm+yMQGWCMiU" +
-            "MwJynDkjIBNnBLyoYRjB/4jabHg5VbXB8MoVWok4WMsOjTWItw0tIt48NOYR7zFOc/jD7MJxmmrvtVR7v5Xaey4fsHdW7Z+2Y7HtDbnojDyBVzefuhsfuBrb" +
-            "FX374KZxgY/eyODtjxGIgIkSLIERAS0hYj4XiOZVw4jX5wKOtiTMm3MhIjaBgOcX",
-        )
+        // 48x64 test patterns, drawn by ffmpeg's `testsrc` and packed with cwebp.
+        val LOSSY: ByteArray =
+            Base64.getDecoder().decode(
+                "UklGRm4CAABXRUJQVlA4IGICAACQDwCdASowAEAAPu1wrVIppqQipWsxMB2JbADDo99Ej7Fet2gnIH+g+47IAeYD9VfIA7AD+q9RX/J/9p7AH6q+lz+o3whf" +
+                    "tB+1XtUXfr92boQWqsJmB7oAIbv9bXBgo4n06di7CPTE3u9oI1WIp6B9HB389IFPCWSS5Owf/n9rO7PKuC4AAP70Lq6wGeda4uoqNogWQnDjGeBx2JsVTo5z" +
+                    "/58Uku7vkL6WAUWXNIezwv5fRsEXfx4wm40Zq2xGsmPYFqn5Q//+lQoWlHcQo3LFb+XO1ijVAsByznOQHpv2PpjfofkHbgxAKPoz+4kXRhNN/8NetV1EYt/+" +
+                    "JjuhDHwP6UG4/z6kL+nXFYx8a9hKLTN48zwB/m6vqRx/yKfQm29g0VtoRF4AV/7zYdIFWZySIxoSDAVab2rVFKS4Z6GRyfSNUw7ZObM8bVXkDKmgD/3GtT9i" +
+                    "2AprcTX3e8ya0TK/+KvT6WkHgoweQoaNNvJch9fF5LiCd+hHtrLlh4LxWtpv7+l2H2fEA7h60GE0IYoazrJQYvecKDnKOiyNdeXZhg0ngkkLBwJDX2RL42fY" +
+                    "T9+9/NIqEIBqqqVTIIINvVed66Mgzf4yWuhDzkAK2YtVv/5MAnFVUkQ+9dEREG8SAti65/iB67sIMVlgG8eNiS60IWmvEcL2/gijzuWFP22URWEMP54/xR4U" +
+                    "//g0bWfzqpv0Nv/fxtdl9GkTVeafCcC5PneQ7FYh32oR2dcoFCdi37vk9qZw84jZz16EMwLyyZ4b3OtMP8ImL4SGMB9y0p+e6xd2fP4OftY149cQP77wMAAA",
+            )
+        val LOSSLESS: ByteArray =
+            Base64.getDecoder().decode(
+                "UklGRtwAAABXRUJQVlA4TNAAAAAvL8APAJkLLET0P3ozEDHg/Y9FBeQAbOM24CRJ9l8qmQQPwnfOnhDJoI0kId03AlKRCkYYhGwkqfMk7y/xKm+yMQGWCMiU" +
+                    "MwJynDkjIBNnBLyoYRjB/4jabHg5VbXB8MoVWok4WMsOjTWItw0tIt48NOYR7zFOc/jD7MJxmmrvtVR7v5Xaey4fsHdW7Z+2Y7HtDbnojDyBVzefuhsfuBrb" +
+                    "FX374KZxgY/eyODtjxGIgIkSLIERAS0hYj4XiOZVw4jX5wKOtiTMm3MhIjaBgOcX",
+            )
     }
 }
