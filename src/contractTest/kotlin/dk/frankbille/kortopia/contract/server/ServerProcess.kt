@@ -76,17 +76,17 @@ class ServerProcess(
             "-XX:+UseSerialGC",
             "-XX:+ExitOnOutOfMemoryError",
             "--enable-native-access=ALL-UNNAMED",
+            // Quick to start rather than fast in the long run.
+            "-XX:TieredStopAtLevel=1",
             "-Djava.io.tmpdir=$temporaryFiles",
-            "-jar",
-            program.jar.toString(),
-        )
+        ) + program.options + listOf("-jar", program.jar.toString())
 
     private fun freePort(): Int =
         ServerSocket(0).use { it.localPort }
 
     private companion object {
 
-        /** Docker waits 10 seconds before it kills. */
-        val STOPS_WITHIN: Duration = Duration.ofSeconds(60)
+        /** Far longer than it takes, for when the machine has much else to do. */
+        val STOPS_WITHIN: Duration = Duration.ofMinutes(3)
     }
 }

@@ -2,9 +2,14 @@ package dk.frankbille.kortopia.contract.server
 
 import java.nio.file.Path
 
-/** A version of the server that can be started: a jar file with everything it needs beside it, as in the image. */
+/**
+ * A version of the server that can be started: a jar file with everything it needs beside it, as in the image.
+ *
+ * @param options for Java, on top of those from the image
+ */
 class ServerProgram(
     val jar: Path,
+    val options: List<String> = emptyList(),
 ) {
 
     companion object {
@@ -24,11 +29,12 @@ class ServerProgram(
         /** The code in the checkout, or the image in `-PcontractImage=`. */
         val underTest: ServerProgram by lazy {
             val image = System.getProperty("contract.image")
-            if (image == null) {
+            val program = if (image == null) {
                 BuiltProgram(Path.of(System.getProperty("contract.program"))).unpacked()
             } else {
                 PublishedImage(image).program()
             }
+            ClassArchive.of(program)
         }
     }
 }

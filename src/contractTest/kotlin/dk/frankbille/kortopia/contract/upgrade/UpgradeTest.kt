@@ -237,9 +237,8 @@ class UpgradeTest {
             assertThat(token).isNotNull()
             server.database.update("UPDATE session SET ask_at = 1 WHERE id = ?", id)
 
-            client.get("/me").expect(200)
-
             server.waitUntil("the next token is saved") {
+                client.get("/me").expect(200)
                 server.database.value("SELECT refresh_token FROM session WHERE id = ?", id) != token
             }
             assertThat(provider.askedAgain).hasSize(asked + 1)

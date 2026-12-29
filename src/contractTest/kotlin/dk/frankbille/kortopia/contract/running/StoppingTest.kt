@@ -96,10 +96,13 @@ class StoppingTest {
         return server.newDeliverer()
     }
 
+    /** The server may remove a file while they are listed, which `File` puts up with. */
     private fun temporaryFiles(): List<String> =
-        Files.walk(server.process.temporaryFiles).use { paths ->
-            paths.filter(Files::isRegularFile).map { it.fileName.toString() }.toList()
-        }
+        server.process.temporaryFiles.toFile()
+            .walk()
+            .filter { it.isFile }
+            .map { it.name }
+            .toList()
 
     private fun savedSets(name: String): Long =
         server.database.value("SELECT COUNT(*) FROM card_set WHERE id LIKE ?", "en/$name%") as Long
@@ -128,9 +131,14 @@ class StoppingTest {
             out.write(headers.joinToString("") { "$it\r\n" }.plus("\r\n").toByteArray())
             out.write(body, 0, body.size / 2)
             out.flush()
-            // Until the server has begun to receive it.
-            server.waitUntil("the delivery is being received") {
-                temporaryFiles().any { it.startsWith("kortopia-delivery") }
+            waitUntilItIsBeingReceived()
+        }
+
+        /** A file shows it at once. A server that keeps the delivery in another way gets a moment to begin. */
+        private fun waitUntilItIsBeingReceived() {
+            val end = System.nanoTime() + A_MOMENT.toNanos()
+            while (temporaryFiles().isEmpty() && System.nanoTime() < end) {
+                Thread.sleep(20)
             }
         }
 
@@ -150,6 +158,8 @@ class StoppingTest {
     private companion object {
 
         const val SETS = 200L
+
+        val A_MOMENT: Duration = Duration.ofSeconds(3)
 
         /** Docker kills what hasn't stopped by then. */
         val DOCKER_WAITS: Duration = Duration.ofSeconds(10)

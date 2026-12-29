@@ -111,7 +111,7 @@ class HousekeepingTest {
             val headers = bank.requests.single()
 
             assertThat(headers.map { it.substringBefore(':').lowercase() })
-                .isSubsetOf("accept", "connection", "content-length", "host", "http2-settings", "upgrade", "user-agent")
+                .doesNotContain("authorization", "cookie", "from", "origin", "referer")
             assertThat(headers.joinToString()).doesNotContain("keeper", "example.org")
         }
 

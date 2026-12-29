@@ -169,6 +169,7 @@ They get the finished program, start it with settings, a PostgreSQL and a data f
 - `kept/access.txt` says who may do what, `kept/database.txt` how the tables are, and `kept/rows.txt` what is in them after everything has been done once.
 - `UpgradeTest` fills a server of the version before the rewrite, whose image is fixed by its checksum in `ServerProgram`, and starts the new version on the same database and folder. Nobody may notice.
 - `together` has phones that sync while everything changes, and several who ask for the same thing at the same moment.
+- `running` starts servers with every setting in the README, with unsafe ones, without a database, and stops them in the middle of something. `SettingsAreTestedTest` fails when a setting in the README has no test.
 - `PretendProvider` and `PretendBank` stand in for the sign-in provider and the bank.
 
 When one fails, the message says which line of which file is another. If the change is meant, write the files again, read the difference, and explain it in the pull request.

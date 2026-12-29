@@ -160,6 +160,6 @@ class TestServer(
         const val PASSWORD = "correct horse battery staple"
 
         private val LONGEST_START: Duration = Duration.ofMinutes(3)
-        private val starting = Semaphore(2)
+        private val starting = Semaphore(3)
     }
 }
