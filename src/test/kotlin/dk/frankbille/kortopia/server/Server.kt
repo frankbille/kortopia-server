@@ -85,7 +85,8 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
         clock.now = TestClock.START
         bean<AttemptLimitService>().forgetAll()
         db.write {
-            for (table in listOf("price_point", "price_series", "price_source", "card_image", "card", "card_set", "app_user", "sync_key", "oidc_attempt", "backoffice_session", "last_delivery", "exchange_rate", "price_day", "price_jump", "price_day_work",
+            // First, as the worker that adds up the days locks it before the others. In another order the two could wait for each other.
+            for (table in listOf("price_day_work", "price_point", "price_series", "price_source", "card_image", "card", "card_set", "app_user", "sync_key", "oidc_attempt", "backoffice_session", "last_delivery", "exchange_rate", "price_day", "price_jump",
                 "backoffice_administrator", "delivery", "administrator_action")) {
                 db.jdbc.update("DELETE FROM $table")
             }
