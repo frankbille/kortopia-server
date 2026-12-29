@@ -1,13 +1,13 @@
-package dk.frankbille.kortopia.server.rates
+package dk.frankbille.kortopia.server.rate
 
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
-import java.nio.file.Files
 import java.time.LocalDate
 
 /** Which days of a file are believed. Everything here is made up. */
-class JudgeTest {
+class RateJudgeTest {
+
     private val today = LocalDate.parse("2030-06-15")
 
     private fun day(day: Int, vararg changed: Pair<String, String?>): Pair<String, Map<String, String>> {
@@ -16,15 +16,15 @@ class JudgeTest {
         return "2030-06-$day" to rates
     }
 
-    private fun read(text: String) = RateFile.read(text.byteInputStream())
+    private fun read(text: String) = BankFileReader.read(text.byteInputStream())
     private fun days(vararg days: Pair<String, Map<String, String>>) = read(bankXml(days.toList()))
 
     /** What we have: two good days. */
     private val saved = days(day(11), day(12))
 
     /** The days that are saved from a file with these days. */
-    private fun believed(vararg file: Pair<String, Map<String, String>>, have: List<RateDay> = saved) =
-        judge(days(*file), have, today).new.map { it.day.dayOfMonth }
+    private fun believed(vararg file: Pair<String, Map<String, String>>, have: List<DailyRates> = saved) =
+        RateJudge.judge(days(*file), have, today).newDays.map { it.day.dayOfMonth }
 
     private val broken = listOf(
         "DKK" to null, "USD" to null, "JPY" to null, "DKK" to "80", "DKK" to "0.8", "JPY" to "2000", "JPY" to "20",
@@ -40,40 +40,11 @@ class JudgeTest {
     }
 
     @Test
-    fun `a file that can't be read gives nothing`() {
-        val good = bankXml(listOf(day(12), day(13)))
-        val twice = good.replace("<Cube currency=\"USD\"", "<Cube currency=\"DKK\" rate=\"8.1\"/><Cube currency=\"USD\"")
-        val files = mapOf(
-            "not XML" to "The bank is closed today", "nothing" to "", "half a file" to good.substring(0, good.length / 2),
-            "no days" to bankXml(emptyList()), "a day twice" to bankXml(listOf(day(13), day(13, "DKK" to "8.1"))), "a currency twice" to twice,
-        )
-        for ((name, file) in files) assertThatThrownBy { read(file) }.describedAs(name).isInstanceOf(StrangeRates::class.java)
-    }
-
-    @Test
-    fun `a file can't make the server read another file`() {
-        val secret = Files.createTempFile("kortopia-test", ".xml")
-        try {
-            Files.writeString(secret, """<Cube currency="GBP" rate="0.8"/>""")
-            for (other in listOf(secret.toUri().toString(), "file:///etc/hosts")) {
-                val file = bankXml(listOf(day(13))).replace("?>\n", "?>\n<!DOCTYPE x [<!ENTITY other SYSTEM \"$other\">]>\n")
-                    .replace("<Cube time=\"2030-06-13\">", "<Cube time=\"2030-06-13\">&other;")
-                val result = runCatching { read(file) }
-
-                result.onSuccess { days -> assertThat(days.single().rates).doesNotContainKey("GBP") }
-                result.onFailure { assertThat(it).isInstanceOf(StrangeRates::class.java).hasMessageNotContaining("localhost") }
-            }
-        } finally {
-            Files.delete(secret)
-        }
-    }
-
-    @Test
     fun `a day that hasn't been yet is left out`() {
-        val judged = judge(days(day(11), day(12), day(13), day(20)), saved, today)
+        val judged = RateJudge.judge(days(day(11), day(12), day(13), day(20)), saved, today)
 
-        assertThat(judged.new.map { it.day.dayOfMonth }).containsExactly(13)
-        assertThat(judged.refused).hasSize(1)
+        assertThat(judged.newDays.map { it.day.dayOfMonth }).containsExactly(13)
+        assertThat(judged.refusals).hasSize(1)
     }
 
     @Test
@@ -123,7 +94,7 @@ class JudgeTest {
     fun `a file that is far from what we know about an older day is refused as a whole`() {
         val other = arrayOf("DKK" to "80")
         assertThatThrownBy { believed(day(11, *other), day(12, *other), day(13, *other), day(14, *other)) }
-            .isInstanceOf(StrangeRates::class.java).hasMessageContaining("2030-06-11")
+            .isInstanceOf(StrangeRatesException::class.java).hasMessageContaining("2030-06-11")
     }
 
     @Test

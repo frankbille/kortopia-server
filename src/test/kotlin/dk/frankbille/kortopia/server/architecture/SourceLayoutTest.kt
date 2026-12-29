@@ -51,7 +51,7 @@ class SourceLayoutTest {
         val UNFINISHED =
             Regex(
                 "server/(Housekeeping|backoffice/[A-Za-z]+\\.kt|catalog/|database/Database.kt|" +
-                    "portfolio/|rates/|web/Legacy)",
+                    "portfolio/|web/Legacy)",
             )
 
         val finishedFiles =

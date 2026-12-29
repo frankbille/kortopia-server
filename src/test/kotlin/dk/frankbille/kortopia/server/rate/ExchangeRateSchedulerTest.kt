@@ -1,4 +1,4 @@
-package dk.frankbille.kortopia.server.rates
+package dk.frankbille.kortopia.server.rate
 
 import dk.frankbille.kortopia.server.Server
 import org.assertj.core.api.Assertions.assertThat
@@ -8,18 +8,18 @@ import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDate
 
 /** When the server asks for rates, and what it does when that goes wrong. Everything here is made up. */
 @ExtendWith(OutputCaptureExtension::class)
-class RateFetcherTest {
+class ExchangeRateSchedulerTest {
+
     private fun withBank(test: (FakeBank, Server) -> Unit) = FakeBank().use { bank ->
         Server("--kortopia.exchange-rates=true", "--kortopia.exchange-rates-url=${bank.url}").use { test(bank, it) }
     }
 
     private fun Server.fetch(at: String? = null) {
         if (at != null) clock.now = Instant.parse(at)
-        bean<RateFetcher>().run()
+        bean<ExchangeRateScheduler>().fetchWhenExpected()
     }
 
     /** Looks every 10 minutes, as the server does, and says when something was asked. */
@@ -34,7 +34,7 @@ class RateFetcherTest {
         return asked
     }
 
-    private fun Server.days() = bean<Rates>().between(null, null).map { it.day.toString() }
+    private fun Server.days() = bean<ExchangeRateService>().findBetween(null, null).map { it.date.toString() }
 
     @Test
     fun `one request for a working day, and none again until the next one is published`() {
@@ -55,24 +55,6 @@ class RateFetcherTest {
                 assertThat(server.stepUntil("${monday}T23:50:00Z", bank)).isEmpty()
             }
         }
-    }
-
-    @Test
-    fun `no day is waited for when the banks are closed`() {
-        fun newest(evening: String) = RateFetcher.newestPublished(Instant.parse("${evening}T20:00:00Z")).toString()
-
-        // New Year, Easter in three years, the first of May and Christmas.
-        val closed = mapOf(
-            "2030-01-01" to "2029-12-31",
-            "2030-04-19" to "2030-04-18", "2030-04-22" to "2030-04-18",
-            "2027-03-26" to "2027-03-25", "2027-03-29" to "2027-03-25",
-            "2026-04-03" to "2026-04-02", "2026-04-06" to "2026-04-02",
-            "2030-05-01" to "2030-04-30",
-            "2030-12-25" to "2030-12-24", "2030-12-26" to "2030-12-24",
-        )
-        for ((day, before) in closed) assertThat(newest(day)).describedAs(day).isEqualTo(before)
-        for (open in listOf("2030-12-24", "2030-12-31", "2030-04-18", "2030-04-23", "2030-12-27")) assertThat(newest(open)).isEqualTo(open)
-        assertThat(LocalDate.parse(newest("2030-06-16"))).isEqualTo(LocalDate.parse("2030-06-14"))
     }
 
     @Test

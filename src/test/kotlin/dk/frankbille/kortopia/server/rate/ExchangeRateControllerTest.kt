@@ -1,4 +1,4 @@
-package dk.frankbille.kortopia.server.rates
+package dk.frankbille.kortopia.server.rate
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
@@ -18,14 +18,15 @@ import java.time.LocalDate
 import java.util.TreeMap
 
 /** Everything here is made up. */
-class RatesTest {
+class ExchangeRateControllerTest {
+
     private fun withBank(vararg settings: String, test: (FakeBank, Server) -> Unit) = FakeBank().use { bank ->
         Server("--kortopia.exchange-rates=true", "--kortopia.exchange-rates-url=${bank.url}", *settings).use { test(bank, it) }
     }
 
     private fun Server.fetch(at: String? = null) {
         if (at != null) clock.now = Instant.parse(at)
-        bean<RateFetcher>().run()
+        bean<ExchangeRateScheduler>().fetchWhenExpected()
     }
 
     private fun Client.days(query: String = ""): List<String> {
@@ -132,7 +133,7 @@ class RatesTest {
             val user = server.signedIn("reader")
             assertThat(user.get("/rates").status).isEqualTo(404)
 
-            server.bean<Rates>().save(listOf(RateDay(LocalDate.parse("2030-06-13"), TreeMap(mapOf("DKK" to BigDecimal("8"), "EUR" to BigDecimal.ONE, "USD" to BigDecimal("1.25"))))))
+            server.bean<ExchangeRateService>().save(listOf(DailyRates(LocalDate.parse("2030-06-13"), TreeMap(mapOf("DKK" to BigDecimal("8"), "EUR" to BigDecimal.ONE, "USD" to BigDecimal("1.25"))))))
             server.clock.now = TestClock.START.plusSeconds(30 * 86_400)
             server.fetch()
 

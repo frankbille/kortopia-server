@@ -23,7 +23,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `administration` | What everything an administrator does has in common: one at a time, and it is remembered |
 | `attemptlimit`, `password`, `key` | Limits on guessing, passwords, and random keys |
 | `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `provider` and `session` |
-| `rates` | Exchange rates: `RateFetcher` gets them, `judge` says which to believe, `RatesApi` gives them out |
+| `rate` | Exchange rates: `ExchangeRateScheduler` says when to get them, `RateJudge` which to believe, `ExchangeRateController` gives them out |
 | `feed` | How changes get their numbers, and the cursors that phones have |
 | `database` | The connection, and what entities have in common |
 | `web` | Errors, limits on size, the log of requests, caching, and `safeText` for text from elsewhere that is kept |
@@ -113,13 +113,13 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 
 `exchange_rate` has a row for each day, with the rates as the app gets them. Why it is like this is in [DECISIONS.md](DECISIONS.md#exchange-rates).
 
-- **`RateFetcher` looks at the clock every 10 minutes, and asks only when a new day should be there**: after 16:15 in Frankfurt on a day the banks are open. If it isn't, it asks again after 1, 2, 4, 8 and then every 12 hours. So it is
+- **`ExchangeRateScheduler` looks at the clock every 10 minutes, and asks only when a new day should be there**: after 16:15 in Frankfurt on a day the banks are open. If it isn't, it asks again after 1, 2, 4, 8 and then every 12 hours. So it is
   mostly one request a day, and none on a weekend.
 - **The file has the last 90 days.** So the days when the server was off are filled in, and a day that the bank corrected comes again. After more than 90 days off, some days stay empty.
-- **`judge` is where strange answers stop.** The bank never changes a day once the next one is out. So only the newest day we have can be replaced, and a file that disagrees about an older one isn't used.
+- **`RateJudge` is where strange answers stop.** The bank never changes a day once the next one is out. So only the newest day we have can be replaced, and a file that disagrees about an older one isn't used.
   A day where a currency is missing, or a rate has moved more than 10%, waits until the next day says the same.
 - The rates touch nothing else. No price, value or portfolio is changed by them, and nobody waits for them.
-- `source` and `base` are the same for all rows, so they are in the code (`RatesApi`) and not in the table.
+- `source` and `base` are the same for all rows, so they are in the code (`ExchangeRatesResponse`) and not in the table.
 
 ## Room for what is coming
 

@@ -11,8 +11,8 @@ import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
-import dk.frankbille.kortopia.server.rates.FakeBank
-import dk.frankbille.kortopia.server.rates.RateFetcher
+import dk.frankbille.kortopia.server.rate.ExchangeRateScheduler
+import dk.frankbille.kortopia.server.rate.FakeBank
 import java.sql.Types
 import java.time.LocalDate
 import javax.sql.DataSource
@@ -130,7 +130,7 @@ class UpgradeTest {
             assertThat(values(anna)).containsExactly(tuple(day(0), 1340L, 2, 0, null, null))
 
             bank.publish("2030-06-14")
-            server.bean<RateFetcher>().run()
+            server.bean<ExchangeRateScheduler>().fetchWhenExpected()
             assertThat(anna.get("/rates")["day"].asString()).isEqualTo("2030-06-14")
         }
     }

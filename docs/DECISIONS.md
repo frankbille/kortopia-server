@@ -181,7 +181,7 @@ Looked up on 29 December 2026. The rates are the [euro reference rates](https://
 | What talks to the internet | The server, to one address that is written in the code | Only the sync, as today |
 
 The last line is what speaks for the sync, and the reason for it to be a setting. What a source's data means otherwise belongs in the sync. But that is about which price belongs to which card, which takes many rules that change.
-Here there is one file with a number for each currency. If it should move some day, `RateFetcher` is the only part to replace.
+Here there is one file with a number for each currency. If it should move some day, `BankClient`, `BankCalendar` and `BankFileReader` are what to replace.
 
 **What the bank allows, and when it publishes**
 

@@ -1,4 +1,4 @@
-package dk.frankbille.kortopia.server.rates
+package dk.frankbille.kortopia.server.rate
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -26,6 +26,7 @@ class Asked(val method: String, val path: String, val query: String?, val header
 
 /** A source of exchange rates on this computer. It counts what it is asked, and can be told to misbehave. */
 class FakeBank : AutoCloseable {
+
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private val threads = Executors.newVirtualThreadPerTaskExecutor()
     val url = "http://127.0.0.1:${http.address.port}/eurofxref.xml"
