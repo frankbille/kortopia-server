@@ -11,16 +11,27 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 import javax.imageio.ImageIO
 
-/* Everything here is made up. */
+// Everything here is made up.
 
-fun set(id: String, vararg more: Pair<String, Any?>): Map<String, Any?> = mapOf("id" to id, "name" to "Moss Hollow", *more)
+fun set(
+    id: String,
+    vararg more: Pair<String, Any?>,
+): Map<String, Any?> = mapOf("id" to id, "name" to "Moss Hollow", *more)
 
-fun card(id: String, set: String = id.substringBefore('-'), vararg more: Pair<String, Any?>): Map<String, Any?> =
-    mapOf("id" to id, "set" to set, "name" to "Pebblit", "number" to id.substringAfter('-'), *more)
+fun card(
+    id: String,
+    set: String = id.substringBefore('-'),
+    vararg more: Pair<String, Any?>,
+): Map<String, Any?> = mapOf("id" to id, "set" to set, "name" to "Pebblit", "number" to id.substringAfter('-'), *more)
 
 fun removed(id: String): Map<String, Any?> = mapOf("id" to id, "removed" to true)
 
-fun price(card: String, market: Long?, version: String = "normal", low: Long? = null): Map<String, Any?> =
+fun price(
+    card: String,
+    market: Long?,
+    version: String = "normal",
+    low: Long? = null,
+): Map<String, Any?> =
     buildMap {
         put("card", card)
         put("version", version)
@@ -28,31 +39,62 @@ fun price(card: String, market: Long?, version: String = "normal", low: Long? = 
         if (low != null) put("low", low)
     }
 
-fun Client.sets(vararg lines: Any, query: String = "") = deliver("/ingest/sets$query", lines.toList()).saved()
+fun Client.sets(
+    vararg lines: Any,
+    query: String = "",
+) = deliver("/ingest/sets$query", lines.toList()).saved()
 
-fun Client.cards(vararg lines: Any, query: String = "") = deliver("/ingest/cards$query", lines.toList()).saved()
+fun Client.cards(
+    vararg lines: Any,
+    query: String = "",
+) = deliver("/ingest/cards$query", lines.toList()).saved()
 
-fun Client.prices(day: String, vararg lines: Any, source: String = "cardmarket", currency: String = "EUR") =
-    deliver("/ingest/prices?source=$source&currency=$currency&day=$day", lines.toList()).saved()
+fun Client.prices(
+    day: String,
+    vararg lines: Any,
+    source: String = "cardmarket",
+    currency: String = "EUR",
+) = deliver("/ingest/prices?source=$source&currency=$currency&day=$day", lines.toList()).saved()
 
-fun Answer.saved(): Answer = also {
-    assertThat(status).describedAs(text).isEqualTo(200)
-    assertThat(get("saved").asBoolean()).isTrue()
-    assertThat(get("refusedCount").asInt()).describedAs(text).isZero()
-}
+fun Answer.saved(): Answer =
+    also {
+        assertThat(status).describedAs(text).isEqualTo(200)
+        assertThat(get("saved").asBoolean()).isTrue()
+        assertThat(get("refusedCount").asInt()).describedAs(text).isZero()
+    }
 
 /** added, changed, unchanged, removed */
 fun Answer.counts(): List<Int> = listOf("added", "changed", "unchanged", "removed").map { get(it).asInt() }
 
-fun Answer.refusals(): List<Pair<Int, String>> = get("refused").values().map { it.get("line").asInt() to it.get("code").asString() }
+fun Answer.refusals(): List<Pair<Int, String>> =
+    get("refused").values().map {
+        it.get("line").asInt() to
+            it.get("code").asString()
+    }
 
-fun JsonNode.ids(field: String): List<String> = get(field).values().map { if (it.isString) it.asString() else it.get("id").asString() }
+fun JsonNode.ids(field: String): List<String> =
+    get(field).values().map {
+        if (it.isString) it.asString() else it.get("id").asString()
+    }
 
-fun gzip(text: String): ByteArray = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(text.toByteArray()) } }.toByteArray()
+fun gzip(text: String): ByteArray =
+    ByteArrayOutputStream()
+        .also { out ->
+            GZIPOutputStream(out).use {
+                it.write(text.toByteArray())
+            }
+        }.toByteArray()
 
 /** A picture drawn here: a plain colour with a stripe, so that two colours give two files. */
-fun picture(width: Int, height: Int, format: String = "png", colour: Color = Color.ORANGE, transparent: Boolean = false): ByteArray {
-    val image = BufferedImage(width, height, if (transparent) BufferedImage.TYPE_INT_ARGB else BufferedImage.TYPE_INT_RGB)
+fun picture(
+    width: Int,
+    height: Int,
+    format: String = "png",
+    colour: Color = Color.ORANGE,
+    transparent: Boolean = false,
+): ByteArray {
+    val image =
+        BufferedImage(width, height, if (transparent) BufferedImage.TYPE_INT_ARGB else BufferedImage.TYPE_INT_RGB)
     val graphics = image.createGraphics()
     if (!transparent) {
         graphics.color = colour
@@ -67,12 +109,16 @@ fun picture(width: Int, height: Int, format: String = "png", colour: Color = Col
 fun read(bytes: ByteArray): BufferedImage = ImageIO.read(ByteArrayInputStream(bytes))
 
 /** Sends files as `multipart/form-data`, in the order given. */
-fun Client.images(vararg files: Pair<String, ByteArray>, query: String = ""): Answer {
+fun Client.images(
+    vararg files: Pair<String, ByteArray>,
+    query: String = "",
+): Answer {
     val boundary = "kortopia-test-boundary"
     val body = ByteArrayOutputStream()
     for ((name, content) in files) {
         body.write(
-            "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"; filename=\"file\"\r\nContent-Type: image/png\r\n\r\n".toByteArray(),
+            "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"; filename=\"file\"\r\nContent-Type: image/png\r\n\r\n"
+                .toByteArray(),
         )
         body.write(content)
         body.write("\r\n".toByteArray())
