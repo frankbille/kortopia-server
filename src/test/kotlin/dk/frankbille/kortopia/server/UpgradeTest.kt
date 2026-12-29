@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server
 
 import dk.frankbille.kortopia.server.backoffice.Catalog
-import dk.frankbille.kortopia.server.catalog.CardIndex
+import dk.frankbille.kortopia.server.cardindex.CardIndexService
 import dk.frankbille.kortopia.server.catalog.Wanted
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
@@ -194,7 +194,7 @@ class UpgradeTest {
             },
         )
         server.use {
-            val index = server.bean<CardIndex>()
+            val index = server.bean<CardIndexService>()
             val until = System.nanoTime() + 20_000_000_000
             while (!index.isReady) check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
             server.settled()

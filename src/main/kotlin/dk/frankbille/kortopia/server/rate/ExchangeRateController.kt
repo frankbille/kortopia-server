@@ -3,6 +3,7 @@ package dk.frankbille.kortopia.server.rate
 import dk.frankbille.kortopia.server.exceptions.ErrorCode.NO_RATES
 import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
 import dk.frankbille.kortopia.server.exceptions.InvalidInputException
+import dk.frankbille.kortopia.server.validation.parseDay
 import dk.frankbille.kortopia.server.web.CatalogResponses
 import dk.frankbille.kortopia.server.web.weakEntityTag
 import jakarta.servlet.http.HttpServletRequest
@@ -13,8 +14,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.time.LocalDate
-
-private val DAY = Regex("\\d{4}-\\d{2}-\\d{2}")
 
 @RestController
 @RequestMapping("/api/v1/rates")
@@ -40,7 +39,7 @@ class ExchangeRateController(
     ): ResponseEntity<ExchangeRateHistoryResponse> {
         val days =
             exchangeRateService
-                .findBetween(from?.let(::parseDay), to?.let(::parseDay))
+                .findBetween(from?.let(::readDay), to?.let(::readDay))
                 .map(::ExchangeRateDayResponse)
         val entityTagParts = days.map { it.describeForEntityTag() }
         return catalogResponses.jsonUnlessKnown(request, weakEntityTag(*entityTagParts.toTypedArray())) {
@@ -48,12 +47,8 @@ class ExchangeRateController(
         }
     }
 
-    /** Only four digits for the year: [LocalDate.parse] takes more, with a sign. */
-    private fun parseDay(text: String): LocalDate =
-        text
-            .takeIf(DAY::matches)
-            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            ?: throw InvalidInputException("A day is such as 2026-12-28")
+    private fun readDay(text: String): LocalDate =
+        parseDay(text) ?: throw InvalidInputException("A day is such as 2026-12-28")
 }
 
 class NoExchangeRatesException :

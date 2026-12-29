@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.prices.PriceDays
+import dk.frankbille.kortopia.server.pricestatistics.JumpRule
 import dk.frankbille.kortopia.server.portfolio.dayOf
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.stereotype.Controller
@@ -42,7 +42,7 @@ data class CalendarMonth(val title: String, val weeks: List<List<CalendarDay>>)
 /** A line in the list of days. [came] is what cards that got or lost a price did to the value. */
 data class DayRow(val day: PriceDay, val came: Long?)
 
-/** Prices: what came, what it adds up to, what changed the most, and what looks wrong. Whatever costs time to count is ready in `price_day`, see `PriceDays`. */
+/** Prices: what came, what it adds up to, what changed the most, and what looks wrong. Whatever costs time to count is ready in `price_day`, see `PriceDayService`. */
 @Controller
 @RequestMapping(To.PRICES)
 class PricePages(private val totals: PriceTotals, private val changes: PriceChanges, private val catalog: Catalog, private val clock: Clock) {
@@ -195,8 +195,8 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         val paging = Paging.of(request, changes.countJumps(tongue, first))
         model.addAttribute("reaches", listOf(Choice("The last 30 days", address(false, tongue), month), Choice("All days", address(true, tongue), !month)))
         model.addAttribute("languages", tongues.takeIf { it.size > 1 }?.let { listOf(Choice("All languages", address(!month, null), tongue == null)) + it.map { one -> Choice(Format.language(one), address(!month, one), one == tongue) } })
-        model.addAttribute("times", PriceDays.TIMES)
-        model.addAttribute("atLeast", Format.number(PriceDays.AT_LEAST / 100L))
+        model.addAttribute("times", JumpRule.TIMES)
+        model.addAttribute("atLeast", Format.number(JumpRule.LOWEST_AMOUNT / 100L))
         model.addAttribute("paging", paging)
         model.addAttribute("jumps", changes.jumps(tongue, first, paging.size, paging.offset))
         return "backoffice/price-faults"

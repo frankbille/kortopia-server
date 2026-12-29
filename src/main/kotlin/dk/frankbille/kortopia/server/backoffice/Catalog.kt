@@ -1,9 +1,9 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.CardIndex
+import dk.frankbille.kortopia.server.cardindex.CardIndexService
 import dk.frankbille.kortopia.server.catalog.Wanted
-import dk.frankbille.kortopia.server.catalog.day
-import dk.frankbille.kortopia.server.catalog.prices.amount
+import dk.frankbille.kortopia.server.validation.parseDay
+import dk.frankbille.kortopia.server.catalog.amount
 import dk.frankbille.kortopia.server.db.Database
 import org.springframework.jdbc.core.queryForObject
 import org.springframework.stereotype.Component
@@ -18,7 +18,7 @@ data class SetInfo(
     val official: Long?, val changed: Long, val removed: Boolean,
 ) {
     val address get() = To.set(id)
-    val releaseDay: LocalDate? get() = released?.let(::day)
+    val releaseDay: LocalDate? get() = released?.let(::parseDay)
 }
 
 data class OtherName(val language: String, val name: String)
@@ -77,7 +77,7 @@ class Condition(val sql: String, vararg val arguments: Any)
  * `price_series`, which has the latest of each. Counting is done each time, so it can't be wrong; what that costs is in docs/MEASUREMENTS.md.
  */
 @Component
-class Catalog(private val db: Database, private val json: ObjectMapper, private val index: CardIndex) {
+class Catalog(private val db: Database, private val json: ObjectMapper, private val index: CardIndexService) {
     private val jdbc = db.jdbc
 
     /** A moment after the start, when the printed sizes and the search may not have all cards yet. */

@@ -31,7 +31,7 @@ class CatalogResponses(
         entityTag: String,
         makeBody: () -> T,
     ): ResponseEntity<T> {
-        val isKnown = isKnown(request, entityTag)
+        val isKnown = request.knows(entityTag)
         val response =
             ResponseEntity
                 .status(if (isKnown) HttpStatus.NOT_MODIFIED else HttpStatus.OK)
@@ -45,15 +45,4 @@ class CatalogResponses(
                 .body(makeBody())
         }
     }
-
-    private fun isKnown(
-        request: HttpServletRequest,
-        entityTag: String,
-    ): Boolean =
-        request
-            .getHeaders(HttpHeaders.IF_NONE_MATCH)
-            .asSequence()
-            .flatMap { it.split(',') }
-            .map { it.trim() }
-            .any { it == "*" || it.removePrefix("W/") == entityTag.removePrefix("W/") }
 }

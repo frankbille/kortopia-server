@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.prices.PriceDays
-import dk.frankbille.kortopia.server.catalog.prices.amount
+import dk.frankbille.kortopia.server.pricestatistics.PriceDayService
+import dk.frankbille.kortopia.server.catalog.amount
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.portfolio.dayOf
 import org.springframework.jdbc.core.queryForObject
@@ -77,7 +77,7 @@ class PriceDaysOf(val origin: Origin, val language: String?, val languages: List
     }
 }
 
-/** What the pages about prices read from `price_day`, which [PriceDays] keeps. It is a few rows for each day, so all of it is read. */
+/** What the pages about prices read from `price_day`, which [PriceDayService] keeps. It is a few rows for each day, so all of it is read. */
 @Component
 class PriceTotals(private val db: Database, private val clock: Clock) {
     private val jdbc = db.jdbc

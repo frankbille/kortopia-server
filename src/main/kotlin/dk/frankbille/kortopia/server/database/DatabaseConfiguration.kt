@@ -7,11 +7,14 @@ import dk.frankbille.kortopia.server.settings.SettingsRules
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.transaction.annotation.EnableTransactionManagement
+import org.springframework.transaction.annotation.RollbackOn
 
 private const val MOST_CONNECTIONS = 10
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(KortopiaProperties::class)
+@EnableTransactionManagement(proxyTargetClass = true, rollbackOn = RollbackOn.ALL_EXCEPTIONS)
 class DatabaseConfiguration {
 
     /** Nothing works without it, so this is where the server stops when the settings are unsafe. */

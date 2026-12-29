@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.prices.PriceDays
-import dk.frankbille.kortopia.server.catalog.prices.amount
+import dk.frankbille.kortopia.server.pricestatistics.JumpRule
+import dk.frankbille.kortopia.server.catalog.amount
 import dk.frankbille.kortopia.server.db.Database
 import org.springframework.jdbc.core.queryForObject
 import org.springframework.stereotype.Component
@@ -70,8 +70,8 @@ class PriceChanges(private val db: Database, private val json: ObjectMapper) {
             val after = rs.getLong("amount")
             Jump(
                 card(rs), Origin(rs.getString("source"), rs.getString("currency")), rs.getLong("day_before"), before, rs.getBoolean("offer_before"), rs.getLong("day"), after,
-                rs.getBoolean("offer"), orNull("latest"), orNull("later")?.takeUnless { PriceDays.isJump(before, rs.getLong("amount_later")) },
-                orNull("earlier")?.let { !PriceDays.isJump(it, after) } ?: false,
+                rs.getBoolean("offer"), orNull("latest"), orNull("later")?.takeUnless { JumpRule.isJump(before, rs.getLong("amount_later")) },
+                orNull("earlier")?.let { !JumpRule.isJump(it, after) } ?: false,
             )
         },
         *listOfNotNull<Any>(from, language, limit, offset).toTypedArray(),

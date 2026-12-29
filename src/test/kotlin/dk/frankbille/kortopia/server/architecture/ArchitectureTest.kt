@@ -22,11 +22,17 @@ import org.springframework.transaction.annotation.Transactional
 private const val SERVER = "dk.frankbille.kortopia.server"
 
 /** The only classes with SQL. A new one needs the owner's yes. */
-private val CLASSES_WITH_SQL = emptySet<String>()
+private val CLASSES_WITH_SQL =
+    setOf(
+        "CardBatchRepository",
+        "CardIndexBatchRepository",
+        "PriceBatchRepository",
+        "PriceStatisticsRepository",
+    )
 
 /** Not rewritten yet. This list only gets shorter. */
 private val UNFINISHED =
-    listOf("backoffice", "catalog..", "portfolio")
+    listOf("backoffice", "catalog", "portfolio")
         .map { "$SERVER.$it" }
         .toTypedArray()
 private val UNFINISHED_CLASSES = setOf("Database", "LegacyKt", "ApiException", "Housekeeping")

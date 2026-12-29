@@ -2,8 +2,8 @@ package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.catalog.Wanted
 import dk.frankbille.kortopia.server.catalog.id
-import dk.frankbille.kortopia.server.catalog.images.ImageSender
-import dk.frankbille.kortopia.server.catalog.isLanguage
+import dk.frankbille.kortopia.server.image.ImageSender
+import dk.frankbille.kortopia.server.card.isLanguage
 import dk.frankbille.kortopia.server.web.notFound
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -118,7 +118,7 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
     fun picture(
         @PathVariable language: String, @PathVariable card: String, @PathVariable size: String, @RequestParam v: String?, request: HttpServletRequest,
         response: HttpServletResponse,
-    ) = images.send(id(language, card, "picture"), size, v, "private", removedToo = true, request, response)
+    ) = images.send(language, card, size, v, "private", isRemovedToo = true, request, response)
 
     private companion object {
         /** More sets than this aren't shown above the cards that were found. */

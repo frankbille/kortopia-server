@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.writeText
+import dk.frankbille.kortopia.server.web.writeText
 import jakarta.servlet.http.HttpServletResponse
 import java.io.Writer
 

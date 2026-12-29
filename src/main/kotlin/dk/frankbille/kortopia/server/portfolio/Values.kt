@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.portfolio
 
-import dk.frankbille.kortopia.server.catalog.prices.dayText
+import dk.frankbille.kortopia.server.catalog.dayText
 import dk.frankbille.kortopia.server.feed.CursorService
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.feed.Position

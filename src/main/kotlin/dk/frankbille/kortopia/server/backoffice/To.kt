@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.imageVersion
+import dk.frankbille.kortopia.server.card.imageVersionOf
 import dk.frankbille.kortopia.server.session.BACKOFFICE
 import org.springframework.web.util.UriUtils
 import java.net.URLEncoder
@@ -38,7 +38,7 @@ object To {
     fun prices(path: String, origin: String?, language: String?, vararg more: Pair<String, String?>): String = page(PRICES + path, "from" to origin, "language" to language, *more)
 
     /** With the version, so that the browser can keep it. */
-    fun picture(card: String, size: String, sha256: String): String = "${card(card)}/$size?v=${imageVersion(sha256)}"
+    fun picture(card: String, size: String, sha256: String): String = "${card(card)}/$size?v=${imageVersionOf(sha256)}"
 
     /** [path] with what is asked for. What is empty is left out. */
     fun page(path: String, vararg query: Pair<String, String?>): String {

@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.portfolio
 
-import dk.frankbille.kortopia.server.catalog.prices.amount
+import dk.frankbille.kortopia.server.catalog.amount
 import dk.frankbille.kortopia.server.db.Database
 import java.time.Instant
 import java.time.ZoneId

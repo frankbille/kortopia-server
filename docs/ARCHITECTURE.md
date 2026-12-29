@@ -12,8 +12,11 @@ the European Central Bank <--- once a day --- exchange rates
 
 | Package (`dk.frankbille.kortopia.server`) | What is in it |
 |---|---|
-| `catalog` | Sets and cards: delivering them, and giving them out. `Lines` and `Delivery` are what all deliveries share, and `DeliveryLog` remembers them |
-| `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
+| `card`, `price`, `image` | Sets and cards, prices, and pictures: what is stored, and giving it out. `ImageStore` is the only code that touches files |
+| `delivery` | What all deliveries share: `DeliveryLineReader` reads the lines, `DeliveryService` checks and saves them, `DeliveryRecordService` remembers the delivery |
+| `carddelivery`, `pricedelivery`, `imagedelivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
+| `cardindex` | What is inside a card's JSON and has to be searched or counted |
+| `pricestatistics` | The totals of prices for each day |
 | `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
 | `user` | The users, and who they are at the providers |
 | `session` | Who is signed in to the app and to the backoffice, and for how long a provider's group lets somebody in (`MembershipService`) |
@@ -26,7 +29,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `rate` | Exchange rates: `ExchangeRateScheduler` says when to get them, `RateJudge` which to believe, `ExchangeRateController` gives them out |
 | `feed` | How changes get their numbers, and the cursors that phones have |
 | `database` | The connection, and what entities have in common |
-| `web` | Errors, limits on size, the log of requests, caching, and `safeText` for text from elsewhere that is kept |
+| `web` | Errors, limits on size, the log of requests, caching, answers as text, and `safeText` for text from elsewhere that is kept |
 | `settings`, `exceptions`, `validation` | What can be set, the errors, and checks of what is sent |
 | the package itself | `Housekeeping` |
 
@@ -72,7 +75,7 @@ itself needs to search by has a column. The order of fields in the text must sta
 ## The totals of prices for each day
 
 `price_day` has a row for each source, currency, language and day: how many prices, what they add up to, and how they compare with the last day before that had any. `price_jump` has the prices that look like faults. Only the
-backoffice reads them, and the app hears nothing of it. `PriceDays` makes both. Why, and what the numbers mean, is in [DECISIONS.md](DECISIONS.md#pages-about-prices).
+backoffice reads them, and the app hears nothing of it. `pricestatistics` makes both: `PriceDayService` says when, and `PriceDayCalculationService` works a day out. Why, and what the numbers mean, is in [DECISIONS.md](DECISIONS.md#pages-about-prices).
 
 1. **Whoever changes prices, or removes a card or brings it back, marks the days** in the same transaction, in `price_day_work`. So nothing is forgotten if the server stops.
 2. **Then one thread works each day out from all its prices**, the first day first. It never adds to what was there, so it doesn't matter in which order days come, or how often. If the day was marked again meanwhile (`marks`), the result is
@@ -82,7 +85,7 @@ backoffice reads them, and the app hears nothing of it. `PriceDays` makes both. 
 
 - After an update the days that are there already are filled in by themselves, in the same way. It rests after each day for as long as the day took. If the server is restarted, it goes on where it was.
 - **`price_point_day` is the index that lets one day be read** without the rest. Never ask `price_point` for something without a series or a day.
-- Anything new that changes a price or whether a card counts has to call `PriceDays.changed`. If it doesn't, the totals are wrong for up to a day.
+- Anything new that changes a price or whether a card counts has to call `PriceDayMarkService`. If it doesn't, the totals are wrong for up to a day.
 - **When a rule in it changes**, such as what looks like a fault: add a migration with `UPDATE price_day_work SET todo = TRUE, marks = marks + 1;`. Otherwise it takes a day before all days follow it.
 
 ## Backoffice pages
@@ -91,12 +94,12 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 
 - **A page never loads everything into memory, or holds up the app.** The database counts, and long lists are shown a page at a time (`Paging` and `pager.html`). Reading has no transaction.
 - **`price_point` is never gone through.** One day of it can be read, over the index `price_point_day`. Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
-- `last_delivery` says when each kind was last saved, also when nothing in it was new. `Deliveries` writes it.
+- `last_delivery` says when each kind was last saved, also when nothing in it was new. `DeliveryRecordService` writes it.
 - What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
 - **What the pages about cards ask the database is in `Catalog`**, and nothing it counts is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
-- **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndex` writes it with the card, and compares all of it with the cards each time the server starts.
-  To change what is in it, change `CardIndex.index`: the next start does the rest, without a migration. Nothing the app gets comes from it.
+- **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, and compares all of it with the cards each time the server starts.
+  To change what is in it, change `CardIndexService.indexCard`: the next start does the rest, without a migration. Nothing the app gets comes from it.
 - Addresses are made in `To`, because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
 - **What the pages about prices ask is in `PriceTotals`** (the days, and which of them stand out) **and `PriceChanges`** (single cards). Two sources or currencies are never added together: a page shows one `Origin` at a time.
 - **Charts are SVG in the page**, drawn by `Chart` and shown with `chart.html`. The picture is stretched to the width, and the amounts and days are ordinary text beside it. The browser is told to use no style from the page itself, so what lines look like is in
@@ -106,7 +109,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **What the pages about users ask is in `People`.** `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
 - **A page changes something only through the service that the API uses too**, and then sends the browser on (`Said`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
   Something new to do is a function there that begins with `check` and `remember`, and a name in `Deed`.
-- **`DeliveryLog` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
+- **`DeliveryRecordService` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
 - A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
 
 ## Exchange rates

@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.DeliveryLog
+import dk.frankbille.kortopia.server.delivery.DeliveryRecordService
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.session.BACKOFFICE
 import dk.frankbille.kortopia.server.web.notFound
@@ -21,7 +21,7 @@ data class Delivered(
 ) {
     val what = when (kind) { "sets" -> "Sets"; "cards" -> "Cards"; "prices" -> "Prices"; else -> "Pictures" }
     val isPictures get() = kind == "images"
-    val saved get() = outcome == DeliveryLog.SAVED
+    val saved get() = outcome == "saved"
     val took get() = Format.took(endedAt - beganAt)
 
     /** Why nothing was saved. */
@@ -37,7 +37,7 @@ data class Delivered(
 
 data class RefusedLine(val line: Long, val item: String?, val code: String, val detail: String)
 
-/** What has been delivered, as [DeliveryLog] remembers it. */
+/** What has been delivered, as [DeliveryRecordService] remembers it. */
 @Controller
 @RequestMapping("$BACKOFFICE/deliveries")
 class DeliveryPages(private val db: Database) {
