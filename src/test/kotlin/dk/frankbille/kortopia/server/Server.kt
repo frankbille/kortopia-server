@@ -50,7 +50,8 @@ class Server(
             }
             SpringApplicationBuilder(Application::class.java).run(
                 "--server.port=0",
-                // Only here: macOS lets another program take the same port on this address, and it would get our requests.
+                // Only here: macOS lets another program take the same port on this address,
+                // and it would get our requests.
                 "--server.address=127.0.0.1",
                 "--kortopia.data-dir=$dataDir",
                 "--kortopia.admin.username=$ADMIN",
