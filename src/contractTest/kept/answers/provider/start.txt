@@ -1,0 +1,8 @@
+GET /api/v1/auth/oidc/main/start?challenge=NDJ1ouZQXvmltR4PassO5zlVwDK0N-H0NXAU-_g69CY&state=a-state-of-the-app-in-the-tests
+
+302
+cache-control: no-store
+location: <the provider>/authorize?scope=openid+email+profile&response_type=code&redirect_uri=https%3A%2F%2Fcards.example.org%2Fapi%2Fv1%2Fauth%2Foidc%2Fmain%2Fcallback&state=<a random state>&code_challenge_method=S256&nonce=<a random nonce>&client_id=kortopia-in-moss-hollow&code_challenge=<a random code_challenge>
+set-cookie: kortopia-sign-in=<the value of kortopia-sign-in>; Path=/api/v1/auth/oidc; Max-Age=600; Expires=<a day and time that is Max-Age from now>; Secure; HttpOnly; SameSite=Lax
+
+(empty)

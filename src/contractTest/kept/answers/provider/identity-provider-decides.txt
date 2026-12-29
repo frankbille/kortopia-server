@@ -1,0 +1,11 @@
+DELETE /api/v1/me/identities/<the identity>
+
+409
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 409,
+  "code": "provider_decides",
+  "detail": "This provider decides whether you may use the server"
+}

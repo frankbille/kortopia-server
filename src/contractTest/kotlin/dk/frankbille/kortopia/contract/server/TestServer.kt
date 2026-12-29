@@ -10,10 +10,12 @@ import java.time.Duration
  * A server with a database and a data folder of its own. It can be stopped and started again with both, also as another version.
  *
  * @param settings on top of the ones every server needs. An empty value takes one of those away
+ * @param emptyButSet names that are given to the server with an empty value, as Docker Compose gives what isn't filled in
  */
 class TestServer(
     program: ServerProgram = ServerProgram.underTest,
     private val settings: Map<String, String> = emptyMap(),
+    private val emptyButSet: Set<String> = emptySet(),
 ) : AutoCloseable {
 
     val database = TestDatabase()
@@ -121,7 +123,7 @@ class TestServer(
                 "KORTOPIA_ADMIN_PASSWORD" to PASSWORD,
                 "KORTOPIA_EXCHANGE_RATES" to "false",
             ) + settings
-        ).filterValues { it.isNotEmpty() }
+        ).filterValues { it.isNotEmpty() } + emptyButSet.associateWith { "" }
 
     private fun waitUntilReady() {
         waitUntil("the server was ready", within = Duration.ofMinutes(2)) {

@@ -1,0 +1,22 @@
+The server can't start with these settings:
+  - KORTOPIA_APP_REDIRECT must be an address
+  - KORTOPIA_DB_PASSWORD is missing or unsafe: use at least 12 random characters, such as from: openssl rand -hex 24
+  - KORTOPIA_DB_URL must begin with jdbc:postgresql:
+  - KORTOPIA_DB_URL must not contain a password: use KORTOPIA_DB_PASSWORD
+  - KORTOPIA_DB_USER is missing
+  - KORTOPIA_EXCHANGE_RATES_URL must be an https address
+  - KORTOPIA_GROUP_DAYS must be from 1 to 3650
+  - KORTOPIA_OIDC_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_CLIENTID is missing
+  - KORTOPIA_OIDC_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_GROUPSCLAIM is missing: the name of the claim that has the groups
+  - KORTOPIA_OIDC_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_GROUPSSCOPE must be one scope
+  - KORTOPIA_OIDC_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA_ISSUER must be an https address
+  - KORTOPIA_OIDC_OTHER_ISSUER must be an https address
+  - KORTOPIA_PUBLIC_URL must be the server's https address when there is a provider to sign in with
+  - KORTOPIA_SESSION_DAYS must be from 1 to 3650
+  - KORTOPIA_SIGN_UP must be false when a USERSGROUP decides who may use the app: anybody could make a user with a password
+  - The name of the provider 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' may only have a-z and 0-9
+  - Two providers with the same ISSUER must have the same USERSGROUP and ADMINSGROUP
+
+Action:
+
+Change the settings. They are explained in README.md.

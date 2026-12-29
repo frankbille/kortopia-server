@@ -1,0 +1,6 @@
+The server can't start with these settings:
+  - The first administrator can't be made: The password must have at least 12 characters. See KORTOPIA_ADMIN_USERNAME, _EMAIL and _PASSWORD
+
+Action:
+
+Change the settings. They are explained in README.md.

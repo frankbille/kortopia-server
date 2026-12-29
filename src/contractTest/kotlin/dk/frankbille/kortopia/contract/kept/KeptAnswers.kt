@@ -9,8 +9,12 @@ import java.util.Base64
  * Compares answers with the kept ones: the status, the headers, and the body with every field, value and order.
  *
  * What is new each time is hidden by [Disguise]. Each test class has one of these, so that a name it gives to something is only its own.
+ *
+ * @param onEveryAnswer the headers that are checked each time instead of being written. The backoffice's pages have [ON_EVERY_PAGE]
  */
-class KeptAnswers {
+class KeptAnswers(
+    private val onEveryAnswer: Map<String, String> = ON_EVERY_API_ANSWER,
+) {
 
     private val disguise = Disguise()
 
@@ -37,6 +41,22 @@ class KeptAnswers {
         name: String,
         answer: Answer,
     ) {
+        compare(name, answer, readable(answer))
+    }
+
+    /** The same, but for a page: how it looks isn't held still, so what is in it isn't written. */
+    fun compareHeaders(
+        name: String,
+        answer: Answer,
+    ) {
+        compare(name, answer, "(not kept)")
+    }
+
+    private fun compare(
+        name: String,
+        answer: Answer,
+        body: String,
+    ) {
         checkWhatEveryAnswerHas(answer)
         KeptFile("answers/$name").compare(
             buildString {
@@ -44,12 +64,12 @@ class KeptAnswers {
                 appendLine()
                 appendLine(answer.status)
                 for ((header, values) in answer.headers.toSortedMap()) {
-                    if (header !in NOT_COMPARED && header !in ON_EVERY_ANSWER) {
+                    if (header !in NOT_COMPARED && header !in onEveryAnswer) {
                         values.forEach { appendLine("$header: ${disguise.hide(it)}") }
                     }
                 }
                 appendLine()
-                append(disguise.hide(readable(answer)))
+                append(disguise.hide(body))
             },
         )
     }
@@ -62,7 +82,7 @@ class KeptAnswers {
             .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
 
     private fun checkWhatEveryAnswerHas(answer: Answer) {
-        for ((header, value) in ON_EVERY_ANSWER) {
+        for ((header, value) in onEveryAnswer) {
             assertThat(answer.header(header)).describedAs("$header in $answer").isEqualTo(value)
         }
     }
@@ -77,21 +97,27 @@ class KeptAnswers {
         }
     }
 
-    private companion object {
+    companion object {
 
         /**
          * They come from the web server and the connection, and say nothing about the answer. `Vary` only says whether an answer is long
          * enough to be compressed.
          */
-        val NOT_COMPARED = setOf("date", "content-length", "transfer-encoding", "connection", "keep-alive", "vary")
+        private val NOT_COMPARED = setOf("date", "content-length", "transfer-encoding", "connection", "keep-alive", "vary")
 
         /** Checked each time, but not written in every file. */
-        val ON_EVERY_ANSWER = mapOf(
+        val ON_EVERY_API_ANSWER = mapOf(
             "content-security-policy" to "default-src 'none'; frame-ancestors 'none'; sandbox",
             "referrer-policy" to "no-referrer",
             "x-content-type-options" to "nosniff",
             "x-frame-options" to "DENY",
             "x-xss-protection" to "0",
         )
+
+        /** The same for what is under `/backoffice`, which may use its own style, pictures and forms. */
+        val ON_EVERY_PAGE = ON_EVERY_API_ANSWER + (
+            "content-security-policy" to
+                "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+            )
     }
 }

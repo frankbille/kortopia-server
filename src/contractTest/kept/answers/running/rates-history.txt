@@ -1,0 +1,37 @@
+GET /api/v1/rates/history
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "base": "EUR",
+  "source": "ecb",
+  "days": [
+    {
+      "day": "<the first day>",
+      "rates": {
+        "DKK": 7.5012,
+        "EUR": 1,
+        "USD": 1.25
+      }
+    },
+    {
+      "day": "<the second day>",
+      "rates": {
+        "DKK": 7.5023,
+        "EUR": 1,
+        "USD": 1.2512
+      }
+    },
+    {
+      "day": "<the last day>",
+      "rates": {
+        "DKK": 7.5034,
+        "EUR": 1,
+        "USD": 1.2524
+      }
+    }
+  ]
+}

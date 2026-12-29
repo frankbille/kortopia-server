@@ -1,0 +1,11 @@
+GET /api/v1/auth/oidc/main/start?challenge=NDJ1ouZQXvmltR4PassO5zlVwDK0N-H0NXAU-_g69CY&state=short
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "The state must have 16 to 200 characters"
+}

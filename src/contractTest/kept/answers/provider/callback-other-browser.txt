@@ -1,0 +1,11 @@
+GET /api/v1/auth/oidc/main/callback?code=code-<an id>&state=<a random state>
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "This sign-in wasn't begun here, or it took too long. Begin again in the app"
+}

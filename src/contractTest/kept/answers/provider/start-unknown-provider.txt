@@ -1,0 +1,11 @@
+GET /api/v1/auth/oidc/nobody/start?challenge=NDJ1ouZQXvmltR4PassO5zlVwDK0N-H0NXAU-_g69CY&state=a-state-of-the-app-in-the-tests
+
+404
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 404,
+  "code": "not_found",
+  "detail": "There is no such provider"
+}

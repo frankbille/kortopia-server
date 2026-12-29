@@ -45,6 +45,9 @@ class PretendProvider(
     /** Refresh tokens the server said it is done with. */
     val revoked = CopyOnWriteArrayList<String>()
 
+    /** The subjects whose refresh tokens those were. */
+    val revokedFor = CopyOnWriteArrayList<String>()
+
     init {
         http.createContext("/.well-known/openid-configuration") { it.answer(200, configuration()) }
         http.createContext("/keys") { it.answer(200, mapOf("keys" to listOf(signature.publicKey()))) }
@@ -161,7 +164,7 @@ class PretendProvider(
 
     private fun revoke(exchange: HttpExchange) {
         val token = form(exchange)["token"].orEmpty()
-        refreshTokens.remove(token)
+        refreshTokens.remove(token)?.let { revokedFor += it }
         revoked += token
         exchange.answer(200, emptyMap())
     }

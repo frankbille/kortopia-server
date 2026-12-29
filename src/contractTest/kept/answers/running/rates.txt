@@ -1,0 +1,17 @@
+GET /api/v1/rates
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "day": "<the last day>",
+  "base": "EUR",
+  "source": "ecb",
+  "rates": {
+    "DKK": 7.5034,
+    "EUR": 1,
+    "USD": 1.2524
+  }
+}

@@ -1,0 +1,7 @@
+POST a form without its token
+
+403
+cache-control: no-store
+content-type: text/html;charset=UTF-8
+
+(not kept)
