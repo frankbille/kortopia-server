@@ -38,14 +38,14 @@ class Membership(private val db: Database, private val clock: Clock, settings: S
     }
 
     /** Can the user take this way in away from themselves? Not if it is what decides whether they may be here. */
-    fun decides(user: String, issuer: String): Boolean = issuer in issuers && until(user) != null
+    fun decides(issuer: String): Boolean = issuer in issuers
 
     /** The provider was asked just now, and lets them in. */
     fun confirm(person: Person) {
         db.jdbc.update("UPDATE identity SET confirmed_at = ? WHERE issuer = ? AND subject = ?", clock.millis(), person.issuer, person.subject)
     }
 
-    /** The provider was asked just now, and they aren't in the group. What they are signed in on ends. Their portfolio stays. */
+    /** The provider was asked just now, and they aren't in the group. What they are signed in on ends, and what they had begun. Their portfolio stays. */
     fun refuse(person: Person) = db.write {
         db.jdbc.update("UPDATE identity SET confirmed_at = NULL WHERE issuer = ? AND subject = ?", person.issuer, person.subject)
         db.jdbc.update(
@@ -54,6 +54,7 @@ class Membership(private val db: Database, private val clock: Clock, settings: S
                    WHERE i.issuer = ? AND i.subject = ? AND NOT (u.administrator AND u.password_hash IS NOT NULL))""",
             person.issuer, person.subject,
         )
+        db.jdbc.update("DELETE FROM oidc_attempt WHERE issuer = ? AND subject = ?", person.issuer, person.subject)
         Unit
     }
 }

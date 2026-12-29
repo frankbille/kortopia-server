@@ -96,7 +96,7 @@ All are environment variables. The server refuses to start if something is missi
 | `KORTOPIA_DB_USER`, `KORTOPIA_DB_PASSWORD` | none | For PostgreSQL. The password needs 12 characters |
 | `KORTOPIA_DATA_DIR` | `/data` in the image | The pictures, and SQLite's database |
 | `KORTOPIA_PUBLIC_CATALOG` | `false` | `true`: anybody can read cards, prices and pictures without signing in. They are other people's: think before you hand them out |
-| `KORTOPIA_SIGN_UP` | `false` | `true`: anybody can make a user. It then also tells whether a username is taken |
+| `KORTOPIA_SIGN_UP` | `false` | `true`: anybody can make a user. It then also tells whether a username is taken. Not together with a users' group |
 | `KORTOPIA_TRUST_PROXY` | `false` | `true` behind a proxy, and **only** then: it says who is asking, which limits how often one address can try to sign in |
 | `KORTOPIA_SESSION_DAYS` | `180` | How long a device stays signed in without being used |
 | `KORTOPIA_PUBLIC_URL` | none | The server's https address. Needed for signing in with a provider |
@@ -132,11 +132,14 @@ The provider's groups decide who may do that, and who may use the app. With [Poc
    KORTOPIA_OIDC_MAIN_GROUPSSCOPE=client_groups
    ```
 4. Open `/backoffice` and sign in. Pocket ID asks once whether the server may see your groups: leave it ticked. If you get in, the groups arrive as they should.
-5. Then the users' group, `KORTOPIA_OIDC_MAIN_USERSGROUP=kortopia-users`. From now on it decides who may use the app.
+5. Then the users' group, `KORTOPIA_OIDC_MAIN_USERSGROUP=kortopia-users`. From now on it decides who may use the app. `KORTOPIA_SIGN_UP` must be `false`, or the server won't start.
+   Whoever added the provider to their user more than 30 days ago, and hasn't signed in with it since this version, is asked to sign in again. It is the same user, and the phone keeps what it has.
 
 What then happens:
 
-- Somebody new in the users' group gets a user the first time they sign in. Who has one already keeps it, with their portfolio. An administrator without the users' group can't use the app.
+- Somebody new in the users' group gets a user the first time they sign in. Whoever signs in with the provider already keeps their user and portfolio. An administrator without the users' group can't use the app.
+- **Somebody with only a password isn't known by the provider**, so the group doesn't count for them. If they come with the provider and have the same name or email as a user here, they get `no_user` rather than a second, empty
+  user. They sign in with the password and add the provider in the app (`POST /api/v1/me/identities`), or an administrator writes their email from the provider on the user.
 - The app asks to sign in with the provider again every 30 days (`KORTOPIA_GROUP_DAYS`). One device is enough for all of a person's devices.
 - **Taken out of the users' group**: out of the app the next time they sign in anywhere on this server, else within those 30 days. To do it at once, turn their user off
   (`PATCH /api/v1/admin/users/<id>` with `{"disabled": true}`). Their portfolio is never deleted.

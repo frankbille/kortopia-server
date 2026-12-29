@@ -76,8 +76,11 @@ data class Settings(
                 }
             }
             // Otherwise the one without a group would be a way around the other.
-            if (providers.values.groupBy { it.issuer }.values.any { same -> same.map { it.usersGroup }.distinct().size > 1 }) {
-                add("Two providers with the same ISSUER must have the same USERSGROUP")
+            if (providers.values.groupBy { it.issuer }.values.any { same -> same.map { it.usersGroup to it.adminsGroup }.distinct().size > 1 }) {
+                add("Two providers with the same ISSUER must have the same USERSGROUP and ADMINSGROUP")
+            }
+            if (signUp && providers.values.any { it.usersGroup.isNotBlank() }) {
+                add("KORTOPIA_SIGN_UP must be false when a USERSGROUP decides who may use the app: anybody could make a user with a password")
             }
             if (runCatching { URI(appRedirect).isAbsolute }.getOrDefault(false).not() || appRedirect.contains('#')) {
                 add("KORTOPIA_APP_REDIRECT must be an address")

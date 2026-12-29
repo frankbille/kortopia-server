@@ -170,6 +170,8 @@ class BackofficeSignInTest {
             assertThat(Browser(server).get("/backoffice/sign-in/home", "Sec-Fetch-Site" to site).location).isEqualTo("/backoffice/sign-in")
         }
         assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM oidc_attempt", Int::class.java)).isZero()
+        // The app's own way in can be opened from everywhere, but it has a limit of its own.
+        repeat(61) { server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash("x")}&state=${"s".repeat(16)}") }
         assertThat(Browser(server).get("/backoffice/sign-in/home", "Sec-Fetch-Site" to "same-origin").location).startsWith(provider.issuer)
     }
 

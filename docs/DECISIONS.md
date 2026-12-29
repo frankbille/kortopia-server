@@ -258,7 +258,10 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
 - **Why not faster**: the app has no provider on the phone and must work offline. Asking the provider in the background would need its refresh tokens in our database, permission for lasting access, and rules for when it is away. For a
   family, signing in once a month is a small price. If it is too slow, lower the setting; if it is a nuisance, raise it.
 - **It counts for the user, not the session.** Signing in on one device is enough for all. And a password doesn't get around it: somebody in the group can set one, and would otherwise go on using it when they are out.
-  For the same reason they can't take the provider off their user.
+  For the same reason nobody can take that provider off their user.
+- **The first time makes a user, unless there is one that may be theirs**, with the same email or name. Making another would give them an empty portfolio beside their own, and let somebody back in who was turned off. The server
+  can't join them by itself, because a name proves nothing.
+- **Signing up with a password can't be on at the same time.** It would be a way around the group, so the server doesn't start with both.
 - **An administrator with a password is let through**, as the way in when the provider is away. They can do more than that anyway.
 - **The group for administrators doesn't make anybody an administrator of the API.** That is still said on the user.
 - **When the provider says nothing about groups, nobody gets in**, but nobody who is in already is thrown out: it is more likely a wrong setting than an answer. An empty list is an answer.

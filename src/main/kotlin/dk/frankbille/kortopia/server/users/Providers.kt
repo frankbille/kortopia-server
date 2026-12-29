@@ -217,7 +217,8 @@ class Providers(
      * An email is only believed when the provider has verified it **and** an administrator wrote it on the user. If users could write it themselves,
      * somebody could put your email on theirs and wait for you to sign in to it. An administrator is never found by email.
      *
-     * Where a group decides who may use the app, those in it get a user the first time, and nobody else gets in.
+     * Where a group decides who may use the app, those in it get a user the first time, and nobody else gets in. But not when there is a user here that may be theirs,
+     * with the same email or name: they would be given an empty portfolio next to their own, or be let in again after being turned off.
      */
     fun userOf(person: Person, users: Users): User {
         if (person.inUsersGroup == false) throw notInGroup()
@@ -240,11 +241,16 @@ class Providers(
             return@write known
         }
         if (!settings.signUp && person.inUsersGroup != true) throw noUser()
+        if (person.inUsersGroup == true && (known != null || looksLikeSomebody(person, users))) throw notTied()
         // Without an email that already belongs to somebody: this is then another user.
         val new = users.create(freeName(person, users), email.takeIf { known == null }, null, administrator = false, emailTrusted = false)
         add(new.id, person)
         new
     }
+
+    /** A user with the same name that this provider doesn't know yet. With another person of the provider on it, the name is only the same by chance. */
+    private fun looksLikeSomebody(person: Person, users: Users): Boolean =
+        name(person)?.let(users::byLogin)?.let { !hasAnother(it.id, person.issuer) } ?: false
 
     /** Asked for by the user, who is signed in. */
     fun link(user: String, person: Person) = db.write {
@@ -258,7 +264,7 @@ class Providers(
         jdbc.update("UPDATE app_user SET portfolio_rev = portfolio_rev WHERE id = ?", user) // one at a time for each user
         val others = jdbc.query("SELECT id, issuer FROM identity WHERE user_id = ?", { rs, _ -> rs.getString(1) to rs.getString(2) }, user).toMap()
         val issuer = others[identity] ?: throw notFound("There is no such provider on this user")
-        if (membership.decides(user, issuer)) throw ApiException(HttpStatus.CONFLICT, "provider_decides", "This provider decides whether you may use the server")
+        if (membership.decides(issuer)) throw ApiException(HttpStatus.CONFLICT, "provider_decides", "This provider decides whether you may use the server")
         val password = jdbc.query("SELECT password_hash FROM app_user WHERE id = ?", { rs, _ -> rs.getString(1) ?: "" }, user).first()
         if (others.size == 1 && password.isEmpty()) throw ApiException(HttpStatus.CONFLICT, "last_way_in", "Set a password first")
         jdbc.update("DELETE FROM identity WHERE id = ? AND user_id = ?", identity, user)
@@ -278,9 +284,11 @@ class Providers(
         )
     }
 
+    private fun name(person: Person): String? =
+        (person.name ?: person.email?.substringBefore('@') ?: "").filter { it.isLetterOrDigit() || it in "._-" }.take(30).takeIf { it.matches(Users.USERNAME) }
+
     private fun freeName(person: Person, users: Users): String {
-        val wanted = (person.name ?: person.email?.substringBefore('@') ?: "").filter { it.isLetterOrDigit() || it in "._-" }.take(30)
-        val base = wanted.takeIf { it.matches(Users.USERNAME) } ?: "user"
+        val base = name(person) ?: "user"
         return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base$it" }.take(1000).first { users.byLogin(it) == null }
     }
 
@@ -321,12 +329,15 @@ class Providers(
                 if (provider.asksForGroups) groups = groups ?: groups(info.getClaim(provider.claimOfGroups))
             }
         }
-        return Told(Person(id, metadata.issuer.value, claims.subject.value, email?.take(254), email != null && verified, name), groups)
+        return Told(Person(id, metadata.issuer.value, claims.subject.value, email?.printable()?.take(254), email != null && verified, name?.printable()), groups)
     }
+
+    /** PostgreSQL can't save all of the others. */
+    private fun String.printable() = filterNot { it.isISOControl() }
 
     /** A list of names, or one name. A name is never taken apart, as it can have spaces and commas. Null if it is something else, or nothing. */
     private fun groups(claim: Any?): Set<String>? = when (claim) {
-        is Collection<*> -> claim.filterIsInstance<String>().toSet()
+        is Collection<*> -> claim.filterIsInstance<String>().takeIf { it.size == claim.size }?.toSet()
         is String -> setOf(claim)
         else -> null
     }
@@ -360,6 +371,9 @@ class Providers(
     private fun unknownAttempt() = invalid("This sign-in wasn't begun here, or it took too long. Begin again in the app")
     private fun badCode() = ApiException(HttpStatus.BAD_REQUEST, "bad_code", "The code is wrong, used or too old. Begin again")
     private fun noUser() = ApiException(HttpStatus.FORBIDDEN, "no_user", "There is no user for you on this server. Ask its administrator")
+    private fun notTied() = ApiException(
+        HttpStatus.FORBIDDEN, "no_user", "There is a user here that may be yours, but this provider isn't added to it. Sign in with its password and add it, or ask the administrator",
+    )
     private fun notInGroup() = ApiException(HttpStatus.FORBIDDEN, "not_in_group", "You don't have access to this server. Ask the one who runs it")
 
     private companion object {

@@ -207,6 +207,8 @@ class GroupsTest {
         assertThat(withPassword("bo").client().isIn()).isTrue()
         assertThat(linked.isIn()).isTrue()
         assertThat(withPassword("boss").client().get("/admin/users").status).isEqualTo(200)
+        val identity = linked.get("/me")["identities"].single().get("id").asString()
+        assertThat(linked.delete("/me/identities/$identity").status).describedAs("or the group wouldn't count once they are no longer an administrator").isEqualTo(409)
         users.create("next", null, password, administrator = true, emailTrusted = false)
         users.change(boss.id, null, null, administrator = false, disabled = null)
         assertThat(linked.isIn()).describedAs("no longer an administrator").isFalse()
@@ -230,6 +232,64 @@ class GroupsTest {
         assertThat(toApp()["code"].asString()).isEqualTo("no_user")
         assertThat(toBackoffice().isIn()).isFalse()
         assertThat(usernames()).containsExactly("mira")
+    }
+
+    @Test
+    fun `somebody who was turned off before they ever came with the provider doesn't get a new user`() {
+        val users = server.bean<Users>()
+        val mira = users.create("mira", "mira@example.org", null, administrator = false, emailTrusted = true)
+        users.change(mira.id, null, null, null, disabled = true)
+        person("mira", "users")
+        assertThat(toApp()["code"].asString()).isEqualTo("no_user")
+        assertThat(usernames()).containsExactly("mira")
+    }
+
+    @Test
+    fun `somebody with a password isn't given a second and empty user, but adds the provider to their own`() {
+        val users = server.bean<Users>()
+        users.create("mira", null, password, administrator = false, emailTrusted = false)
+        users.create("chief", "bo@example.org", password, administrator = true, emailTrusted = true)
+        for (name in listOf("mira", "bo")) {
+            person(name, "users")
+            assertThat(toApp()["code"].asString()).describedAs(name).isEqualTo("no_user")
+        }
+        person("mira", "users")
+        val mine = withPassword("mira").client()
+        assertThat(Phone(mine).sync(add())).isEmpty()
+        assertThat(mine.post("/me/identities", code() + ("password" to password)).status).isEqualTo(200)
+        val phone = Phone(toApp().client())
+        phone.sync()
+        assertThat(phone.copies).hasSize(1)
+        // Another person with the same name, now that it is known who the first one is.
+        provider.claims = provider.claims + mapOf("sub" to "another", "email" to "another@example.org")
+        assertThat(toApp()["user"].get("username").asString()).isEqualTo("mira2")
+    }
+
+    @Test
+    fun `a code from before somebody was taken out is worth nothing`() {
+        person("mira", "users")
+        val before = code()
+        person("mira", "chess")
+        toApp()
+        assertThat(server.anonymous().post("/auth/oidc/finish", before + ("device" to "x")).status).isEqualTo(400)
+        assertThat(usernames()).isEmpty()
+    }
+
+    @Test
+    fun `groups that aren't names are no answer`() {
+        person("mira", "users")
+        val phone = toApp().client()
+        provider.claims = provider.claims + ("app_groups" to listOf(mapOf("name" to "users"), "users"))
+        assertThat(toApp()["code"].asString()).isEqualTo("not_in_group")
+        assertThat(phone.isIn()).isTrue()
+    }
+
+    @Test
+    fun `strange characters in a name do no harm`() {
+        person("mira", "users", "admins")
+        provider.claims = provider.claims + ("preferred_username" to "mi\u0000ra\n")
+        assertThat(toApp()["user"].get("username").asString()).isEqualTo("mira")
+        assertThat(toBackoffice().get("/backoffice").html).contains("<span>mira</span>")
     }
 
     @Test

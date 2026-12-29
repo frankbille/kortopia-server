@@ -60,6 +60,8 @@ class SettingsTest {
         assertThat(with(provider.copy(groupsScope = "openid"))).describedAs("the claim has to have a name").hasSize(1)
         assertThat(with(provider.copy(groupsScope = "openid", groupsClaim = "roles"))).isEmpty()
         assertThat(with(provider, provider.copy(clientId = "another", usersGroup = ""))).describedAs("a way around the group").hasSize(1)
+        assertThat(with(provider, provider.copy(clientId = "another", adminsGroup = "others"))).hasSize(1)
+        assertThat(problems(Settings(publicUrl = "https://cards.example.org", signUp = true, oidc = mapOf("home" to provider)))).describedAs("another way around it").hasSize(1)
         assertThat(problems(Settings(groupDays = 0))).hasSize(1)
     }
 
