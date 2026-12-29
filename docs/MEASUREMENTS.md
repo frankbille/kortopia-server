@@ -63,13 +63,25 @@ What it means:
 
 ## The backoffice
 
-29 December 2026, with 45,000 cards with pictures, and a year of prices for 44,000 of them (16.1 million rows). SQLite, and the program started directly on the same Mac with the memory setting of the image.
-
 | Page | The first time | Median of 30 |
 |---|---|---|
-| Overview | 256 ms | 46 ms |
+| Overview, PostgreSQL | 179 ms | 23 ms |
+| Overview, SQLite | 256 ms | 46 ms |
 
-Not measured with PostgreSQL yet. `scripts/measure.py` does it too, and has a list to add new pages to.
+29 December 2026. PostgreSQL with `scripts/measure.py`, as at the top. SQLite with more in it, 45,000 cards with pictures and 16.1 million rows of prices, and the program started directly on the same Mac with the memory setting of the image.
+So the two can't be compared. `scripts/measure.py` has a list to add new pages to. The server used 307 MB after everything, as before the backoffice.
+
+## Asking the provider while the app is in use
+
+29 December 2026: `GET /me` from one program, one after the other, with the image, PostgreSQL and a Pocket ID on the same Mac.
+
+| | Median | 90% are faster than |
+|---|---|---|
+| Nothing to ask | 0.9 ms | 2.3 ms |
+| The request that makes the server ask, once an hour, for ten sessions in a row | 1.8 ms | 3.3 ms |
+| While Pocket ID hangs | 0.6 ms | 1.1 ms |
+
+The request doesn't wait for the answer. What it costs is that the server does the asking at the same moment.
 
 ## Exchange rates
 
