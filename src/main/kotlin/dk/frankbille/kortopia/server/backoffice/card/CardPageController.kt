@@ -181,7 +181,7 @@ class CardPageController(
                 charts = charts.take(CHARTS_SHOWN),
                 moreCharts = charts.size - CHARTS_SHOWN,
                 reaches =
-                    Reach.choices(reach) {
+                    Reach.buildChoices(reach) {
                         PageAddresses.page(details.card.address, QueryParameter("period", it.key))
                     },
             )

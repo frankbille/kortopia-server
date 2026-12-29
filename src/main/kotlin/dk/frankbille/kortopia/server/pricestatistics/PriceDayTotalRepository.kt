@@ -6,6 +6,11 @@ import org.springframework.data.jpa.repository.Query
 
 interface PriceDayTotalRepository : JpaRepository<PriceDayTotal, PriceDayTotalId> {
 
+    fun findByIdSourceAndIdCurrency(
+        source: String,
+        currency: String,
+    ): List<PriceDayTotal>
+
     @Query(
         """
         SELECT MAX(total.id.day) FROM PriceDayTotal total

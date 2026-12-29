@@ -1,13 +1,11 @@
 package dk.frankbille.kortopia.server.backoffice.card
 
+import dk.frankbille.kortopia.server.backoffice.CardPriceService
 import dk.frankbille.kortopia.server.backoffice.CardRow
 import dk.frankbille.kortopia.server.backoffice.CardRowService
 import dk.frankbille.kortopia.server.backoffice.CatalogStatisticsService
 import dk.frankbille.kortopia.server.backoffice.Format
-import dk.frankbille.kortopia.server.backoffice.Origin
 import dk.frankbille.kortopia.server.backoffice.PageAddresses
-import dk.frankbille.kortopia.server.backoffice.PriceChanges
-import dk.frankbille.kortopia.server.backoffice.PriceTotals
 import dk.frankbille.kortopia.server.backoffice.Reach
 import dk.frankbille.kortopia.server.backoffice.SetCounts
 import dk.frankbille.kortopia.server.backoffice.findOtherNames
@@ -33,8 +31,7 @@ class CardPageService(
     private val catalogStatisticsService: CatalogStatisticsService,
     private val cardRowService: CardRowService,
     private val cardIndexService: CardIndexService,
-    private val priceChanges: PriceChanges,
-    private val priceTotals: PriceTotals,
+    private val cardPriceService: CardPriceService,
     private val objectMapper: ObjectMapper,
 ) {
 
@@ -123,12 +120,9 @@ class CardPageService(
         cardId: String,
         reach: Reach,
     ): List<CardChart> {
-        val newest = priceTotals.newestDays()
-        val versions =
-            priceChanges
-                .ofCard(cardId, reach.from(newest.values.maxOrNull() ?: 0))
-                .map { (key, points) -> VersionPoints(key.first, Origin(key.second, key.third), points) }
-        return CardChart.drawAll(versions, newest)
+        val newest = cardPriceService.findNewestDays()
+        val firstDay = reach.findFirstDay(newest.values.maxOrNull() ?: 0)
+        return CardChart.drawAll(cardPriceService.findHistory(cardId, firstDay), newest)
     }
 
     private fun describeFacts(

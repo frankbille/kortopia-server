@@ -30,6 +30,7 @@ private val CLASSES_WITH_SQL =
         "CatalogStatisticsRepository",
         "PriceBatchRepository",
         "PriceStatisticsRepository",
+        "ServerStatusRepository",
     )
 
 /** Not rewritten yet. This list only gets shorter. */
@@ -37,44 +38,8 @@ private val UNFINISHED =
     listOf("catalog", "portfolio")
         .map { "$SERVER.$it" }
         .toTypedArray()
-private val UNFINISHED_CLASSES = setOf("Database", "LegacyKt", "ApiException", "Housekeeping")
-
-/** By name, as some of them are also the name of a finished class elsewhere. */
-private val UNFINISHED_IN_BACKOFFICE =
-    setOf(
-        "Arrival",
-        "CalendarDay",
-        "CalendarMonth",
-        "DayRow",
-        "DayTotals",
-        "Delivered",
-        "DeliveryPages",
-        "Jump",
-        "Move",
-        "NewestRow",
-        "Origin",
-        "OverviewPage",
-        "Period",
-        "PriceChanges",
-        "PriceDay",
-        "PriceDaysOf",
-        "PricePages",
-        "PricePoint",
-        "PriceSource",
-        "PriceTotals",
-        "PricedCard",
-        "PricelessRow",
-        "ProviderButton",
-        "Reach",
-        "RefusedLine",
-        "Rows",
-        "ServerStatus",
-        "ServerStatusKt",
-        "SignInPages",
-        "Status",
-        "TooFew",
-        "Trouble",
-    )
+private val UNFINISHED_CLASSES =
+    setOf("Database", "LegacyKt", "ApiException", "Housekeeping")
 
 /**
  * How the code is built. When one of these fails, the message says what to do instead and which class shows how. Change
@@ -315,7 +280,6 @@ class ArchitectureTest {
                 .that(
                     resideInAnyPackage(*UNFINISHED)
                         .or(isNamedOneOf(UNFINISHED_CLASSES))
-                        .or(resideInAPackage("$SERVER.backoffice").and(isNamedOneOf(UNFINISHED_IN_BACKOFFICE)))
                         .negate(),
                 )
     }

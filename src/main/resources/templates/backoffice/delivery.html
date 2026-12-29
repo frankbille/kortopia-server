@@ -1,38 +1,38 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${delivery.what} + ' delivered', ~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${page.delivery.what} + ' delivered', ~{::main})}">
 <body>
 <main>
   <nav class="path" aria-label="Where this is"><a th:href="${to.DELIVERIES}">Deliveries</a></nav>
-  <h1 th:text="${delivery.what} + (${delivery.about} == null ? '' : ': ' + ${delivery.about})">Prices: cardmarket, EUR, 2030-06-15</h1>
-  <p class="ok" th:if="${delivery.saved}"><span class="icon" aria-hidden="true">✓</span> Saved</p>
-  <p class="notice" th:unless="${delivery.saved}"><strong>Nothing was saved.</strong> <span th:text="${delivery.why} + '.'">More than 10% was refused.</span> The numbers below are what would have been.</p>
+  <h1 th:text="${page.delivery.what} + (${page.delivery.about} == null ? '' : ': ' + ${page.delivery.about})">Prices: cardmarket, EUR, 2030-06-15</h1>
+  <p class="ok" th:if="${page.delivery.saved}"><span class="icon" aria-hidden="true">✓</span> Saved</p>
+  <p class="notice" th:unless="${page.delivery.saved}"><strong>Nothing was saved.</strong> <span th:text="${page.delivery.why} + '.'">More than 10% was refused.</span> The numbers below are what would have been.</p>
   <dl class="tiles">
-    <div><dt>Added</dt><dd th:text="${format.number(delivery.added)}">0</dd></div>
-    <div><dt>Changed</dt><dd th:text="${format.number(delivery.changed)}">0</dd></div>
-    <div><dt>Unchanged</dt><dd th:text="${format.number(delivery.unchanged)}">0</dd></div>
-    <div><dt>Removed</dt><dd th:text="${format.number(delivery.removed)}">0</dd></div>
-    <div><dt>Refused</dt><dd th:text="${format.number(delivery.refused)}">0</dd></div>
-    <div><dt>Took</dt><dd class="words" th:text="${delivery.took}">1.7 seconds</dd></div>
+    <div><dt>Added</dt><dd th:text="${format.number(page.delivery.added)}">0</dd></div>
+    <div><dt>Changed</dt><dd th:text="${format.number(page.delivery.changed)}">0</dd></div>
+    <div><dt>Unchanged</dt><dd th:text="${format.number(page.delivery.unchanged)}">0</dd></div>
+    <div><dt>Removed</dt><dd th:text="${format.number(page.delivery.removed)}">0</dd></div>
+    <div><dt>Refused</dt><dd th:text="${format.number(page.delivery.refused)}">0</dd></div>
+    <div><dt>Took</dt><dd class="words" th:text="${page.delivery.took}">1.7 seconds</dd></div>
   </dl>
   <dl class="list facts">
-    <div><dt>By the key</dt><dd th:text="${delivery.key}">nightly sync</dd></div>
-    <div><dt>Began</dt><dd th:text="${format.time(delivery.beganAt)}">15 June 2030, 07:00</dd></div>
-    <div th:if="${delivery.requests > 1}"><dt>Ended</dt><dd th:text="${format.time(delivery.endedAt)}">15 June 2030, 07:30</dd></div>
-    <div th:if="${delivery.requests > 1}"><dt>Requests</dt><dd th:text="${format.number(delivery.requests)}">20,000</dd></div>
+    <div><dt>By the key</dt><dd th:text="${page.delivery.key}">nightly sync</dd></div>
+    <div><dt>Began</dt><dd th:text="${format.time(page.delivery.beganAt)}">15 June 2030, 07:00</dd></div>
+    <div th:if="${page.delivery.requests > 1}"><dt>Ended</dt><dd th:text="${format.time(page.delivery.endedAt)}">15 June 2030, 07:30</dd></div>
+    <div th:if="${page.delivery.requests > 1}"><dt>Requests</dt><dd th:text="${format.number(page.delivery.requests)}">20,000</dd></div>
   </dl>
 
-  <th:block th:if="${delivery.refused > 0}">
+  <th:block th:if="${page.delivery.refused > 0}">
     <h2>What was refused</h2>
-    <p th:if="${delivery.refused > lines.size()}" th:text="'The first ' + ${format.number(lines.size())} + ' of ' + ${format.number(delivery.refused)} + '.'">The first 100 of 240.</p>
+    <p th:if="${page.delivery.refused > page.lines.size()}" th:text="'The first ' + ${format.number(page.lines.size())} + ' of ' + ${format.number(page.delivery.refused)} + '.'">The first 100 of 240.</p>
     <div class="table" tabindex="0">
       <table>
-        <thead><tr><th class="number" th:text="${delivery.pictures ? 'File' : 'Line'}">Line</th><th>Id</th><th>Why</th></tr></thead>
+        <thead><tr><th class="number" th:text="${page.delivery.pictures ? 'File' : 'Line'}">Line</th><th>Id</th><th>Why</th></tr></thead>
         <tbody>
-          <tr th:each="line : ${lines}"><td class="number" th:text="${format.number(line.line)}">7</td><td class="title" th:text="${line.item == null ? '–' : line.item}">en/moss1-003</td><td class="title"><span th:text="${line.detail}">There is no such set</span> <span class="more" th:text="${line.code}">unknown_set</span></td></tr>
+          <tr th:each="line : ${page.lines}"><td class="number" th:text="${format.number(line.line)}">7</td><td class="title" th:text="${line.item == null ? '–' : line.item}">en/moss1-003</td><td class="title"><span th:text="${line.detail}">There is no such set</span> <span class="more" th:text="${line.code}">unknown_set</span></td></tr>
         </tbody>
       </table>
     </div>
-    <p class="note" th:if="${delivery.pictures and delivery.requests > 1}">The number is the file's place in its own request.</p>
+    <p class="note" th:if="${page.delivery.pictures and page.delivery.requests > 1}">The number is the file's place in its own request.</p>
   </th:block>
 </main>
 </body>

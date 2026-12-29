@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice.card
 
+import dk.frankbille.kortopia.server.backoffice.CardPriceSeries
 import dk.frankbille.kortopia.server.backoffice.Chart
 import dk.frankbille.kortopia.server.backoffice.ChartSeries
 import dk.frankbille.kortopia.server.backoffice.Format
@@ -61,26 +62,26 @@ class CardChart(
 
         /** All have the same days from side to side, so that they can be compared. */
         fun drawAll(
-            versions: List<VersionPoints>,
+            history: List<CardPriceSeries>,
             newest: Map<Origin, Long>,
         ): List<CardChart> {
-            val first = versions.minOfOrNull { it.points.first().day } ?: return emptyList()
+            val first = history.minOfOrNull { it.points.first().day } ?: return emptyList()
             val last =
-                versions
+                history
                     .maxOf { newest[it.origin] ?: 0 }
-                    .coerceAtLeast(versions.maxOf { it.points.last().day })
-            return versions.map { draw(it, first, last, newest) }
+                    .coerceAtLeast(history.maxOf { it.points.last().day })
+            return history.map { draw(it, first, last, newest) }
         }
 
         private fun draw(
-            versionPoints: VersionPoints,
+            series: CardPriceSeries,
             first: Long,
             last: Long,
             newest: Map<Origin, Long>,
         ): CardChart {
-            val version = versionPoints.version
-            val origin = versionPoints.origin
-            val all = versionPoints.points
+            val version = series.version
+            val origin = series.origin
+            val all = series.points
             val there = all.filter { it.market != null || it.low != null }
             val usual = there.filter { it.market != null }
             val main = usual.ifEmpty { there }
@@ -88,7 +89,7 @@ class CardChart(
                 there
                     .map { it.day }
                     .toSet()
-            val series =
+            val lines =
                 listOf(
                     ChartSeries("Usual price", "main", findAmounts(there) { it.market }),
                     ChartSeries("Lowest offer", "other", findAmounts(there) { it.low }),
@@ -99,7 +100,7 @@ class CardChart(
             return CardChart(
                 version = version,
                 origin = origin,
-                chart = Chart.lines(label, first, last, series, emptyList(), Format::scale),
+                chart = Chart.lines(label, first, last, lines, emptyList(), Format::scale),
                 points = all.asReversed(),
                 highest = main.maxByOrNull { it.market ?: it.low!! },
                 lowest = main.minByOrNull { it.market ?: it.low!! },

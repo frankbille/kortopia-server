@@ -59,6 +59,15 @@ interface PriceDayWorkRepository : JpaRepository<PriceDayWork, Int> {
     )
     fun findMarks(day: Int): PriceDayMarks?
 
+    /** Days that aren't worked out yet, or whose prices have just become others. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM PriceDayWork work
+        WHERE work.isMarked = TRUE AND (work.doneAt = 0 OR work.isNextDayToFollow = TRUE)
+        """,
+    )
+    fun countNotWorkedOut(): Long
+
     /** Changes nothing, and keeps the row until the transaction is over. */
     @Modifying
     @Query("UPDATE PriceDayWork work SET work.marks = work.marks WHERE work.day = :day")

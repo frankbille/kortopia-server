@@ -49,7 +49,7 @@ class ChartTest {
         vararg days: Pair<Long, Map<String, Long>>,
         language: String? = null,
         until: Long = 0,
-    ) = PriceTotals.judge(
+    ) = PriceDayRule.judge(
         days.associate { (day, row) ->
             day to
                 row.mapValues { DayTotals(prices = it.value, value = it.value * 10) }

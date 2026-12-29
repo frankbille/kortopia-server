@@ -1,5 +1,7 @@
-package dk.frankbille.kortopia.server.backoffice
+package dk.frankbille.kortopia.server.backoffice.price
 
+import dk.frankbille.kortopia.server.backoffice.Browser
+import dk.frankbille.kortopia.server.backoffice.Page
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.fixture.card

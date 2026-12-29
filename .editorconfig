@@ -13,7 +13,7 @@ ktlint = disabled
 [src/test/**]
 ktlint = disabled
 
-[src/main/kotlin/dk/frankbille/kortopia/server/{Housekeeping.kt,backoffice/{DeliveryPages,OverviewPage,PriceChanges,PricePages,PriceTotals,ServerStatus}.kt,catalog/**,database/Database.kt,portfolio/*.kt,web/Legacy.kt}]
+[src/main/kotlin/dk/frankbille/kortopia/server/{Housekeeping.kt,catalog/**,database/Database.kt,portfolio/*.kt,web/Legacy.kt}]
 ktlint = disabled
 
 [src/test/kotlin/dk/frankbille/kortopia/server/architecture/**]

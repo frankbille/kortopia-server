@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
+import dk.frankbille.kortopia.server.backoffice.overview.RowCount
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -21,7 +22,7 @@ class FormatTest {
             assertThat(Format.about(15_234_567)).isEqualTo("about 15.2 million")
             assertThat(Format.about(999_600)).isEqualTo("about 1.0 million")
             assertThat(Format.about(312_499)).isEqualTo("about 312,000")
-            assertThat(Rows(200_000, atLeast = true).text).isEqualTo("more than 200,000")
+            assertThat(RowCount(200_000, isAtLeast = true).text).isEqualTo("more than 200,000")
         }
 
         @Test
@@ -199,22 +200,6 @@ class FormatTest {
         @Test
         fun `just under an hour isn't said to be no hours`() {
             assertThat(listOf(3_570_000L, 3_599_999L).map(Format::took)).noneMatch { it.startsWith("0 ") }
-        }
-    }
-
-    @Nested
-    inner class Disk {
-
-        @Test
-        fun `the disk is nearly full under a gigabyte or a twentieth`() {
-            val gigabyte = 1_000_000_000L
-            assertThat(isNearlyFull(gigabyte, 10 * gigabyte)).isFalse()
-            assertThat(isNearlyFull(gigabyte - 1, 10 * gigabyte)).isTrue()
-            assertThat(isNearlyFull(5 * gigabyte, 100 * gigabyte)).isFalse()
-            assertThat(isNearlyFull(5 * gigabyte - 1, 100 * gigabyte)).isTrue()
-            assertThat(
-                problems(1, 1, emptyList(), gigabyte / 2, 10 * gigabyte),
-            ).containsExactly("The disk is nearly full: 500.0 MB is free")
         }
     }
 }
