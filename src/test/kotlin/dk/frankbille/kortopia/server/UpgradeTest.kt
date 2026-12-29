@@ -157,7 +157,7 @@ class UpgradeTest {
         )
         server.use {
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
             assertThat(server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java)).containsExactly(now)
@@ -198,7 +198,7 @@ class UpgradeTest {
             val until = System.nanoTime() + 20_000_000_000
             while (!index.isReady) check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
@@ -232,7 +232,7 @@ class UpgradeTest {
                 Thread.sleep(10)
             }
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
 
             val totals = server.db.jdbc.query(
@@ -250,6 +250,53 @@ class UpgradeTest {
             )
             assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_day", Long::class.java)).isEqualTo(4)
             assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_jump", Long::class.java)).isZero()
+        }
+    }
+
+    /** What the server before this one leaves, with somebody signed in to the app and to the backoffice, and pictures and keys. */
+    @Test
+    fun `a database that has the totals gets who was active and who are administrators, and nothing else changes`() {
+        val now = TestClock.START.toEpochMilli()
+        val key = Keys.new(Keys.SYNC)
+        lateinit var before: Map<String, List<String>>
+        lateinit var administrators: List<Map<String, Any?>>
+        val server = Server(
+            "--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=http://localhost:1", "--kortopia.oidc.home.client-id=x",
+            "--kortopia.oidc.home.admins-group=admins",
+            prepare = { database ->
+                fillVersionTwo(database)
+                Flyway.configure().dataSource(database).target("7").load().migrate()
+                val jdbc = JdbcTemplate(database)
+                assertThat(migrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
+                fun session(id: String, user: String, usedAt: Long) = jdbc.update(
+                    "INSERT INTO session (id, user_id, key_hash, device, signed_in_at, last_used_at, expires_at) VALUES (?, ?, ?, 'iPhone', ?, ?, ?)",
+                    id, user, Keys.hash(id), usedAt, usedAt, now + 86_400_000L,
+                )
+                session("s1", "id-anna", now - 5000)
+                session("s2", "id-anna", now - 9000)
+                jdbc.update("INSERT INTO sync_key (id, key_hash, name, created_at) VALUES ('k', ?, 'nightly', ?)", Keys.hash(key), now)
+                for ((id, name, at) in listOf(Triple("b1", "old name", now - 7000), Triple("b2", "mira", now - 6000))) {
+                    jdbc.update(
+                        """INSERT INTO backoffice_session (id, key_hash, provider, issuer, subject, admins_group, name, signed_in_at, expires_at)
+                           VALUES (?, ?, 'home', 'http://localhost:1', 'person-1', 'admins', ?, ?, ?)""", id, Keys.hash(id), name, at, now + 1000,
+                    )
+                }
+                before = everything(jdbc)
+                administrators = jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")
+            },
+        )
+        server.use {
+            server.settled()
+            val jdbc = server.db.jdbc
+            assertThat(migrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(everything(jdbc)).isEqualTo(before)
+            assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
+            assertThat(jdbc.query("SELECT user_id, at FROM user_activity") { rs, _ -> rs.getString(1) to rs.getLong(2) }).containsExactly("id-anna" to now - 5000)
+            assertThat(jdbc.query("SELECT subject, name, signed_in_at FROM backoffice_administrator") { rs, _ -> tuple(rs.getString(1), rs.getString(2), rs.getLong(3)) })
+                .containsExactly(tuple("person-1", "mira", now - 6000))
+            // The key goes on working, and what it brings is remembered from now on.
+            Client(server, key).cards(card("en/moss-3", "en/moss"))
+            assertThat(jdbc.queryForObject("SELECT key_name FROM delivery", String::class.java)).isEqualTo("nightly")
         }
     }
 

@@ -5,11 +5,23 @@ import dk.frankbille.kortopia.server.users.BACKOFFICE
 import org.springframework.web.util.UriUtils
 import java.net.URLEncoder
 
-/** The addresses of the pages about cards, on the pages as `to`. An id can have nearly any character in it, so it is never put into an address in another way. */
+/** The addresses of the pages, on the pages as `to`. An id can have nearly any character in it, so it is never put into an address in another way. */
 object To {
     const val CARDS = "$BACKOFFICE/cards"
     const val MISSING = "$BACKOFFICE/missing"
     const val PRICES = "$BACKOFFICE/prices"
+    const val USERS = "$BACKOFFICE/users"
+    const val KEYS = "$BACKOFFICE/keys"
+    const val DELIVERIES = "$BACKOFFICE/deliveries"
+    const val MAINTENANCE = "$BACKOFFICE/maintenance"
+
+    /** The page of a user, or what can be done there. */
+    @JvmOverloads
+    fun user(id: String, action: String = ""): String = inside(USERS, id, action)
+
+    fun key(id: String, action: String): String = inside(KEYS, id, action)
+
+    fun delivery(id: String): String = inside(DELIVERIES, id, "")
 
     fun language(language: String): String = "$CARDS/$language"
 
@@ -33,6 +45,8 @@ object To {
         val asked = query.filter { it.second != null }.joinToString("&") { (name, value) -> "$name=${URLEncoder.encode(value, Charsets.UTF_8)}" }
         return if (asked.isEmpty()) path else "$path?$asked"
     }
+
+    private fun inside(path: String, id: String, action: String) = "$path/${UriUtils.encodePathSegment(id, Charsets.UTF_8)}" + if (action.isEmpty()) "" else "/$action"
 
     private fun below(id: String, kind: String) = "$CARDS/${id.substringBefore('/')}/$kind/${UriUtils.encodePathSegment(id.substringAfter('/'), Charsets.UTF_8)}"
 }

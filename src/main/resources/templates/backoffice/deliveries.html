@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Deliveries', ~{::main})}">
+<body>
+<main>
+  <h1>Deliveries</h1>
+  <nav th:replace="~{backoffice/parts :: choices('Which', ${choices})}"></nav>
+  <p th:if="${deliveries.isEmpty()}">None.</p>
+  <div class="table" th:unless="${deliveries.isEmpty()}" tabindex="0">
+    <table class="deliveries">
+      <thead><tr><th>When</th><th>What</th><th class="number">Added</th><th class="number">Changed</th><th class="number">Unchanged</th><th class="number">Removed</th><th class="number">Refused</th><th class="number">Took</th></tr></thead>
+      <tbody>
+        <tr th:each="one : ${deliveries}" th:classappend="${one.saved} ? '' : 'old'">
+          <td><a th:href="${to.delivery(one.id)}" th:text="${format.time(one.beganAt)}">15 June 2030, 07:00</a></td>
+          <td class="title"><span th:text="${one.what}">Prices</span>
+            <span class="more" th:if="${one.about != null}" th:text="${one.about}">cardmarket, EUR, 2030-06-15</span>
+            <span class="more" th:if="${one.requests > 1}" th:text="${format.count(one.requests, 'request')} + ' in a row'">20,000 requests in a row</span>
+            <span class="more" th:text="'by ' + ${one.key}">by nightly sync</span>
+            <strong th:unless="${one.saved}" th:text="'Nothing saved. ' + ${one.why}">Nothing saved</strong></td>
+          <td class="number" data-is="Added" th:text="${format.number(one.added)}">0</td>
+          <td class="number" data-is="Changed" th:text="${format.number(one.changed)}">0</td>
+          <td class="number" data-is="Unchanged" th:text="${format.number(one.unchanged)}">0</td>
+          <td class="number" data-is="Removed" th:text="${format.number(one.removed)}">0</td>
+          <td class="number" data-is="Refused"><strong th:if="${one.refused > 0}" th:text="${format.number(one.refused)}">1</strong><th:block th:unless="${one.refused > 0}">0</th:block></td>
+          <td class="number" data-is="Took" th:text="${one.took}">1.7 seconds</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <p class="note">Where nothing was saved, the numbers are what would have been. Pictures are sent a few at a time, so those that come from the same key with less than 10 minutes between them are one line, for up to a day. Deliveries are deleted after a year, and only the newest 10,000 are kept.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${person.name}, ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.USERS}">Users</a></nav>
+  <h1 th:text="${person.name}">mira</h1>
+  <p class="ok" role="status" th:if="${done != null}" th:text="${done}">The user is turned off.</p>
+  <p class="notice" th:if="${person.disabled}">Turned off. They can't sign in, neither to the app nor to this backoffice. Their cards are kept.</p>
+
+  <dl class="list">
+    <div><dt>Role</dt><dd>
+      <span th:text="${person.administrator ? 'User and administrator' : 'User'}">User</span>
+      <span class="more" th:if="${person.ofTheApi}">Administrator through the API</span>
+      <span class="more" th:if="${person.ofTheBackoffice}">Administrator of this backoffice, by their group at the provider</span>
+    </dd></div>
+    <div><dt>Signs in with</dt><dd th:text="${ways}">a password</dd></div>
+    <div><dt>User since</dt><dd th:text="${format.dayOf(createdAt)}">14 June 2030</dd></div>
+    <div><dt>Last active</dt><dd th:text="${person.activeAt == null ? 'Not known' : format.time(person.activeAt)}">15 June 2030, 14:00</dd></div>
+  </dl>
+
+  <h2>Cards</h2>
+  <dl class="tiles">
+    <div><dt>Cards</dt><dd th:text="${format.number(portfolio.copies)}">412</dd></div>
+    <div><dt>Different cards</dt><dd th:text="${format.number(portfolio.different)}">380</dd></div>
+    <div><dt>Last change</dt><dd class="words" th:text="${portfolio.changedAt == null ? 'Never' : format.dayOf(portfolio.changedAt)}">14 June 2030</dd></div>
+  </dl>
+  <p class="note" th:if="${portfolio.copies > 0 and !portfolio.enough}">With so few different cards, the value and the languages could tell which cards they are. They are shown from 10 different cards.</p>
+  <th:block th:if="${portfolio.enough}">
+    <div class="pair">
+      <section>
+        <h3>Worth now</h3>
+        <p th:if="${portfolio.values.isEmpty()}">No source has prices for half of the cards or more.</p>
+        <div class="table" th:unless="${portfolio.values.isEmpty()}" tabindex="0">
+          <table>
+            <thead><tr><th>Prices from</th><th class="number">Value</th><th class="number">Without a price</th></tr></thead>
+            <tbody>
+              <tr th:each="one : ${portfolio.values}"><td th:text="${one.origin.title}">cardmarket, EUR</td><td class="number" th:text="${one.value}">about 1,200 EUR</td><td class="number" th:text="${one.unpriced}">Fewer than 5</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section>
+        <h3>Languages</h3>
+        <dl class="list">
+          <div th:each="language : ${portfolio.languages}"><dt th:text="${language.first}">English</dt><dd th:text="${language.second}">400</dd></div>
+        </dl>
+      </section>
+    </div>
+    <p class="note">Only roughly. An exact value could be looked up among the prices, and would tell which cards somebody has.</p>
+  </th:block>
+
+  <h2>Signed in on</h2>
+  <p th:if="${devices.isEmpty()}">No devices.</p>
+  <th:block th:unless="${devices.isEmpty()}">
+    <div class="table" tabindex="0">
+      <table>
+        <thead><tr><th>Device</th><th>Last used</th><th class="less">Signed in</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="device : ${devices}">
+            <td class="title" th:text="${device.name}">iPhone</td>
+            <td th:text="${format.ago(device.usedAt, now)}">3 hours ago</td>
+            <td class="less" th:text="${format.dayOf(device.signedInAt)}">14 June 2030</td>
+            <td class="number"><form method="post" th:action="@{${to.user(person.id, 'sign-out-device')}}"><input type="hidden" name="session" th:value="${device.session}"><button type="submit" th:attr="aria-label='Sign out on ' + ${device.name}">Sign out</button></form></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+
+  <h2>What you can do</h2>
+  <div class="actions">
+    <form method="post" th:unless="${person.disabled}" th:action="@{${to.user(person.id, 'sign-out')}}">
+      <button type="submit">Sign out everywhere</button>
+      <p th:unless="${themselves}">On all devices, and here in the backoffice. They can sign in again at once, and their cards are kept.</p>
+      <p th:if="${themselves}">On all devices, and in the backoffice everywhere but here. Your cards are kept.</p>
+    </form>
+    <form method="post" th:if="${person.disabled}" th:action="@{${to.user(person.id, 'turn-on')}}">
+      <button type="submit">Turn on</button>
+      <p>They can sign in again, and have the cards they had.</p>
+    </form>
+    <form method="post" th:if="${!person.disabled and why == null}" th:action="@{${to.user(person.id, 'turn-off')}}">
+      <button type="submit" class="bad">Turn off</button>
+      <p>Signs them out everywhere, and keeps them out until they are turned on again. Their cards are kept.</p>
+    </form>
+    <div th:if="${why == null}">
+      <a class="button bad" th:href="${to.user(person.id, 'delete')}">Delete…</a>
+      <p>With all their cards, for good. You are asked first.</p>
+    </div>
+    <p class="note" th:if="${why != null}" th:text="'This user can\'t be turned off or deleted. ' + ${why} + '.'">This user can't be turned off or deleted.</p>
+  </div>
+</main>
+</body>
+</html>

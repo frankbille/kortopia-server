@@ -402,6 +402,8 @@ try:
             "prices": "/prices", "prices over all days": "/prices?period=all", "prices day by day": "/prices/days", "largest changes": "/prices/changes",
             "largest changes in a month by percent": "/prices/changes?since=month&by=percent&least=0", "look like faults": "/prices/faults?period=all",
         }
+    users = page("/backoffice/users", backoffice, may_be_missing=True)
+    if users: pages |= {"users": "/users", "a user with 1,000 cards": re.search(r"/backoffice(/users/[0-9a-f-]{36})", users[2])[1], "sync keys": "/keys", "deliveries": "/deliveries", "maintenance": "/maintenance"}
     for what, address in pages.items():
         first, times = page("/backoffice" + address, backoffice), sorted(page("/backoffice" + address, backoffice)[:2] for _ in range(30))
         report(f"Backoffice: {what} (median of 30)", *times[15], f"{first[0] * 1000:.0f} ms the first time")

@@ -12,14 +12,14 @@ the European Central Bank <--- once a day --- exchange rates
 
 | Package (`dk.frankbille.kortopia.server`) | What is in it |
 |---|---|
-| `catalog` | Sets and cards: delivering them, and giving them out. `Lines` and `Delivery` are what all deliveries share |
+| `catalog` | Sets and cards: delivering them, and giving them out. `Lines` and `Delivery` are what all deliveries share, and `DeliveryLog` remembers them |
 | `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
 | `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
-| `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
+| `users` | Signing in, sessions, providers, sync keys. `Security` says who may do what, all in one place, and `Administration` is all that administrators can change |
 | `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `users` |
 | `rates` | Exchange rates: `RateFetcher` gets them, `judge` says which to believe, `RatesApi` gives them out |
 | `db` | The connection, and `Feeds`: how changes get their numbers |
-| `web` | Errors, limits on size, the log of requests, caching |
+| `web` | Errors, limits on size, the log of requests, caching, and `remembered` for text from elsewhere that is kept |
 | the package itself | `Settings`, `Passwords`, `Housekeeping` |
 
 `api/openapi.yaml` is the contract. The migrations explain the tables.
@@ -95,6 +95,10 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
   `style.css`, where they differ in more than colour. Days are joined only when they follow each other. Whoever uses a chart shows the numbers as text too.
 - In Thymeleaf, `th:replace` goes before `th:if` on the same tag. Put the condition on a `th:block` around it.
 - **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `Security.kt` for all of `/backoffice` is what guards them.
+- **What the pages about users ask is in `People`.** `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
+- **A page changes something only through `Administration`**, as the API does, and then sends the browser on (`Said`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
+  Something new to do is a function there that begins with `check` and `remember`, and a name in `Deed`.
+- **`DeliveryLog` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
 - A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
 
 ## Exchange rates
@@ -121,6 +125,9 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 
 - `Security.kt`: what isn't mentioned is refused. A sync key can only deliver. Every statement about a portfolio has `user_id = ?`, from the session and never from the request.
 - An administrator can't read a portfolio through the API. But they can give a user a new password and sign in as them, and whoever runs the server can read the database. Don't promise more than that.
+- **What not even an administrator can do is in `Administration` and `Users.whyNeeded`**: turn off or delete themselves, or remove the last administrator or the last one with a password. `Administration.check` lets one administrator act at a time, and looks
+  again whether they still are one. It takes the lock on `server_state` before anything else; a delivery takes that on its feed. Don't take both in the other order, nor touch `app_user` before it.
+- **Text from elsewhere that is kept or shown to administrators goes through `remembered`**: it takes out keys, emails and what can't be seen, and has a longest length.
 - Sessions and keys are random and stored as SHA-256. Passwords are Argon2id, at most two at a time because each takes 19 MB.
 - Limits on attempts are in memory (`Attempts`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
 - What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 256 MB for all its data, and

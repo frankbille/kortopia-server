@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Withdraw a key', ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.KEYS}">Sync keys</a></nav>
+  <h1 th:text="'Withdraw the key “' + ${key.name} + '”?'">Withdraw the key “nightly sync”?</h1>
+  <div class="notice">
+    <h2><span class="icon" aria-hidden="true">!</span> This can't be undone</h2>
+    <p>The program that uses this key can deliver nothing more, until it gets a new one. What it has delivered stays.</p>
+  </div>
+  <dl class="list facts">
+    <div><dt>Made</dt><dd th:text="${format.time(key.createdAt)}">14 June 2030, 12:00</dd></div>
+    <div><dt>Last used</dt><dd><th:block th:if="${key.lastUsedAt == null}">Never</th:block><th:block th:if="${key.lastUsedAt != null}"><span th:text="${format.time(key.lastUsedAt)}">15 June 2030, 14:00</span> <span class="more" th:text="${format.ago(key.lastUsedAt, now)}">3 hours ago</span></th:block></dd></div>
+  </dl>
+  <form class="asked" method="post" th:action="@{${to.key(key.id, 'withdraw')}}">
+    <p class="buttons"><button type="submit" class="bad">Withdraw the key</button> <a class="button" th:href="${to.KEYS}">Keep it</a></p>
+  </form>
+</main>
+</body>
+</html>

@@ -361,6 +361,26 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
   What it can't see: prices that move slowly to something wrong, and a card that had no price the day before.
 - **Charts are drawn on the server**, as there is no JavaScript. So nothing happens when one points at a line, and the numbers are in a table below it.
 
+### Pages about users, keys and deliveries
+
+- **The value of a portfolio is only said roughly, and only from 10 different cards.** The prices are on other pages of the backoffice, so an exact value could be looked up: with one card at once, and with many each time a card is added. So it has two
+  digits (`about 1,200 EUR`). Fewer than 5 cards in a language, or without a price, is only said to be few. How many cards there are is exact. A source with prices for less than half of the cards isn't mentioned.
+  **It isn't proof against everything**: one very expensive card among cheap ones can be guessed, and an administrator who makes a key and delivers false prices can find out more. That changes the prices for everybody, and both are in the lists.
+  Turned down: **the exact value** (it breaks the promise that an administrator sees only numbers), and **no value** (the owner asked for it).
+- **Turning off keeps somebody out, deleting doesn't.** The page for deleting says so, with what is gone, and what the phone and the backups still have. One writes the name of the user to do it. No new sign-in is asked for: the session lasts 8 hours at most, and each
+  form has a token.
+- **Nobody turns off or deletes themselves**, here or through the API. In the backoffice "themselves" is the user that is tied to the same person at the provider. Without such a user, it is one with the same name whom the provider doesn't know: better to refuse once too often.
+  Undoing the tie first doesn't help: the server remembers whom it was (`identity_past`), as that would also be a way back in for somebody who is turned off. In
+  the app one can still delete oneself, with the password.
+- **The last administrator with a password is kept**, not only the last administrator. When the provider is away, that is the way in, and the settings only make an administrator while there are no users.
+- **What administrators did is kept for good, also what they did through the API.** It is a few lines a month. It has names as they were, so the name of somebody deleted stays there. It says which way it was done, as the same name can be two people.
+- **Pictures that follow each other are one line**: the same key and outcome, with at most 10 minutes between them, for up to a day. An import sends tens of thousands of requests. Turned down: **a line for each request** (nobody could read the list), and **only those that
+  failed** (then nobody sees that an import is running).
+- **A delivery where nothing was saved is remembered afterwards**, in a transaction of its own, since the delivery's own was undone. What is stopped before it is read, as with a wrong key or more than the server takes at all, isn't a delivery. If the server stops in the
+  middle, nothing was saved and nothing is remembered.
+- **Deliveries are kept for a year, and at most the newest 10,000.** A program with a mistake can send very many.
+- **When somebody was last active is to within an hour**, as sessions are. It is kept apart from them, so that it is still known when they have signed out.
+
 Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [sign-in for native apps](https://www.rfc-editor.org/rfc/rfc8252),
 [OAuth security](https://www.rfc-editor.org/rfc/rfc9700), [lost answers when renewing](https://supabase.com/docs/guides/auth/sessions),
 [Pocket ID on scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims), [`__Host-` cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes).

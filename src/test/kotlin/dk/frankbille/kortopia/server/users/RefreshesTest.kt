@@ -409,6 +409,32 @@ class RefreshesTest {
     }
 
     @Test
+    fun `whatever an administrator does in the backoffice to end a session, removes the token`() {
+        val left = { server.db.jdbc.queryForObject("SELECT COUNT(*) FROM session WHERE refresh_token IS NOT NULL", Long::class.java) }
+        person("nora", "users", "admins")
+        val browser = Browser(server).also { it.signIn(provider) }
+        person("mira", "users")
+        fun act(id: String, action: String, vararg fields: Pair<String, String>) {
+            assertThat(left()).isNotZero()
+            val page = "/backoffice/users/$id"
+            assertThat(browser.submit(browser.get(if (action == "delete") "$page/delete" else page), "$page/$action", *fields).status).isEqualTo(303)
+            assertThat(left()).describedAs(action).isZero()
+        }
+        val id = signIn()["user"].get("id").asString()
+        act(id, "sign-out-device", "session" to server.db.jdbc.queryForObject("SELECT id FROM session", String::class.java)!!)
+        repeat(2) { signIn() }
+        act(id, "sign-out")
+        val phone = signIn().client()
+        act(id, "turn-off")
+        server.clock.forward(hour)
+        assertThat(phone.use()).isFalse()
+        assertThat(provider.again).describedAs("nobody asks about somebody who is out").isEmpty()
+        browser.get("/backoffice/users/$id").let { browser.submit(it, "/backoffice/users/$id/turn-on") }
+        signIn()
+        act(id, "delete", "name" to "mira")
+    }
+
+    @Test
     fun `somebody who isn't let in has no token kept`() {
         person("mira", "chess")
         val code = code()

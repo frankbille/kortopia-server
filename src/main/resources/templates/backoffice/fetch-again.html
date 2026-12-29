@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Fetch everything again', ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.MAINTENANCE}">Maintenance</a></nav>
+  <h1>Make all apps fetch everything again?</h1>
+  <p>This is needed after a backup has been put back. An app remembers how far it has come in the list of changes, and that list then goes on from an earlier place. Without this, the apps can miss changes.</p>
+  <h2>What it means</h2>
+  <ul class="links">
+    <li>The next time an app syncs, it gets all cards, all prices and its whole portfolio again. That is a megabyte or two for each phone, and pictures aren't fetched again.</li>
+    <li>The apps then also send the cards they have and the server doesn't, so what was added after the backup comes back.</li>
+    <li>For cards that both have, the server's word counts. A card that was removed after the backup was made is there again.</li>
+    <li>Nobody is signed out, and nothing is deleted.</li>
+  </ul>
+  <p>It can't be undone once it is begun, and there is no reason to do it otherwise.</p>
+  <form class="asked" method="post" th:action="@{/backoffice/maintenance/fetch-again}">
+    <p class="buttons"><button type="submit" class="bad">Fetch everything again</button> <a class="button" th:href="${to.MAINTENANCE}">Don't</a></p>
+  </form>
+</main>
+</body>
+</html>

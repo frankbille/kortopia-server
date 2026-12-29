@@ -228,6 +228,36 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .month td.none, .month td.part { border: 2px solid var(--bad); background: var(--bad-background); color: var(--bad); font-weight: 600; }
 .month td.part { border-style: dashed; }
 
+/* What can be done, and the pages that ask first */
+button.bad, .button.bad { border-color: var(--bad); color: var(--bad); }
+.asked button.bad { background: var(--bad); color: var(--surface); }
+td form { margin: 0; }
+.actions > * { display: grid; grid-template-columns: 13rem minmax(0, 1fr); align-items: center; gap: .25rem 1rem; margin: 0 0 .75rem; }
+.actions > .note { display: block; }
+.actions form p, .actions div p { margin: 0; color: var(--quiet); }
+.actions .button { text-align: center; }
+.asked { margin-top: 1.5rem; }
+.asked label { display: block; margin-bottom: .4rem; }
+.asked input[type="text"] {
+  width: 100%;
+  max-width: 24rem;
+  padding: .4rem .6rem;
+  border: 1px solid var(--quiet);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.buttons { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.facts { margin-top: 1rem; }
+.tiles dd.words { font-size: 1.1rem; line-height: 1.4; padding-top: .3rem; }
+.pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; margin-top: 1rem; }
+.key { display: block; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); font-size: 1.1rem; overflow-wrap: anywhere; user-select: all; }
+.ok + *, .notice + .list { margin-top: 1rem; }
+.deliveries th, .deliveries td { padding: .6rem .7rem; vertical-align: top; }
+.deliveries td:first-child { white-space: normal; min-width: 7rem; }
+.deliveries strong { font-weight: 600; }
+
 /* A phone */
 @media (max-width: 34rem) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -253,4 +283,14 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
   .groups :is(th, td):nth-child(2) { grid-column: 3 / 5; }
   .groups :is(th, td):nth-child(3) { text-align: left; }
   .missing :is(th, td):first-child { grid-column: 1 / -1; }
+
+  /* A delivery is a line of its own, with what each number is above it. */
+  .deliveries thead { display: none; }
+  .deliveries tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: .4rem 0; }
+  .deliveries td { padding: .2rem .5rem; }
+  .deliveries td:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .deliveries td[data-is] { text-align: left; }
+  .deliveries td[data-is]::before { content: attr(data-is); display: block; color: var(--quiet); font-size: .8rem; }
+  .actions > * { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
 }

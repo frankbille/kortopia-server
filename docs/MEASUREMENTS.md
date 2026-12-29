@@ -124,6 +124,30 @@ What it means:
 - While the totals of old days are worked out, SQLite answers slower: a daily sync of prices took 0.15 to 0.2 second right after an import of old days, instead of 0.06.
 - The server used 336 MB after all pages, and 314 MB before this version.
 
+## The pages about users, keys and deliveries
+
+| Page | PostgreSQL | SQLite | Sent, compressed |
+|---|---|---|---|
+| Users | 2 ms | 2 ms | 882 B |
+| A user with 1,000 cards | 10 ms | 8 ms | 1 KB |
+| Sync keys | 2 ms | 2 ms | 1 KB |
+| Deliveries | 2 ms | 2 ms | 2 KB |
+| Maintenance | 2 ms | 2 ms | 989 B |
+
+29 December 2026, as above.
+
+**What it costs to remember a delivery**, compared with the version before, which took the same deliveries in turns:
+
+| What | PostgreSQL, before | After | SQLite, before | After |
+|---|---|---|---|---|
+| A day of 40,000 prices (median of 10) | 3.24 s | 3.23 s | 342 ms | 343 ms |
+| A picture in a request of its own (median of 2,000) | 7.6 ms | 7.8 ms | 6.5 ms | 6.7 ms |
+| 2,000 pictures from four at the same time | 10.2 s | 11.1 s | 9.0 s | 9.7 s |
+
+- An import of 20,000 pictures one by one is 2 to 4 seconds longer than about 2½ minutes. With four at the same time it is 7 to 9% longer, as they write to the same row.
+- 6,400 pictures became one row in the list.
+- Both servers ran on the machine at the same time here, so compare these numbers with each other and not with those at the top.
+
 ## Asking the provider while the app is in use
 
 29 December 2026: `GET /me` from one program, one after the other, with the image, PostgreSQL and a Pocket ID on the same Mac.

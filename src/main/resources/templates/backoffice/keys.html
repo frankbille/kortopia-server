@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Sync keys', ~{::main})}">
+<body>
+<main>
+  <h1>Sync keys</h1>
+  <p class="ok" role="status" th:if="${done != null}" th:text="${done}">The key is withdrawn.</p>
+  <p>For the programs that deliver cards, prices and pictures. A key can do nothing else.</p>
+  <p th:if="${keys.isEmpty()}">There are no keys, so nothing can be delivered.</p>
+  <div class="table" th:unless="${keys.isEmpty()}" tabindex="0">
+    <table>
+      <thead><tr><th>Name</th><th class="less">Made</th><th>Last used</th><th></th></tr></thead>
+      <tbody>
+        <tr th:each="key : ${keys}">
+          <td class="title" th:text="${key.name}">nightly sync</td>
+          <td class="less" th:text="${format.dayOf(key.createdAt)}">14 June 2030</td>
+          <td th:text="${key.lastUsedAt == null ? 'Never' : format.ago(key.lastUsedAt, now)}">3 hours ago</td>
+          <td class="number"><a class="button bad" th:href="${to.key(key.id, 'withdraw')}" th:attr="aria-label='Withdraw ' + ${key.name}">Withdraw…</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note" th:unless="${keys.isEmpty()}">When a key was last used is known to within an hour.</p>
+
+  <h2>Make a key</h2>
+  <form class="asked" method="post" th:action="@{/backoffice/keys}">
+    <label for="name">A name, so that you know which program has it</label>
+    <input type="hidden" name="next" th:value="${next}">
+    <input type="text" id="name" name="name" required maxlength="100" autocomplete="off" placeholder="nightly sync">
+    <p class="buttons"><button type="submit">Make the key</button></p>
+    <p class="note">The key is shown once, on the next page.</p>
+  </form>
+</main>
+</body>
+</html>

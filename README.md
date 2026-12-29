@@ -43,6 +43,8 @@ curl -s localhost:8080/api/v1/admin/sync-keys -H 'Authorization: Bearer kps_...'
   -H 'Content-Type: application/json' -d '{"name": "nightly sync"}'                     # gives "key": "kpk_...", only this once
 ```
 
+With the [backoffice](#groups-and-the-backoffice), keys are made and withdrawn there.
+
 ## Deploy in Coolify
 
 1. In your project: **+ New**, then **Docker Compose Empty**. Paste [docker-compose.coolify.yml](docker-compose.coolify.yml). Don't connect the repository
@@ -124,7 +126,8 @@ In Coolify, add `KORTOPIA_EXCHANGE_RATES` with `false` to the environment variab
 
 ### Groups and the backoffice
 
-The backoffice is a small website on the server, at `https://<your server>/backoffice`, that shows how the server is doing, which cards it has, what is missing, and how the prices move. One signs in to it with a provider, never with a password.
+The backoffice is a small website on the server, at `https://<your server>/backoffice`, that shows how the server is doing, which cards it has, what is missing, and how the prices move.
+An administrator also looks after the users, the sync keys and what is delivered there. One signs in to it with a provider, never with a password.
 The provider's groups decide who may do that, and who may use the app. With [Pocket ID](https://pocket-id.org) 3.1 or newer:
 
 1. **Administration > Groups**: make two groups, such as `kortopia-users` and `kortopia-admins`, and put people in them. Somebody can be in both. It is the **name** that counts, not the friendly name, and
@@ -150,8 +153,10 @@ What then happens:
 - **Whoever uses the app stays signed in.** While it is in use, the server asks the provider about once an hour whether they still may. Whoever doesn't use it for 30 days signs in again. The time is set at the provider, in Pocket ID as
   *Refresh token inactivity timeout* on the client, and here with `KORTOPIA_GROUP_DAYS`. The shorter one counts, so change both.
 - **Taken out of the users' group, or turned off at the provider**: out of the app about an hour later, when it is used. If the provider can't be reached, it goes on for up to 30 days after its last answer. To do it at once, turn their user off
-  (`PATCH /api/v1/admin/users/<id>` with `{"disabled": true}`). Do both: somebody who is still in the group, and changes both name and email there, is a new person to the server.
+  under **Users** in the backoffice. Do both: somebody who is still in the group, and changes both name and email there, is a new person to the server.
   Their portfolio is never deleted.
+- **Deleting a user doesn't keep anybody out.** While they are in the group, they get a new and empty user the next time they sign in. Turning them off, or taking them out of the group, does.
+- **Nobody can turn off or delete themselves in the backoffice**, and the last administrator with a password is always kept. If the provider is away and you have no password, `KORTOPIA_ADMIN_` doesn't help: it is only used while there are no users.
 - **An account that was made again at the provider** is another person to the server, and gets `no_user`. Write the email on the user (`PATCH /api/v1/admin/users/<id>` with `{"email": "..."}`), and
   call `DELETE /api/v1/admin/users/<id>/identities`. The next time they sign in, they have their portfolio again. An administrator signs in with the password and adds the provider instead.
 - **Taken out of the administrators' group**: out of the backoffice within 8 hours.
@@ -182,7 +187,8 @@ docker compose start app
 docker compose exec -T app tar -C /data -xf - < images.tar
 ```
 
-Then, **always after a restore**, tell the phones to fetch everything again. Otherwise they can miss changes, since their place in the list of changes is from a time that has been undone:
+Then, **always after a restore**, tell the phones to fetch everything again. Otherwise they can miss changes, since their place in the list of changes is from a time that has been undone.
+It is under **Maintenance** in the backoffice, or:
 
 ```sh
 curl -X POST localhost:8080/api/v1/admin/expire-cursors -H 'Authorization: Bearer kps_...'

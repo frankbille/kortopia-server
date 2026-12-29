@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('The new key', ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.KEYS}">Sync keys</a></nav>
+  <h1 th:text="'The key for ' + ${name}">The key for nightly sync</h1>
+  <p class="notice"><strong>Copy it now.</strong> It is shown only this once, and nobody can find it again. If it is lost, withdraw it and make another.</p>
+  <p><code class="key" th:text="${key}">kpk_...</code></p>
+  <p>Give it only to the program that delivers. Whoever has it can change all cards, prices and pictures, but not see a user or a portfolio.</p>
+  <p><a class="button" th:href="${to.KEYS}">I have it</a></p>
+</main>
+</body>
+</html>

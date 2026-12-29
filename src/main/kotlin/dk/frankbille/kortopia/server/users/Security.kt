@@ -162,7 +162,7 @@ class Security {
             when {
                 key == null || key.length > 100 -> null
                 key.startsWith(Keys.SESSION) -> sessions.find(key)?.also { refreshes.inUse(it, key) }?.let { it to if (it.administrator) arrayOf(USER, ADMINISTRATOR) else arrayOf(USER) }
-                key.startsWith(Keys.SYNC) && keys.isKnown(key) -> "sync" to arrayOf(SYNC)
+                key.startsWith(Keys.SYNC) -> keys.find(key)?.let { it to arrayOf(SYNC) }
                 else -> null
             }
     }
