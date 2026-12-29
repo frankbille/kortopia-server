@@ -36,7 +36,7 @@
         <tbody>
           <tr th:each="row : ${rows}" th:classappend="${row.day.whole} ? '' : 'old'">
             <td class="day" th:text="${format.shortDay(row.day.day)}">2030-06-14</td>
-            <td class="number" colspan="6" th:if="${row.day.missing}">No prices</td>
+            <td colspan="6" th:if="${row.day.missing}">No prices</td>
             <th:block th:unless="${row.day.missing}">
               <td class="number"><span th:text="${format.number(row.day.totals.prices)}">44,000</span> <strong th:if="${row.day.part}">Only a part</strong></td>
               <td class="number" th:text="${row.day.totals.before == null ? '–' : format.number(row.day.totals.rose)}">12,000</td>

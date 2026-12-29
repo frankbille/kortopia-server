@@ -37,7 +37,7 @@
       <div><dt>One of each version</dt><dd th:text="${format.amount(last.totals.value, currency)}">245,000.00 EUR</dd><dd class="more" th:text="${format.day(last.day)} + ${days.newest.day > last.day ? ', the newest day that isn''t only a part' : ''}">14 June 2030</dd></div>
       <div><dt>Prices in it</dt><dd th:text="${format.number(last.totals.prices)}">44,000</dd></div>
     </dl>
-    <p>When more cards get a price, the total grows without any price having risen. So this is divided into the two:</p>
+    <p th:unless="${periods.isEmpty()}">When more cards get a price, the total grows without any price having risen. So this is divided into the two:</p>
     <p th:if="${periods.isEmpty()}">There is only one day, so nothing to compare with yet.</p>
     <div class="table" th:unless="${periods.isEmpty()}" tabindex="0">
       <table class="tight">
@@ -52,7 +52,7 @@
         </tbody>
       </table>
     </div>
-    <p class="note">What rose or fell is about the versions that have a price on both days, and the rest is what came or went. A price is the usual one, else the lowest offer.</p>
+    <p class="note"><th:block th:unless="${periods.isEmpty()}">What rose or fell is about the versions that have a price on both days, and the rest is what came or went.</th:block> A price is the usual one, else the lowest offer.</p>
 
     <nav th:replace="~{backoffice/parts :: choices('How far back', ${reaches})}"></nav>
     <section class="figure">

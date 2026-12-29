@@ -14,10 +14,10 @@
       <tbody>
         <tr th:each="jump : ${jumps}">
           <td th:replace="~{backoffice/prices-parts :: card(${jump.card})}">Pebblit</td>
-          <td class="number"><span th:text="${format.amount(jump.before, jump.origin.currency)}">1.20 EUR</span> <span class="more" th:if="${jump.offerBefore}">Only an offer</span> <span class="more" th:text="${format.shortDay(jump.dayBefore)}">2030-06-13</span></td>
-          <td class="number"><strong th:text="${(jump.rose ? '↑ ' : '↓ ') + format.amount(jump.after, jump.origin.currency)}">↑ 24.00 EUR</strong> <span class="more" th:if="${jump.offer}">Only an offer</span> <span class="more" th:text="${format.shortDay(jump.day)}">2030-06-14</span></td>
+          <td class="number"><span th:text="${format.amount(jump.before, jump.origin.currency)}">1.20 EUR</span> <span class="more" th:if="${jump.offerBefore}">Only an offer</span> <span class="more day" th:text="${format.shortDay(jump.dayBefore)}">2030-06-13</span></td>
+          <td class="number"><strong th:text="${(jump.rose ? '↑ ' : '↓ ') + format.amount(jump.after, jump.origin.currency)}">↑ 24.00 EUR</strong> <span class="more" th:if="${jump.offer}">Only an offer</span> <span class="more day" th:text="${format.shortDay(jump.day)}">2030-06-14</span></td>
           <td class="number"><span th:text="${jump.now == null ? 'No price' : format.amount(jump.now, jump.origin.currency)}">1.20 EUR</span>
-            <span class="more" th:if="${jump.back}">This is it coming back</span><span class="more" th:if="${jump.came != null and !jump.back}" th:text="'Came back on ' + ${format.shortDay(jump.came)}">Came back on 2030-06-15</span></td>
+            <span class="more" th:if="${jump.back}">This is it coming back</span><span class="more" th:if="${jump.came != null and !jump.back}">Came back on <span class="day" th:text="${format.shortDay(jump.came)}">2030-06-15</span></span></td>
         </tr>
       </tbody>
     </table>

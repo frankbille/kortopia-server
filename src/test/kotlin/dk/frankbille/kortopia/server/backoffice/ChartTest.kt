@@ -47,6 +47,15 @@ class ChartTest {
     }
 
     @Test
+    fun `what never changed is in the middle, on a scale that can be read`() {
+        val chart = lines(mapOf(1L to 416_975L, 2L to 416_975L))!!
+        assertThat(chart.marks).containsExactly("4,750", "4,500", "4,250", "4,000", "3,750")
+        assertThat(chart.lines.single().path).isEqualTo("M0 145.1L250 145.1")
+        assertThat(lines(mapOf(1L to 100L), last = 1)!!.lines.single().path).matches("M100 [0-9.]+H900")
+        assertThat(lines(mapOf(1L to 0L, 2L to 0L))!!.lines.single().path).isEqualTo("M0 250L250 250")
+    }
+
+    @Test
     fun `without amounts there is no chart, and a gap is shaded within the picture`() {
         assertThat(lines(emptyMap())).isNull()
         assertThat(Chart.bars("Pebblit", 1, 5, emptyMap(), listOf(1L), Format::scale)).isNull()

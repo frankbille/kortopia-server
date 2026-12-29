@@ -31,14 +31,14 @@ class PricePagesTest {
     }
 
     @Test
-    fun `with only one day there is nothing to compare with, and the charts show a dot`() {
+    fun `with only one day there is nothing to compare with, and the charts show that day`() {
         val cards = sync.library(2)
         sync.day(june(14), cards)
 
         val page = page()
-        assertThat(page.text).contains("There is only one day, so nothing to compare with yet", "One of each version 2.00 EUR 14 June 2030 Prices in it 2")
+        assertThat(page.text).contains("There is only one day, so nothing to compare with yet", "One of each version 2.00 EUR 14 June 2030 Prices in it 2").doesNotContain("divided into the two")
         assertThat(page.rows).contains(listOf("English cardmarket, EUR 14 June 2030", "2", "No day before to compare with"))
-        assertThat(page.paths("main").single()).matches("M500 [0-9.]+h0")
+        assertThat(page.paths("main").single()).matches("M100 [0-9.]+H900")
         assertThat(page.paths("bars").single().times('M')).isEqualTo(1)
         assertThat(page("/changes").text).contains("There are no prices from so long before, so nothing to compare with yet").doesNotContain("Rises")
         assertThat(page("/days").rows).contains(listOf("2030-06-14", "2", "–", "–", "2.00 EUR", "–", "–"))

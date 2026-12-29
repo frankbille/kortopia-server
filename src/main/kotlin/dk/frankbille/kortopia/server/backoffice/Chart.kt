@@ -5,12 +5,17 @@ import dk.frankbille.kortopia.server.backoffice.Chart.Companion.WIDTH
 
 /** A line in a chart. [style] is a class in `style.css`, which also makes lines differ in more than their colour. A day without an amount isn't in [points]. */
 class ChartLine(val name: String, val style: String, points: Map<Long, Long>, chart: Scale) {
-    /** Only days that follow each other are joined, so a missing day is a gap. A day by itself is a dot. */
+    /** Only days that follow each other are joined, so a missing day is a gap. A day by itself is a dot, or a line as wide as a bar when it is the only one in the chart. */
     val path: String = points.keys.sorted().let { days ->
         val there = days.toSet()
         days.joinToString("") { day ->
             val place = "${chart.x(day)} ${chart.y(points.getValue(day))}"
-            if (day - 1 in there) "L$place" else if (day + 1 in there) "M$place" else "M${place}h0"
+            when {
+                chart.first == chart.last -> "M100 ${chart.y(points.getValue(day))}H900"
+                day - 1 in there -> "L$place"
+                day + 1 in there -> "M$place"
+                else -> "M${place}h0"
+            }
         }
     }
 }
@@ -52,7 +57,9 @@ class Chart private constructor(val label: String, val scale: Scale, val lines: 
         fun lines(label: String, first: Long, last: Long, lines: List<Triple<String, String, Map<Long, Long>>>, gaps: Collection<Long>, write: (List<Long>) -> List<String>): Chart? {
             val amounts = lines.flatMap { it.third.values }
             if (amounts.isEmpty()) return null
-            val scale = Scale(first, last, amounts.min(), amounts.max())
+            // What never changed is in the middle, and not on the edge of a scale in cents.
+            val around = if (amounts.min() == amounts.max()) maxOf(1, amounts.max() / 10) else 0
+            val scale = Scale(first, last, maxOf(0, amounts.min() - around), amounts.max() + around)
             return Chart(label, scale, lines.filter { it.third.isNotEmpty() }.map { (name, style, points) -> ChartLine(name, style, points, scale) }, null, bands(scale, gaps), write)
         }
 
