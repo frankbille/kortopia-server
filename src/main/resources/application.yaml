@@ -9,6 +9,7 @@ spring:
       fail-on-null-for-primitives: true
   flyway:
     validate-migration-naming: true
+    out-of-order: true # pull requests are merged in another order than they were numbered, see Pitfalls in docs/ARCHITECTURE.md
   servlet.multipart: # deliveries of pictures
     max-file-size: 8MB
     max-request-size: 64MB

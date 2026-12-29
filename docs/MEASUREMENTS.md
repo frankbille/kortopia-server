@@ -71,6 +71,17 @@ What it means:
 
 Not measured with PostgreSQL yet. `scripts/measure.py` does it too, and has a list to add new pages to.
 
+## Exchange rates
+
+29 December 2026, with 30 currencies, asked of the program itself with SQLite and not in Docker.
+
+| What | Time | Sent |
+|---|---|---|
+| The latest rates | 2 ms | 449 bytes |
+| The same again, with the ETag | 1 ms | 0 bytes, and the headers |
+| All days of the first 90 (63 days) | 3 ms | 6 KB, compressed |
+| All days of a year | not measured | 24 KB, compressed |
+
 ## What was tried
 
 **Starting faster was tried and turned down.** With Java's AOT cache the server started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.

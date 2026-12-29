@@ -48,7 +48,7 @@ def report(what, seconds, size=None, note=""):
 
 
 def start():
-    settings = ["-e", "KORTOPIA_ADMIN_USERNAME=keeper", "-e", "KORTOPIA_ADMIN_PASSWORD=" + PASSWORD]
+    settings = ["-e", "KORTOPIA_ADMIN_USERNAME=keeper", "-e", "KORTOPIA_ADMIN_PASSWORD=" + PASSWORD, "-e", "KORTOPIA_EXCHANGE_RATES=false"]
     # The backoffice, with a provider that isn't there: it is only asked when somebody signs in.
     for name, value in {"PUBLIC_URL": f"http://localhost:{PORT}", "OIDC_MAIN_ISSUER": "http://localhost:1", "OIDC_MAIN_CLIENTID": "measure", "OIDC_MAIN_ADMINSGROUP": "admins"}.items():
         settings += ["-e", f"KORTOPIA_{name}={value}"]

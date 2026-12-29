@@ -113,7 +113,7 @@ class Security {
                 authorize("/api/v1/portfolio/**", hasAuthority(USER))
                 authorize("/api/v1/admin/**", hasAuthority(ADMINISTRATOR))
                 authorize("/api/v1/ingest/**", hasAuthority(SYNC))
-                for (catalog in listOf("changes", "sets", "cards", "prices", "images")) {
+                for (catalog in listOf("changes", "sets", "cards", "prices", "rates", "images")) {
                     if (settings.publicCatalog) authorize("/api/v1/$catalog/**", permitAll) else authorize("/api/v1/$catalog/**", hasAuthority(USER))
                 }
                 authorize(anyRequest, denyAll)

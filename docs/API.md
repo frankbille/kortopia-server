@@ -73,6 +73,23 @@ Save what came and the cursor **in the same transaction**. Next time, begin with
 
 A set that somebody looks at can also be fetched by itself, `GET /sets/en/moss1`, with `If-None-Match` and the ETag from last time.
 
+### Exchange rates
+
+```
+GET /rates          -> {"day": "2030-06-14", "base": "EUR", "source": "ecb", "rates": {"DKK": 7.5012, "EUR": 1, "USD": 1.25, ...}}
+GET /rates/history  -> {"base": "EUR", "source": "ecb", "days": [{"day": "2030-06-13", "rates": {...}}, {"day": "2030-06-14", "rates": {...}}]}
+```
+
+Prices and the value of each day stay in the currency they came in. To show an amount in another one, **divide it by the rate of its own currency and multiply it by that of the other**: 1250 `EUR` is
+1250 / 1 * 7.5012 = 9377 `DKK`. Add up first, and convert the sum.
+
+- `/rates` is about 450 bytes. Ask again with the ETag, and get a `304` without content when nothing is new. There is a new day around 16:15 Central European time on working days.
+- `404 no_rates`: there are none. The server is new, or has been set not to fetch any. Show the currency that the prices have, and don't make a rate up.
+- For an earlier day, use the rates of that day, or **else of the last day before it**: weekends and some holidays have none. Before the first day in `/rates/history` there are none at all.
+- Save the days, and next time ask with `?from=` the newest one you have. That one comes again and replaces the old, as it is the only one that can have been corrected.
+- `DKK`, `EUR` and `USD` are always there. Others can come and go: a currency ends when its country gets the euro.
+- **Where rates are shown, or in the app's settings, it has to say that they are from the European Central Bank.** The bank asks for that. They are for information, not for paying with.
+
 ### Pictures
 
 A card has `"images": {"small": "3f9a...", "large": "77c1..."}`. Fetch `/images/en/moss1-001/small?v=3f9a...` and keep it for as long as the card has that value.

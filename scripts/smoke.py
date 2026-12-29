@@ -24,7 +24,7 @@ def call(method, path, body=None, key=None, headers=None, status=200):
         answer = error
     data = answer.read()
     if answer.headers.get("Content-Encoding") == "gzip": data = gzip.decompress(data)
-    assert answer.status == status, f"{method} {path}: {answer.status}, not {status}: {data[:300]}"
+    assert status in (answer.status, None), f"{method} {path}: {answer.status}, not {status}: {data[:300]}"
     return (json.loads(data) if "json" in answer.headers.get("Content-Type", "") and "ndjson" not in answer.headers["Content-Type"] else data), answer.headers
 
 
@@ -90,6 +90,16 @@ assert len(call("GET", "/sets/en/smoke/prices", key=phone)[0]["prices"]) == 6
 history = call("GET", "/cards/en/smoke-002/prices/history", key=phone)[0]["series"]
 assert history[0]["points"][-1] == {"day": DAY, "market": 250, "low": 50}, history
 step("a full set, its prices and the history of a card")
+
+rates, headers = call("GET", "/rates", key=phone, status=None)
+if "rates" in rates:
+    assert rates["base"] == "EUR" and rates["rates"]["EUR"] == 1 and {"DKK", "USD"} <= rates["rates"].keys(), rates
+    call("GET", "/rates", key=phone, headers={"If-None-Match": headers["ETag"]}, status=304)
+    assert call("GET", "/rates/history?from=" + rates["day"], key=phone)[0]["days"] == [{"day": rates["day"], "rates": rates["rates"]}]
+    step(f"exchange rates from {rates['day']}")
+else:
+    assert rates["code"] == "no_rates" and call("GET", "/rates/history", key=phone)[0]["days"] == [], rates
+    step("no exchange rates yet, and it says so")
 
 boundary, image = uuid.uuid4().hex, picture(int(time.time()) % 256)
 form = (f'--{boundary}\r\nContent-Disposition: form-data; name="large:en/smoke-001"; filename="1.png"\r\nContent-Type: image/png\r\n\r\n').encode() + image + f"\r\n--{boundary}--\r\n".encode()

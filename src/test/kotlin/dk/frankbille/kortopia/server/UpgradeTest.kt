@@ -7,13 +7,17 @@ import dk.frankbille.kortopia.server.catalog.prices
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
+import dk.frankbille.kortopia.server.rates.FakeBank
+import dk.frankbille.kortopia.server.rates.RateFetcher
 import dk.frankbille.kortopia.server.users.Keys
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.jdbc.core.JdbcTemplate
 import tools.jackson.databind.JsonNode
+import java.nio.file.Files
 import java.time.LocalDate
 import javax.sql.DataSource
 
@@ -101,6 +105,107 @@ class UpgradeTest {
                 if (status == 200) assertThat(me["id"].asString()).isEqualTo("id-mira")
             }
         }
+    }
+
+    @Test
+    fun `a database from the version before gets exchange rates, and nothing else changes`(): Unit = FakeBank().use { bank ->
+        lateinit var before: Map<String, List<String>>
+        val server = Server(
+            "--kortopia.exchange-rates=true", "--kortopia.exchange-rates-url=${bank.url}",
+            prepare = { database ->
+                fillVersionTwo(database)
+                before = everything(JdbcTemplate(database))
+            },
+        )
+        server.use {
+            server.settled()
+            assertThat(everything(server.db.jdbc)).isEqualTo(before)
+            assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "session", "identity", "oidc_attempt", "sync_key")
+
+            val anna = server.signedIn("anna")
+            assertThat(anna.get("/rates")["code"].asString()).isEqualTo("no_rates")
+            assertThat(values(anna)).containsExactly(tuple(day(0), 1340L, 2, 0, null, null))
+
+            bank.publish("2030-06-14")
+            server.bean<RateFetcher>().run()
+            assertThat(anna.get("/rates")["day"].asString()).isEqualTo("2030-06-14")
+        }
+    }
+
+    /** The number 4 was released first. This is how the server that is in use gets the groups and the backoffice. */
+    @Test
+    fun `a database that has the exchange rates already gets the groups, and nothing else changes`() {
+        val key = Keys.new(Keys.SESSION)
+        val now = TestClock.START.toEpochMilli()
+        lateinit var before: Map<String, List<String>>
+        val server = Server(
+            "--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=http://localhost:1", "--kortopia.oidc.home.client-id=x",
+            "--kortopia.oidc.home.admins-group=admins",
+            prepare = { database ->
+                fillVersionTwo(database)
+                migrateWithoutGroups(database)
+                val jdbc = JdbcTemplate(database)
+                assertThat(migrations(jdbc)).containsExactly("1", "2", "4")
+                jdbc.update("INSERT INTO exchange_rate VALUES (?, ?)", newest, """{"DKK":8,"EUR":1,"USD":1.25}""")
+                jdbc.update("INSERT INTO identity VALUES ('i', 'id-anna', 'http://localhost:1', 'person-1', 'home', NULL, ?)", now)
+                jdbc.update("INSERT INTO session VALUES ('s', 'id-anna', ?, NULL, 'iPhone', ?, ?, ?)", Keys.hash(key), now, now, now + 86_400_000L)
+                before = everything(jdbc)
+            },
+        )
+        server.use {
+            server.settled()
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "3")
+            assertThat(everything(server.db.jdbc)).isEqualTo(before)
+            assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
+            assertThat(server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java)).containsExactly(now)
+
+            val anna = Client(server, key)
+            assertThat(anna.get("/me")["id"].asString()).isEqualTo("id-anna")
+            assertThat(anna.get("/rates")["day"].asString()).isEqualTo("2030-06-14")
+            assertThat(values(anna)).containsExactly(tuple(day(0), 1340L, 2, 0, null, null))
+            val phone = Phone(anna)
+            phone.sync()
+            assertThat(phone.copies.keys).containsExactlyInAnyOrder(FIRST, SECOND)
+            assertThat(phone.sync(add(card = moss(1)))).isEmpty()
+        }
+    }
+
+    /** All of this version's migrations but number 3. */
+    private fun migrateWithoutGroups(database: DataSource) {
+        val folder = Files.createTempDirectory("kortopia-migrations")
+        try {
+            for (file in PathMatchingResourcePatternResolver().getResources("classpath:db/migration/V*.sql").filterNot { it.filename!!.startsWith("V3__") }) {
+                file.inputStream.use { Files.copy(it, folder.resolve(file.filename!!)) }
+            }
+            Flyway.configure().dataSource(database).locations("filesystem:$folder").target("4").load().migrate()
+        } finally {
+            folder.toFile().deleteRecursively()
+        }
+    }
+
+    /** In the order they were run. */
+    private fun migrations(jdbc: JdbcTemplate) =
+        jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success = ? ORDER BY installed_rank", String::class.java, true)
+
+    /** Every table that was there in version 2 or 4, without the columns that number 3 adds. */
+    private fun everything(jdbc: JdbcTemplate) = listOf(
+        "server_state", "feed", "card_set", "card", "card_image", "price_series", "price_point", "price_source", "app_user", "session", "identity",
+        "oidc_attempt", "sync_key", "portfolio_copy", "portfolio_change", "portfolio_value", "portfolio_value_work", "portfolio_copy_past",
+    ).associateWith { table -> jdbc.queryForList("SELECT * FROM $table").map { row -> (row - setOf("confirmed_at", "backoffice", "in_users_group")).toString() }.sorted() }
+
+    /** As the version before leaves it, with the value of a day worked out already. */
+    private fun fillVersionTwo(database: DataSource) {
+        fillVersionOne(database)
+        Flyway.configure().dataSource(database).target("2").load().migrate()
+        val jdbc = JdbcTemplate(database)
+        fun insert(table: String, vararg values: Any?) {
+            jdbc.update("INSERT INTO $table VALUES (${values.joinToString { "?" }})", *values)
+        }
+        insert("server_state", 1, "made-up-epoch")
+        insert("portfolio_value", "id-anna", "cardmarket", "EUR", newest, 1340, 2, 0, 0, null, null, 1)
+        insert("portfolio_copy_past", "id-anna", FIRST, noon(-5), "reverse", "")
+        insert("portfolio_change", "id-anna", "00000000-0000-4000-8000-000000000009", noon(0))
+        jdbc.update("UPDATE portfolio_value_work SET from_day = NULL, rev = 1")
     }
 
     private fun values(client: Client): List<org.assertj.core.groups.Tuple> {

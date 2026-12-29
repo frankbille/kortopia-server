@@ -87,7 +87,7 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
         clock.now = TestClock.START
         bean<Attempts>().forgetAll()
         db.write {
-            for (table in listOf("price_point", "price_series", "price_source", "card_image", "card", "card_set", "app_user", "sync_key", "oidc_attempt", "backoffice_session", "last_delivery")) {
+            for (table in listOf("price_point", "price_series", "price_source", "card_image", "card", "card_set", "app_user", "sync_key", "oidc_attempt", "backoffice_session", "last_delivery", "exchange_rate")) {
                 db.jdbc.update("DELETE FROM $table")
             }
         }
