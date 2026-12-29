@@ -73,7 +73,7 @@ class PriceDelivery(private val db: Database, private val deliveries: Deliveries
 
         var batch: Batch? = null
         deliveries.lines(
-            request, "prices", strict, 0,
+            request, "prices", "prices", strict, 0,
             id = { line -> line.text("card")?.takeIf(::isId) },
             parse = { line ->
                 val price = price(line.into(PriceLine::class.java))

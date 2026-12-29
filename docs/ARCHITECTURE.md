@@ -17,6 +17,7 @@ a browser --------------- a cookie --------> /backoffice
 | `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
 | `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `users` |
 | `db` | The connection, and `Feeds`: how changes get their numbers |
+| `backoffice` | The website for administrators: its pages, and what they ask the database |
 | `web` | Errors, limits on size, the log of requests, caching |
 | the package itself | `Settings`, `Passwords`, `Housekeeping` |
 
@@ -58,6 +59,15 @@ itself needs to search by has a column. The order of fields in the text must sta
 - **When the rule for what a copy is worth changes**, such as with its condition: change `grade` and `worth` in `ValueCalculation.kt`, and add a migration with
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
+
+## Backoffice pages
+
+Pages are made on the server with Thymeleaf (`templates/backoffice`), without JavaScript, with one style sheet of our own. How to add one, and how to test it, is written at `Backoffice` in the tests.
+
+- **A page never loads everything into memory, or holds up the app.** The database counts, and long lists are shown a page at a time (`Paging` and `pager.html`). Reading has no transaction.
+- **`price_point` is never gone through.** Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
+- `last_delivery` says when each kind was last saved, also when nothing in it was new. `Deliveries` writes it.
+- What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
 
 ## Room for what is coming
 

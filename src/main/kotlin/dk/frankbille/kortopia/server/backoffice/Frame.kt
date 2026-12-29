@@ -56,6 +56,9 @@ class Frame {
     @ModelAttribute("style")
     fun style() = Style.address
 
+    @ModelAttribute("format")
+    fun format() = Format
+
     @ModelAttribute("menu")
     fun menu(request: HttpServletRequest) = MENU.map { MenuEntry(it.address, it.title, it.isHere(request.requestURI.trimEnd('/'))) }
 }

@@ -1,1 +1,141 @@
-/* Kortopia backoffice */
+/* Kortopia backoffice. Light or dark as the computer or phone says. All text has a contrast of at least 4.5 to 1. */
+:root {
+  color-scheme: light dark;
+  --background: #f5f6f8;
+  --surface: #ffffff;
+  --text: #1b1f24;
+  --quiet: #575f6b;
+  --line: #d8dce2;
+  --accent: #1f56c3;
+  --on-accent: #ffffff;
+  --good: #14633a;
+  --good-background: #e3f4ea;
+  --bad: #8f1d14;
+  --bad-background: #fdeae8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121417;
+    --surface: #1c1f24;
+    --text: #e8eaed;
+    --quiet: #a7aeb9;
+    --line: #343942;
+    --accent: #8fb4ff;
+    --on-accent: #0b1730;
+    --good: #8fe0b0;
+    --good-background: #14301f;
+    --bad: #ffb4ab;
+    --bad-background: #3d1a17;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-wrap: break-word;
+}
+
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 2rem 0 .75rem; }
+
+/* The frame */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.5rem;
+  padding: .75rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.name { font-weight: 700; color: var(--text); text-decoration: none; }
+nav[aria-label="Pages"] { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+nav a { text-decoration: none; }
+nav a[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom: 3px solid var(--accent); }
+.me { display: flex; align-items: center; gap: .75rem; margin: 0 0 0 auto; min-width: 0; color: var(--quiet); }
+
+main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+main.small {
+  max-width: 24rem;
+  margin: 3rem auto;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  text-align: center;
+}
+main.small > :last-child { margin-bottom: 0; }
+@media (max-width: 26rem) { main.small { margin: 1.5rem 1rem; } }
+
+button, .button {
+  display: inline-block;
+  padding: .4rem .9rem;
+  border: 1px solid var(--accent);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+main.small .button { display: block; padding: .65rem .9rem; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* How things are */
+.ok, .notice { border: 2px solid currentColor; border-radius: .75rem; padding: .75rem 1rem; }
+.ok { color: var(--good); background: var(--good-background); font-weight: 600; }
+.notice { color: var(--bad); background: var(--bad-background); }
+.notice h2 { margin: 0; }
+.notice ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+.icon {
+  display: inline-block;
+  width: 1.4em;
+  height: 1.4em;
+  margin-right: .25rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: .85em;
+  font-weight: 700;
+  line-height: 1.2em;
+  text-align: center;
+}
+
+/* Numbers */
+dl, dd { margin: 0; }
+dt, .more { color: var(--quiet); }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.tiles > div, .list, .table { background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
+.tiles > div { padding: .75rem 1rem; }
+.tiles dd { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tiles .more { font-size: .9rem; font-weight: 400; }
+.list > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: .6rem 1rem; }
+.list > div + div { border-top: 1px solid var(--line); }
+.list dd { text-align: right; margin-left: auto; font-variant-numeric: tabular-nums; }
+.list .more { display: inline-block; margin-left: .5rem; }
+
+/* Tables scroll inside their own box when the screen is narrow. */
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: .6rem 1rem; text-align: left; white-space: nowrap; }
+th { color: var(--quiet); font-weight: 600; }
+tbody tr { border-top: 1px solid var(--line); }
+.number { text-align: right; }
+tr.old { color: var(--bad); background: var(--bad-background); }
+tr.old strong { display: block; }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem; margin-top: 1.5rem; }
+.pager p { margin: 0; color: var(--quiet); }
+
+/* A phone */
+@media (max-width: 34rem) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .list .more { display: block; margin: 0; }
+  table { font-size: .9rem; }
+  th, td { padding: .5rem; white-space: normal; }
+}
