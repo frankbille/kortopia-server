@@ -107,6 +107,23 @@ class UserPagesTest {
     }
 
     @Test
+    fun `a source with prices for few of the cards doesn't tell that they are there`() {
+        fill(12)
+        val theo = server.signedIn("theo")
+        Phone(theo).syncAll((1..12).map { mine("ja/koke1-$it") })
+        val sync = server.sync()
+        for (n in 1..3) sync.prices("2030-06-14", price("ja/koke1-$n", 5000), source = "made-up-$n")
+        sync.prices("2030-06-14", *(1..5).map { price("ja/koke1-$it", 5000) }.toTypedArray(), source = "too-few")
+        sync.prices("2030-06-14", *(1..6).map { price("ja/koke1-$it", 5000) }.toTypedArray(), source = "half")
+        server.settled()
+        val browser = Backoffice.signedIn()
+        val page = browser.get("/backoffice/users/${theo.id()}")
+        assertThat(page.rows.map { it.first() }).contains("cardmarket, EUR", "half, EUR")
+        assertThat(page.html).doesNotContain("made-up").doesNotContain("too-few")
+        assertThat(browser.get("/backoffice/users/${theo.id()}/delete").text).contains("What the portfolio was worth on each day")
+    }
+
+    @Test
     fun `signs a user out on one device, and on all`() {
         val phone = server.signedIn("theo", "iPhone")
         val tablet = server.signedIn("theo", "iPad")

@@ -364,6 +364,7 @@ class Providers(
         if (membership.decides(issuer)) throw ApiException(HttpStatus.CONFLICT, "provider_decides", "This provider decides whether you may use the server")
         val password = jdbc.query("SELECT password_hash FROM app_user WHERE id = ?", { rs, _ -> rs.getString(1) ?: "" }, user).first()
         if (others.size == 1 && password.isEmpty()) throw ApiException(HttpStatus.CONFLICT, "last_way_in", "Set a password first")
+        remember(user)
         jdbc.update("DELETE FROM identity WHERE id = ? AND user_id = ?", identity, user)
     }
 
@@ -377,9 +378,16 @@ class Providers(
             ?: throw notFound("There is no such user")
         // An administrator is never found by email, so this could leave the server without anybody to look after it.
         if (found.first && found.second == null) throw ApiException(HttpStatus.CONFLICT, "last_way_in", "Set a password first")
+        remember(user)
         jdbc.update("DELETE FROM identity WHERE user_id = ?", user)
         jdbc.update("DELETE FROM session WHERE user_id = ?", user)
         Unit
+    }
+
+    /** Before a person is no longer tied to the user. They are the same person all the same, see [BackofficeSessions]. */
+    private fun remember(user: String) {
+        backoffice.endOf(user)
+        jdbc.update("INSERT INTO identity_past (user_id, issuer, subject) SELECT user_id, issuer, subject FROM identity WHERE user_id = ? ON CONFLICT DO NOTHING", user)
     }
 
     fun forgetExpired() {

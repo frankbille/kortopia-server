@@ -38,8 +38,7 @@ class Administration(
     private val jdbc = db.jdbc
 
     fun makeUser(by: Acting, username: String, email: String?, password: String?, administrator: Boolean): User =
-        users.create(username, email, password, administrator, emailTrusted = true) {
-            check(by)
+        users.create(username, email, password, administrator, emailTrusted = true, first = { check(by) }) {
             remember(by, Deed.USER_MADE, it.username)
             if (it.administrator) remember(by, Deed.MADE_ADMINISTRATOR, it.username)
         }
@@ -116,14 +115,20 @@ class Administration(
     /**
      * Is it their own user? For somebody in the backoffice, it is the one that is tied to them at the provider, whichever way they came. It may also be one with the
      * same name that isn't tied to anybody there, while they have no other: that is how [Providers] sees whose it can be, and it is better to be too careful.
+     * One that was tied to them is still theirs, or they could undo that first.
      */
     fun isThemselves(by: Acting, user: User): Boolean = when (by) {
         is SignedIn -> user.id == by.userId
         is Administrator -> {
             val own = jdbc.query("SELECT user_id FROM identity WHERE issuer = ? AND subject = ?", { rs, _ -> rs.getString(1) }, by.issuer, by.subject).firstOrNull()
-            if (own != null) own == user.id else providers.nameFor(by.name)?.let(Users::key) == Users.key(user.username) && !providers.hasAnother(user.id, by.issuer)
+            val before = jdbc.query("SELECT 1 FROM identity_past WHERE issuer = ? AND subject = ? AND user_id = ?", { _, _ -> 1 }, by.issuer, by.subject, user.id).isNotEmpty()
+            before || if (own != null) own == user.id else hasTheNameOf(by, user) && !providers.hasAnother(user.id, by.issuer)
         }
     }
+
+    /** The name at the provider can be an email, whose first part then is the name. */
+    private fun hasTheNameOf(by: Administrator, user: User) =
+        listOf(by.name, by.name.substringBefore('@')).any { name -> providers.nameFor(name)?.let(Users::key) == Users.key(user.username) }
 
     fun count(): Long = jdbc.queryForObject<Long>("SELECT COUNT(*) FROM administrator_action")!!
 

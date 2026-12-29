@@ -6,7 +6,8 @@ package dk.frankbille.kortopia.server.web
  */
 fun remembered(text: String, max: Int): String {
     val plain = StringBuilder()
-    text.codePoints().filter { !Character.isISOControl(it) && Character.getType(it) !in UNSEEN }.forEach(plain::appendCodePoint)
+    // Not much more than is kept: a program can send very long texts, and looking for emails in one takes long.
+    text.codePoints().limit(4L * max).filter { !Character.isISOControl(it) && Character.getType(it) !in UNSEEN }.forEach(plain::appendCodePoint)
     val safe = plain.replace(KEY, "(a key)").replace(EMAIL, "(an email)").trim()
     return if (safe.codePointCount(0, safe.length) <= max) safe else safe.substring(0, safe.offsetByCodePoints(0, max - 1)) + "…"
 }

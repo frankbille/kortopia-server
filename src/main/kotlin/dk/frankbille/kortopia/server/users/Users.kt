@@ -47,16 +47,20 @@ class Users(
 
     /** @param emailTrusted only when an administrator wrote the email. See [Providers]. */
     fun create(username: String, email: String?, password: String?, administrator: Boolean, emailTrusted: Boolean): User =
-        create(username, email, password, administrator, emailTrusted) {}
+        create(username, email, password, administrator, emailTrusted, {}) {}
 
-    /** @param also what has to be saved together with it, or stops it */
-    fun create(username: String, email: String?, password: String?, administrator: Boolean, emailTrusted: Boolean, also: (User) -> Unit): User {
+    /**
+     * @param first what may stop it, and takes the locks that others take before they look at the users
+     * @param also what has to be saved together with it
+     */
+    fun create(username: String, email: String?, password: String?, administrator: Boolean, emailTrusted: Boolean, first: () -> Unit, also: (User) -> Unit): User {
         val name = Normalizer.normalize(username, Normalizer.Form.NFKC)
         if (!name.matches(USERNAME)) throw invalid("A username has 2 to 40 letters, digits, dots, dashes or underscores")
         val address = email?.trim()?.ifEmpty { null }?.also(::checkEmail)
         val hash = password?.let { hash(it, name) }
         val user = User(UUID.randomUUID().toString(), name, address, emailTrusted && address != null, hash, administrator, false, clock.millis())
         return unique {
+            first()
             jdbc.update(
                 """INSERT INTO app_user (id, username, username_key, email, email_key, email_trusted, password_hash, administrator, disabled,
                                          portfolio_rev, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT DO NOTHING""",
@@ -89,7 +93,7 @@ class Users(
             if (disabled != null) jdbc.update("UPDATE app_user SET disabled = ? WHERE id = ?", disabled, id)
             if (hash != null) jdbc.update("UPDATE app_user SET password_hash = ? WHERE id = ?", hash, id)
             if (hash != null || disabled == true) jdbc.update("DELETE FROM session WHERE user_id = ?", id)
-            if (disabled == true) backoffice.endOf(id) // it wouldn't be let in anyway, and mustn't come back when they are turned on again
+            if (disabled != null) backoffice.endOf(id) // none of them was let in while the user was turned off, and none may come back afterwards
             byId(id) ?: throw noUser()
         }
     }

@@ -29,7 +29,7 @@
     <div class="pair">
       <section>
         <h3>Worth now</h3>
-        <p th:if="${portfolio.values.isEmpty()}">None of the cards has a price.</p>
+        <p th:if="${portfolio.values.isEmpty()}">No source has prices for half of the cards or more.</p>
         <div class="table" th:unless="${portfolio.values.isEmpty()}" tabindex="0">
           <table>
             <thead><tr><th>Prices from</th><th class="number">Value</th><th class="number">Without a price</th></tr></thead>

@@ -49,6 +49,7 @@ The order is sets, cards, and then prices and pictures. One card is a delivery w
   removes more than 100 is refused, unless the address says how many you mean: `?allowRemovals=250`. It comes back when it is sent again.
 - **Prices** are for one source, currency and day. Send a day again to correct it; other days aren't touched. A line without amounts says that there no longer is a price.
 - **Work out first which price belongs to which version.** What was learned about Cardmarket's file and TCGdex's references is in [DECISIONS.md](DECISIONS.md#what-the-real-sources-look-like).
+- **Each delivery is remembered** for a year, also when nothing was saved, and is under **Deliveries** in the backoffice with the first 100 refused lines. So don't put anything secret in an id.
 - **Pictures**: `GET /ingest/images` lists what the server has, with SHA-256 checksums. Send what is missing or different, up to 200 files and 64 MB at a time. If you have
   a small one too, send it as `small:<card>`. Otherwise the server makes it from the large one.
 

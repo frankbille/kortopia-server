@@ -20,6 +20,7 @@ import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
 
 /** Tries to look after users, keys and deliveries without being let in to, and to do as an administrator what not even they can. */
 class WhoAdministratesTest {
@@ -232,6 +233,63 @@ class WhoAdministratesTest {
         )
         for (attempt in tries) assertThat(catchThrowableOfType(ApiException::class.java) { attempt() }.code).isEqualTo("not_signed_in")
         assertThat(everything()).isEqualTo(before)
+    }
+
+    /** The API's administrator can make the server forget who somebody is at the provider. It is the same person all the same. */
+    @Test
+    fun `undoing who somebody is at the provider is no way around it`() {
+        val users = server.bean<Users>()
+        val own = users.create("somebody", null, "seven green teapots", administrator = true, emailTrusted = false).id
+        tie(own, "person-1")
+        val before = Backoffice.signedIn()
+        assertThat(server.signedIn("somebody").delete("/admin/users/$own/identities").status).isEqualTo(204)
+        assertThat(before.get("/backoffice").status).describedAs("signs in again").isEqualTo(303)
+        assertRefusesThemselves(own)
+
+        // Turned off afterwards by another, they don't get in, and can't turn themselves on.
+        val open = Backoffice.signedIn()
+        assertThat(server.admin().patch("/admin/users/$own", mapOf("disabled" to true)).status).isEqualTo(200)
+        assertThat(open.get("/backoffice").status).isEqualTo(303)
+        val again = Backoffice.signedIn()
+        for (address in pages) assertOut(again.get(address), address)
+
+        // As another user they are let in, and what was theirs is still not theirs to delete.
+        tie(users.create("another", null, null, administrator = false, emailTrusted = false).id, "person-1")
+        val browser = Backoffice.signedIn()
+        assertThat(browser.get("/backoffice/users/$own").text).contains("This is you")
+    }
+
+    @Test
+    fun `signing in while turned off gives nothing, also when turned on later`() {
+        val users = server.bean<Users>()
+        val user = users.create("somebody", null, null, administrator = false, emailTrusted = false).id
+        tie(user, "person-1")
+        users.change(user, null, null, null, disabled = true)
+        val browser = Backoffice.signedIn()
+        val key = browser.cookies.getValue("kortopia-backoffice")
+        assertThat(browser.get("/backoffice").status).isEqualTo(303)
+        users.change(user, null, null, null, disabled = false)
+        browser.cookies["kortopia-backoffice"] = key
+        assertThat(browser.get("/backoffice").status).isEqualTo(303)
+    }
+
+    @Test
+    fun `somebody whose name at the provider is an email is known as themselves`() {
+        Backoffice.person("person-1", "mira@example.org", "admins")
+        assertRefusesThemselves(server.bean<Users>().create("mira", null, null, administrator = false, emailTrusted = false).id)
+        assertThat(one("SELECT name FROM backoffice_administrator")).isEqualTo("mira")
+    }
+
+    @Test
+    fun `users are made and changed at the same time without waiting for each other in a circle`() {
+        val admin = server.admin()
+        val answers = (1..60).map { n ->
+            CompletableFuture.supplyAsync {
+                if (n % 2 == 0) admin.post("/admin/users", mapOf("username" to "user$n", "email" to "e${n / 6}@example.org")).status
+                else admin.patch("/admin/users/$theo", mapOf("email" to "e${n / 6}@example.org")).status
+            }
+        }.map { it.get() }
+        assertThat(answers).allMatch { it in listOf(200, 201, 409) }
     }
 
     @Test

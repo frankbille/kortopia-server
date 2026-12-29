@@ -12,6 +12,7 @@ import java.sql.Types
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A delivery that is being received. [kind] is as in `last_delivery`. */
 class Arriving(val kind: String, val by: Deliverer) {
@@ -32,6 +33,7 @@ class Arriving(val kind: String, val by: Deliverer) {
 @Component
 class DeliveryLog(private val db: Database, private val clock: Clock) {
     private val jdbc = db.jdbc
+    private val written = AtomicInteger()
 
     /** In the transaction of the delivery. */
     fun saved(arriving: Arriving, delivery: Delivery) = write(arriving, SAVED, null, delivery)
@@ -63,6 +65,7 @@ class DeliveryLog(private val db: Database, private val clock: Clock) {
                 id, arriving.kind, arriving.about, arriving.by.keyId, remembered(arriving.by.keyName, 100), minOf(arriving.by.since, now), now,
                 outcome, note?.let { remembered(it, 200) }, *counts,
             )
+            if (written.incrementAndGet() % 500 == 0) forgetOld() // between the hours too: a program that has gone wrong can send very many
             id to 0
         }
         val refused = delivery.refused.take(MOST_REFUSED - refusedBefore.coerceAtMost(MOST_REFUSED))

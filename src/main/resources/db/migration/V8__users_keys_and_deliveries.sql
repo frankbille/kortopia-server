@@ -12,13 +12,22 @@ INSERT INTO user_activity (user_id, at) SELECT user_id, MAX(last_used_at) FROM s
 CREATE TABLE backoffice_administrator (
     issuer       TEXT NOT NULL,
     subject      TEXT NOT NULL,
-    name         TEXT NOT NULL,
+    name         TEXT NOT NULL, -- never a whole email
     signed_in_at BIGINT NOT NULL, -- the last time
     PRIMARY KEY (issuer, subject)
 );
 INSERT INTO backoffice_administrator (issuer, subject, name, signed_in_at)
-    SELECT issuer, subject, name, signed_in_at FROM backoffice_session s WHERE NOT EXISTS (
+    SELECT issuer, subject, CASE WHEN name LIKE '%@%' THEN 'administrator' ELSE name END, signed_in_at FROM backoffice_session s WHERE NOT EXISTS (
         SELECT 1 FROM backoffice_session n WHERE n.issuer = s.issuer AND n.subject = s.subject AND (n.signed_in_at, n.id) > (s.signed_in_at, s.id));
+
+-- Whom a user was at a provider, until that was undone. Somebody who is turned off, or may not turn off themselves, is the same person afterwards.
+CREATE TABLE identity_past (
+    user_id TEXT NOT NULL REFERENCES app_user (id) ON DELETE CASCADE,
+    issuer  TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    PRIMARY KEY (issuer, subject, user_id)
+);
+CREATE INDEX identity_past_of_user ON identity_past (user_id);
 
 -- Each delivery, also those where nothing was saved. Pictures are sent a few at a time, so those that follow each other are one row: see DeliveryLog.
 CREATE TABLE delivery (

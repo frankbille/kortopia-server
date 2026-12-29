@@ -36,11 +36,20 @@ class BackofficeSessions(private val db: Database, private val clock: Clock, pri
             jdbc.update(
                 """INSERT INTO backoffice_administrator (issuer, subject, name, signed_in_at) VALUES (?, ?, ?, ?)
                    ON CONFLICT (issuer, subject) DO UPDATE SET name = excluded.name, signed_in_at = excluded.signed_in_at""",
-                person.issuer, person.subject, name, now,
+                person.issuer, person.subject, shownName(name), now,
             )
         }
         return key
     }
+
+    /**
+     * Is the person of the [session] the [user]? Both are names of tables in the statement. Also when an administrator or they themselves undid that, unless they are
+     * another user now: otherwise that would be a way back in for somebody who is turned off.
+     */
+    private fun isTheSame(session: String, user: String) = """(
+        EXISTS (SELECT 1 FROM identity i WHERE i.user_id = $user.id AND i.issuer = $session.issuer AND i.subject = $session.subject)
+        OR EXISTS (SELECT 1 FROM identity_past p WHERE p.user_id = $user.id AND p.issuer = $session.issuer AND p.subject = $session.subject)
+           AND NOT EXISTS (SELECT 1 FROM identity i WHERE i.issuer = $session.issuer AND i.subject = $session.subject))"""
 
     /** Nobody when the settings have changed since, or when the user they have here was turned off. */
     fun find(key: String): Administrator? {
@@ -48,8 +57,7 @@ class BackofficeSessions(private val db: Database, private val clock: Clock, pri
         class Found(val who: Administrator, val provider: String, val group: String)
         val found = jdbc.query(
             """SELECT s.id, s.name, s.issuer, s.subject, s.provider, s.admins_group FROM backoffice_session s
-               WHERE s.key_hash = ? AND s.expires_at > ? AND NOT EXISTS (
-                   SELECT 1 FROM identity i JOIN app_user u ON u.id = i.user_id WHERE i.issuer = s.issuer AND i.subject = s.subject AND u.disabled = ?)""",
+               WHERE s.key_hash = ? AND s.expires_at > ? AND NOT EXISTS (SELECT 1 FROM app_user u WHERE u.disabled = ? AND ${isTheSame("s", "u")})""",
             { rs, _ -> Found(Administrator(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)), rs.getString(5), rs.getString(6)) },
             Keys.hash(key), clock.millis(), true,
         ).firstOrNull() ?: return null
@@ -69,8 +77,7 @@ class BackofficeSessions(private val db: Database, private val clock: Clock, pri
 
     /** Everywhere the [user] is signed in to the backoffice. Their group may still let them in again. */
     fun endOf(user: String, except: String? = null): Int = jdbc.update(
-        """DELETE FROM backoffice_session WHERE id <> ? AND EXISTS (
-               SELECT 1 FROM identity i WHERE i.user_id = ? AND i.issuer = backoffice_session.issuer AND i.subject = backoffice_session.subject)""",
+        "DELETE FROM backoffice_session WHERE id <> ? AND EXISTS (SELECT 1 FROM app_user u WHERE u.id = ? AND ${isTheSame("backoffice_session", "u")})",
         except.orEmpty(), user,
     )
 

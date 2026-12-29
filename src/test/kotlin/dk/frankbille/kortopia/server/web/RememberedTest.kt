@@ -48,4 +48,11 @@ class RememberedTest {
         assertThat(remembered("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00", 3)).isEqualTo("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00")
         assertThat(remembered("x".repeat(100_000), 200)).hasSize(200)
     }
+
+    @Test
+    fun `a very long text takes no time`() {
+        val begin = System.nanoTime()
+        for (text in listOf("y".repeat(1_000_000), "y@".repeat(500_000), "kpk_".repeat(250_000))) assertThat(remembered(text, 200).length).isLessThanOrEqualTo(200)
+        assertThat(System.nanoTime() - begin).isLessThan(2_000_000_000)
+    }
 }

@@ -23,9 +23,12 @@ data class Outsider(val name: String, val signedInAt: Long)
  *
  * The backoffice also knows what each card costs, so an exact value can be looked up: with one card at once, and with many each time one is added. That is why the
  * value is only roughly said, and why neither it, the languages nor what has no price is said about fewer than [ENOUGH] different cards. A small number of cards in a
- * language or without a price is only said to be small, as there can be few such cards to choose from.
+ * language or without a price is only said to be small, as there can be few such cards to choose from. A source that has prices for less than half of the cards isn't
+ * mentioned: one with a price for a single card would tell whether somebody has it.
+ *
+ * It isn't proof against an administrator who delivers false prices to find out. That is seen by all, and is in the list of deliveries.
  */
-data class PortfolioNumbers(val copies: Long, val different: Long, val changedAt: Long?, val days: Long, private val exact: Exact) {
+data class PortfolioNumbers(val copies: Long, val different: Long, val changedAt: Long?, private val exact: Exact) {
     /** Never on a page. */
     class Exact(val languages: Map<String?, Long>, val values: List<dk.frankbille.kortopia.server.portfolio.ValueNow>)
 
@@ -33,7 +36,7 @@ data class PortfolioNumbers(val copies: Long, val different: Long, val changedAt
 
     val enough get() = different >= ENOUGH
 
-    val values: List<Value> get() = if (!enough) emptyList() else exact.values.map { Value(Origin(it.source, it.currency), Format.roughly(it.value, it.currency), few(copies - it.priced)) }
+    val values: List<Value> get() = if (!enough) emptyList() else exact.values.filter { it.priced * 2 >= copies }.map { Value(Origin(it.source, it.currency), Format.roughly(it.value, it.currency), few(copies - it.priced)) }
 
     /** The most first. Those that the server doesn't know the card of have no language. */
     val languages: List<Pair<String, String>> get() = if (!enough) emptyList() else exact.languages.entries
@@ -93,7 +96,6 @@ class People(private val db: Database, private val sessions: Sessions, private v
                UNION ALL SELECT MAX(received_at) FROM portfolio_change WHERE user_id = ?) times""",
             { rs, _ -> rs.getLong(1).takeUnless { rs.wasNull() } }, user, user, user,
         ).first()
-        val days = jdbc.queryForObject<Long>("SELECT COUNT(DISTINCT day) FROM portfolio_value WHERE user_id = ?", user)!!
-        return PortfolioNumbers(copies, different, changedAt, days, PortfolioNumbers.Exact(languages, values.now(user)))
+        return PortfolioNumbers(copies, different, changedAt, PortfolioNumbers.Exact(languages, values.now(user)))
     }
 }
