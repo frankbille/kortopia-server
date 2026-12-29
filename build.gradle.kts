@@ -35,7 +35,6 @@ dependencies {
     implementation(libs.imageio.webp) // reads WebP
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
-    runtimeOnly("org.xerial:sqlite-jdbc")
 
     testImplementation(platform(libs.spring.boot.bom))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -65,16 +64,12 @@ tasks.withType<Test>().configureEach {
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
-tasks.test { environment("KORTOPIA_TEST_DB", "sqlite") }
+tasks.test { description = "Runs the tests, on a PostgreSQL in a container that comes and goes by itself. Needs Docker." }
 
-// The same tests on PostgreSQL, in a container that Testcontainers starts and removes.
-val testPostgres by tasks.registering(Test::class) {
+tasks.register("testPostgres") {
     group = "verification"
-    description = "Runs all tests on PostgreSQL. Needs Docker."
-    testClassesDirs = sourceSets.test.get().output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    environment("KORTOPIA_TEST_DB", "postgres")
-    shouldRunAfter(tasks.test)
+    description = "What GitHub runs as Tests (PostgreSQL)."
+    dependsOn(tasks.test)
 }
 
 /** What the contract tests start: the program that was just built, or the one in a published image (`-PcontractImage=`). */
@@ -121,4 +116,4 @@ tasks.register<Test>("writeKeptAnswers") {
     outputs.upToDateWhen { false }
 }
 
-tasks.check { dependsOn(testPostgres, contractTest.name) }
+tasks.check { dependsOn(contractTest.name) }

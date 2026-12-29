@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.web.problem
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -43,7 +43,7 @@ class Security {
      */
     @Bean
     @Order(1)
-    fun backoffice(http: HttpSecurity, settings: Settings, sessions: BackofficeSessions, cookies: BackofficeCookies, refusal: BackofficeRefusal): SecurityFilterChain {
+    fun backoffice(http: HttpSecurity, settings: KortopiaProperties, sessions: BackofficeSessions, cookies: BackofficeCookies, refusal: BackofficeRefusal): SecurityFilterChain {
         val exists = settings.backofficeProviders.isNotEmpty()
         http {
             securityMatcher(RequestMatcher { exists && (it.requestURI == BACKOFFICE || it.requestURI.startsWith("$BACKOFFICE/")) })
@@ -60,7 +60,7 @@ class Security {
                     policyDirectives = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
                 }
                 referrerPolicy { }
-                cacheControl { disable() } // see CacheRules
+                cacheControl { disable() } // see NoStoreFilter
             }
             addFilterBefore<AnonymousAuthenticationFilter>(CookieFilter(sessions, cookies))
             exceptionHandling {
@@ -85,7 +85,7 @@ class Security {
 
     @Bean
     @Order(2)
-    fun rules(http: HttpSecurity, settings: Settings, sessions: Sessions, refreshes: Refreshes, keys: SyncKeys, json: ObjectMapper): SecurityFilterChain {
+    fun rules(http: HttpSecurity, settings: KortopiaProperties, sessions: Sessions, refreshes: Refreshes, keys: SyncKeys, json: ObjectMapper): SecurityFilterChain {
         http {
             // The key is sent by the app itself and never by a browser on its own, so there is nothing to forge.
             csrf { disable() }
@@ -97,7 +97,7 @@ class Security {
             headers {
                 contentSecurityPolicy { policyDirectives = "default-src 'none'; frame-ancestors 'none'; sandbox" }
                 referrerPolicy { }
-                cacheControl { disable() } // the answers say so themselves, see CacheRules
+                cacheControl { disable() } // the answers say so themselves, see NoStoreFilter
             }
             addFilterBefore<AnonymousAuthenticationFilter>(KeyFilter(sessions, refreshes, keys, json))
             exceptionHandling {
@@ -132,7 +132,7 @@ class Security {
 
     /** The proxy says who is really asking and that it was https. Anybody else could say so too, hence the setting. */
     @Bean
-    fun proxy(settings: Settings) = WebServerFactoryCustomizer<TomcatServletWebServerFactory> { server ->
+    fun proxy(settings: KortopiaProperties) = WebServerFactoryCustomizer<TomcatServletWebServerFactory> { server ->
         if (settings.trustProxy) {
             server.addEngineValves(RemoteIpValve().apply { remoteIpHeader = "X-Forwarded-For"; protocolHeader = "X-Forwarded-Proto" })
         }

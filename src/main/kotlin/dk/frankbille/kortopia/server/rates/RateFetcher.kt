@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.rates
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import org.slf4j.LoggerFactory
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
@@ -28,7 +28,7 @@ import java.util.concurrent.TimeoutException
  * when a new day should be there, and then waits longer and longer if it isn't. Nothing is sent but the request itself.
  */
 @Component
-class RateFetcher(private val settings: Settings, private val rates: Rates, private val clock: Clock) {
+class RateFetcher(private val settings: KortopiaProperties, private val rates: Rates, private val clock: Clock) {
     private val source = URI(settings.exchangeRatesUrl.ifBlank { "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist-90d.xml" })
     private var awaited: LocalDate? = null
     private var tries = 0

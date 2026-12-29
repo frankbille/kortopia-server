@@ -50,26 +50,16 @@ class TestBeans {
 }
 
 /**
- * The whole server with a database of its own, on SQLite or PostgreSQL as `KORTOPIA_TEST_DB` says. Tests talk to it over HTTP, as the app does.
+ * The whole server with a database of its own, on PostgreSQL in a container. Tests talk to it over HTTP, as the app does.
  *
  * @param prepare is run on the empty database before the server starts, as to fill it as an older version left it
  */
 class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) : AutoCloseable {
     private val dataDir = Files.createTempDirectory("kortopia-test")
-    private val databaseSettings: Array<String> = if (!POSTGRES) emptyArray() else {
-        val name = "test${databases.incrementAndGet()}"
-        postgres.createConnection("").use { it.createStatement().execute("CREATE DATABASE $name") }
-        arrayOf(
-            "--kortopia.db.url=jdbc:postgresql://${postgres.host}:${postgres.firstMappedPort}/$name",
-            "--kortopia.db.user=${postgres.username}", "--kortopia.db.password=${postgres.password}",
-        )
-    }
+    private val databaseSettings: Array<String> = newDatabase()
     val context: ConfigurableApplicationContext = run {
         if (prepare != null) {
-            prepare(
-                if (!POSTGRES) DriverManagerDataSource("jdbc:sqlite:${dataDir.resolve("kortopia.db")}")
-                else DriverManagerDataSource(databaseSettings.first().substringAfter('='), postgres.username, postgres.password),
-            )
+            prepare(DriverManagerDataSource(databaseSettings.first().substringAfter('='), postgres.username, postgres.password))
         }
         SpringApplicationBuilder(Application::class.java).run(
             "--server.port=0", "--kortopia.data-dir=$dataDir",
@@ -123,10 +113,19 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
     companion object {
         const val ADMIN = "keeper"
         const val PASSWORD = "correct horse battery staple"
-        val POSTGRES = System.getenv("KORTOPIA_TEST_DB") == "postgres"
         private val databases = AtomicInteger()
         private val postgres by lazy {
             PostgreSQLContainer("postgres:18-alpine").withPassword("a-long-test-only-value-9481").withCommand("postgres", "-c", "fsync=off").also { it.start() }
+        }
+
+        /** The settings for an empty database. */
+        fun newDatabase(): Array<String> {
+            val name = "test${databases.incrementAndGet()}"
+            postgres.createConnection("").use { it.createStatement().execute("CREATE DATABASE $name") }
+            return arrayOf(
+                "--kortopia.db.url=jdbc:postgresql://${postgres.host}:${postgres.firstMappedPort}/$name",
+                "--kortopia.db.user=${postgres.username}", "--kortopia.db.password=${postgres.password}",
+            )
         }
 
         /** With the default settings. Shared by the tests, which run one at a time and call [reset] first. */

@@ -9,6 +9,8 @@ import dk.frankbille.kortopia.server.web.notFound
 import dk.frankbille.kortopia.server.web.route
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.io.IOException
+import java.util.Locale
 import org.slf4j.LoggerFactory
 import org.springframework.core.Ordered
 import org.springframework.core.annotation.Order
@@ -16,7 +18,6 @@ import org.springframework.core.io.ClassPathResource
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
-import org.springframework.stereotype.Component
 import org.springframework.stereotype.Controller
 import org.springframework.web.ErrorResponse
 import org.springframework.web.bind.annotation.ControllerAdvice
@@ -27,8 +28,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.servlet.ModelAndView
 import org.thymeleaf.context.Context
 import org.thymeleaf.spring6.SpringTemplateEngine
-import java.io.IOException
-import java.util.Locale
 
 /** A page in the menu. A page below it, such as one set below all sets, counts as the same place. */
 data class MenuItem(val address: String, val title: String) {

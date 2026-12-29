@@ -4,7 +4,7 @@ import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Contract
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -19,7 +19,7 @@ import kotlin.io.path.name
 
 class ImagesTest {
     private val server = Server.shared
-    private val folder = server.bean<Settings>().dataDir.resolve("images")
+    private val folder = server.bean<KortopiaProperties>().dataDir.resolve("images")
     private lateinit var sync: Client
     private lateinit var user: Client
 

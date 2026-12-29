@@ -5,7 +5,7 @@ import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
 import dk.frankbille.kortopia.server.web.notFound
-import dk.frankbille.kortopia.server.web.remembered
+import dk.frankbille.kortopia.server.web.safeText
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.queryForObject
 import org.springframework.stereotype.Component
@@ -165,7 +165,7 @@ class Administration(
         // The next number is only taken once, as there is one at a time: see check.
         jdbc.update(
             "INSERT INTO administrator_action (number, at, who, way, what, about) SELECT COALESCE(MAX(number), 0) + 1, ?, ?, ?, ?, ? FROM administrator_action",
-            clock.millis(), who, if (by is Administrator) BACKOFFICE_WAY else "api", what.name, about?.let { remembered(it, 100) },
+            clock.millis(), who, if (by is Administrator) BACKOFFICE_WAY else "api", what.name, about?.let { safeText(it, 100) },
         )
     }
 

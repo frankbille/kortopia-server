@@ -3,8 +3,8 @@ package dk.frankbille.kortopia.server.catalog
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.users.Deliverer
 import dk.frankbille.kortopia.server.web.ApiException
-import dk.frankbille.kortopia.server.web.TooLarge
-import dk.frankbille.kortopia.server.web.remembered
+import dk.frankbille.kortopia.server.web.RequestTooLargeException
+import dk.frankbille.kortopia.server.web.safeText
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
 import java.io.IOException
@@ -47,7 +47,7 @@ class DeliveryLog(private val db: Database, private val clock: Clock) {
         val refusal = causes.filterIsInstance<ApiException>().firstOrNull()
         val (outcome, note) = when {
             refusal != null -> refusal.code to refusal.detail
-            causes.any { it is TooLarge } -> "too_large" to null
+            causes.any { it is RequestTooLargeException } -> "too_large" to null
             causes.any { it is IOException } -> "interrupted" to null
             else -> "failed" to null
         }
@@ -62,8 +62,8 @@ class DeliveryLog(private val db: Database, private val clock: Clock) {
             jdbc.update(
                 """INSERT INTO delivery (id, kind, about, key_id, key_name, began_at, ended_at, requests, outcome, note, added, changed, unchanged, removed, refused)
                    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)""",
-                id, arriving.kind, arriving.about, arriving.by.keyId, remembered(arriving.by.keyName, 100), minOf(arriving.by.since, now), now,
-                outcome, note?.let { remembered(it, 200) }, *counts,
+                id, arriving.kind, arriving.about, arriving.by.keyId, safeText(arriving.by.keyName, 100), minOf(arriving.by.since, now), now,
+                outcome, note?.let { safeText(it, 200) }, *counts,
             )
             if (written.incrementAndGet() % 500 == 0) forgetOld() // between the hours too: a program that has gone wrong can send very many
             id to 0
@@ -72,7 +72,7 @@ class DeliveryLog(private val db: Database, private val clock: Clock) {
         if (refused.isEmpty()) return
         jdbc.batchUpdate(
             "INSERT INTO delivery_refused (delivery_id, number, line, item, code, detail) VALUES (?, ?, ?, ?, ?, ?)",
-            refused.mapIndexed { i, it -> arrayOf<Any?>(id, refusedBefore + i + 1, it.line, it.id?.let { id -> remembered(id, 120) }, it.code, detail(it.detail)) },
+            refused.mapIndexed { i, it -> arrayOf<Any?>(id, refusedBefore + i + 1, it.line, it.id?.let { id -> safeText(id, 120) }, it.code, detail(it.detail)) },
             intArrayOf(Types.VARCHAR, Types.INTEGER, Types.INTEGER, Types.VARCHAR, Types.VARCHAR, Types.VARCHAR),
         )
     }
@@ -87,7 +87,7 @@ class DeliveryLog(private val db: Database, private val clock: Clock) {
     ).firstOrNull()
 
     /** A field's name can be in it, which is text from the line. Something long without spaces is no name, and may be a secret. */
-    private fun detail(text: String) = remembered(text, 200).replace(LONG, "…")
+    private fun detail(text: String) = safeText(text, 200).replace(LONG, "…")
 
     private fun afterwards(work: () -> Unit) = try {
         db.write(work)

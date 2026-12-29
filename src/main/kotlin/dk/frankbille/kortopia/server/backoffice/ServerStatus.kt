@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.portfolio.dayOf
 import org.springframework.boot.info.BuildProperties
@@ -67,7 +67,7 @@ fun isNearlyFull(free: Long, disk: Long): Boolean = free < GIGABYTE || free < di
  * It only reads, without a transaction.
  */
 @Component
-class ServerStatus(private val db: Database, private val settings: Settings, private val clock: Clock, private val totals: PriceTotals, build: BuildProperties?) {
+class ServerStatus(private val db: Database, private val settings: KortopiaProperties, private val clock: Clock, private val totals: PriceTotals, build: BuildProperties?) {
     private val jdbc = db.jdbc
 
     /** A commit is long and its beginning says enough. */
@@ -100,13 +100,9 @@ class ServerStatus(private val db: Database, private val settings: Settings, pri
         val counted = jdbc.queryForObject<Long>("SELECT COUNT(*) FROM (SELECT 1 FROM price_point LIMIT ?) counted", exact)!!
         if (counted < exact) return Rows(counted)
         val guess = jdbc.query(
-            if (db.isSqlite) {
-                "SELECT MAX(rowid) FROM price_point"
-            } else {
-                // The rows for each page at the last ANALYZE, and how many pages there are now.
-                "SELECT CAST(CAST(reltuples AS double precision) / relpages * (pg_relation_size(oid) / CAST(current_setting('block_size') AS integer)) AS bigint) " +
-                    "FROM pg_class WHERE oid = CAST('price_point' AS regclass) AND reltuples >= 0 AND relpages > 0"
-            },
+            // The rows for each page at the last ANALYZE, and how many pages there are now.
+            "SELECT CAST(CAST(reltuples AS double precision) / relpages * (pg_relation_size(oid) / CAST(current_setting('block_size') AS integer)) AS bigint) " +
+                "FROM pg_class WHERE oid = CAST('price_point' AS regclass) AND reltuples >= 0 AND relpages > 0",
         ) { rs, _ -> rs.getLong(1) }.firstOrNull()
         return if (guess == null) Rows(exact, atLeast = true) else Rows(maxOf(guess, exact), about = true)
     }
@@ -121,11 +117,7 @@ class ServerStatus(private val db: Database, private val settings: Settings, pri
         }
     }
 
-    private fun databaseBytes(): Long = if (db.isSqlite) {
-        listOf("kortopia.db", "kortopia.db-wal").map(settings.dataDir::resolve).filter(Files::exists).sumOf(Files::size)
-    } else {
-        one("SELECT pg_database_size(current_database())")
-    }
+    private fun databaseBytes(): Long = one("SELECT pg_database_size(current_database())")
 
     /** Free and all of the disk where the data dir is, or will be. */
     private fun disk(): Pair<Long, Long> {

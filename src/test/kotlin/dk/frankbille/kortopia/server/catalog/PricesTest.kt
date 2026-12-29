@@ -243,7 +243,7 @@ class PricesTest {
             val lines = cards.flatMap { c -> listOf("a", "b", "c", "d").map { price(c["id"] as String, amount, version = it, low = 1) } }
             val start = System.nanoTime()
             val answer = sync.prices(day, *lines.toTypedArray())
-            println("${if (Server.POSTGRES) "PostgreSQL" else "SQLite"}: 40000 prices of $day in ${(System.nanoTime() - start) / 1_000_000} ms")
+            println("40000 prices of $day in ${(System.nanoTime() - start) / 1_000_000} ms")
             return answer.counts()
         }
 

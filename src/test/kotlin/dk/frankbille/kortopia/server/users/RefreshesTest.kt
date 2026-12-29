@@ -601,7 +601,7 @@ class RefreshesTest {
         val taken = ArrayList<Connection>()
         val answer = try {
             val source = server.bean<DataSource>()
-            repeat(if (Server.POSTGRES) 10 else 6) { taken += source.connection }
+            repeat(10) { taken += source.connection }
             phone.get("/me")
         } finally {
             taken.forEach(Connection::close)

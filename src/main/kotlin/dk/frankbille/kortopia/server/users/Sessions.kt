@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.web.ApiException
 import org.springframework.http.HttpStatus
@@ -21,7 +21,7 @@ data class NewKey(val key: String, val expiresAt: Long)
 data class SessionInfo(val id: String, val device: String, val signedInAt: Long, val lastUsedAt: Long, val expiresAt: Long, val current: Boolean)
 
 @Component
-class Sessions(private val db: Database, private val clock: Clock, private val membership: Membership, settings: Settings) {
+class Sessions(private val db: Database, private val clock: Clock, private val membership: Membership, settings: KortopiaProperties) {
     private val jdbc = db.jdbc
     private val lifetime = Duration.ofDays(settings.sessionDays).toMillis()
 

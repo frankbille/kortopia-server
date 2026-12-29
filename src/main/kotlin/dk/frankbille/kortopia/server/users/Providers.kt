@@ -32,7 +32,7 @@ import com.nimbusds.openid.connect.sdk.UserInfoRequest
 import com.nimbusds.openid.connect.sdk.UserInfoResponse
 import com.nimbusds.openid.connect.sdk.op.OIDCProviderMetadata
 import com.nimbusds.openid.connect.sdk.validators.IDTokenValidator
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
@@ -105,7 +105,7 @@ enum class SignInProblem { CANCELLED, FAILED, AGAIN, NOT_ADMINISTRATOR, NO_GROUP
  */
 @Component
 class Providers(
-    private val settings: Settings, private val db: Database, private val clock: Clock, private val membership: Membership, private val backoffice: BackofficeSessions,
+    private val settings: KortopiaProperties, private val db: Database, private val clock: Clock, private val membership: Membership, private val backoffice: BackofficeSessions,
 ) {
     class Start(val url: URI, val browser: String)
 
@@ -132,7 +132,7 @@ class Providers(
             Keys.hash(state), id, nonce.value, verifier.value, Keys.hash(browser), challenge, appState, clock.millis() + AT_PROVIDER.toMillis(), forBackoffice,
         )
         val scope = Scope("openid", "email", "profile").apply {
-            if (provider.asksForGroups) add(provider.scopeOfGroups)
+            if (provider.asksForGroups) add(provider.groupsScopeOrDefault)
             if (!forBackoffice && mayRefresh(id)) add(OFFLINE)
         }
         val url = AuthenticationRequest.Builder(ResponseType.CODE, scope, ClientID(provider.clientId), callback(id))
@@ -213,7 +213,7 @@ class Providers(
         if (provider.asksForGroups && told.groups == null) {
             log.warn(
                 "{} said nothing about groups: there is no claim '{}'. Does it know the scope '{}', and did the person allow it?",
-                told.person.provider, provider.claimOfGroups, provider.scopeOfGroups,
+                told.person.provider, provider.groupsClaimOrDefault, provider.groupsScopeOrDefault,
             )
         }
         val mayUse = if (provider.usersGroup.isBlank()) null else told.groups?.contains(provider.usersGroup) ?: false
@@ -450,7 +450,7 @@ class Providers(
         var email = claims.getStringClaim("email")
         var verified = claims.getClaim("email_verified") == true
         var name = claims.getStringClaim("preferred_username")
-        var groups = if (provider.asksForGroups) groups(claims.getClaim(provider.claimOfGroups)) else null
+        var groups = if (provider.asksForGroups) groups(claims.getClaim(provider.groupsClaimOrDefault)) else null
         if ((email == null && nonce != null) || (provider.asksForGroups && groups == null)) {
             // Some providers only tell it here. The email only matters when somebody signs in.
             val more = readUserInfo(id, access)
@@ -472,7 +472,7 @@ class Providers(
         val answer = UserInfoResponse.parse(UserInfoRequest(metadata.userInfoEndpointURI ?: return null, access).toHTTPRequest().limited().send())
         val info = if (answer.indicatesSuccess()) answer.toSuccessResponse().userInfo ?: return null else return null
         val person = Person(id, metadata.issuer.value, info.subject.value, info.emailAddress, info.getClaim("email_verified") == true, info.preferredUsername)
-        return Told(person, if (provider.asksForGroups) groups(info.getClaim(provider.claimOfGroups)) else null)
+        return Told(person, if (provider.asksForGroups) groups(info.getClaim(provider.groupsClaimOrDefault)) else null)
     }
 
     /** PostgreSQL can't save all of the others. */

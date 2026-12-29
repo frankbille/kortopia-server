@@ -1,6 +1,6 @@
 # Architecture
 
-Kotlin, Spring Boot and plain SQL. One program, one database (PostgreSQL, or SQLite to get started) and one folder with pictures. Why it is like that is in [DECISIONS.md](DECISIONS.md).
+Kotlin, Spring Boot and plain SQL. One program, one PostgreSQL database and one folder with pictures. Why it is like that is in [DECISIONS.md](DECISIONS.md).
 
 ```
 kortopia-sync (another repo) --- sync key ---> /ingest   \
@@ -147,16 +147,16 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 
 | Command | What it does |
 |---|---|
-| `./gradlew test` | All tests on SQLite |
-| `./gradlew testPostgres` | The same tests on PostgreSQL, in a container that comes and goes by itself |
+| `./gradlew test` | All tests, with a PostgreSQL in a container that comes and goes by itself |
+| `./gradlew testPostgres` | The same, by the name GitHub calls it |
 | `./gradlew test --tests '*Portfolio*'` | Some of them |
 | `./gradlew contractTest` | The tests that hold the API and the database still, on the program from this checkout |
 | `./gradlew contractTest -PcontractImage=ghcr.io/frankbille/kortopia-server:latest` | The same on a published image |
 | `./gradlew writeKeptAnswers` | Writes what they compare with again. `--tests '*Card*'` does it for some of them |
-| `./gradlew bootRun` | Starts the server, with the two `KORTOPIA_ADMIN_` variables set |
+| `./gradlew bootRun` | Starts the server, with a database and an administrator in the settings: see README |
 | `docker build -t ghcr.io/frankbille/kortopia-server:try .` | The image. `KORTOPIA_VERSION=try docker compose up -d` starts it |
 | `scripts/smoke.py http://localhost:8080` | Goes through a running server from outside |
-| `scripts/measure.py postgres ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data, or with `sqlite` |
+| `scripts/measure.py ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data |
 
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
 written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`). **No test uses the internet**: fetching exchange rates is turned off for all of them in `src/test/resources/config`, and those that are about it have a source of their own (`FakeBank`).
@@ -175,7 +175,7 @@ They get the finished program, start it with settings, a PostgreSQL and a data f
 When one fails, the message says which line of which file is another. If the change is meant, write the files again, read the difference, and explain it in the pull request.
 A new migration has to be written into `kept/database.txt` in the same way, and is held from then on.
 
-GitHub (`.github/workflows/build.yml`) runs all tests on both databases and the contract tests, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
+GitHub (`.github/workflows/build.yml`) runs all tests and the contract tests, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
 images that were tried are then published. Pull requests do everything but publish.
 
 After a push to `main`, the job `deploy` asks Coolify to start the new `latest`, and waits until `/api/v1/server` has this commit in `version`. A newer commit is fine too. One push to `main` is finished before
@@ -185,13 +185,12 @@ the next one starts, so they can't overtake each other, and an old run that is s
 
 ## Pitfalls
 
-- **SQL has to work on both databases.** `testPostgres` finds what SQLite accepts and PostgreSQL doesn't, such as names that are reserved. Lists go in with `db.among` and `db.list`.
-- **SQLite lets one writer in at a time.** Reading needs no transaction, and must not have one: it would wait for the writer. A write transaction must never wait for the network or for an upload.
-- `batchUpdate` on PostgreSQL turns many inserts into one, so the same key can't be in a batch twice.
+- **A write transaction must never wait for the network or for an upload.** Others wait for what it has locked.
+- `batchUpdate` turns many inserts into one, so the same key can't be in a batch twice.
 - Give the types to `batchUpdate` when a value may be null. Otherwise the driver asks the database for each one.
 - **Settings as environment variables**: a dash becomes an underscore, except in what comes after a provider's name, which has none: `KORTOPIA_OIDC_MAIN_CLIENTID`.
 - A card id can have a `%` in it, so `%25` in an address is allowed. An id must never be part of a file's name.
-- A migration that has been released is never edited. Add a new one, with SQL for both databases.
+- A migration that has been released is never edited. Add a new one. The first ones say that they are for SQLite too: that is history.
 - **Two pull requests that are open at the same time need different numbers for their migrations**, and may be merged in any order. So Flyway also runs one with a lower number than the last (`out-of-order`), and a migration
   may only need those that are on `main` already.
   But an image that has the higher number and not the lower one then doesn't start on that database (`Detected applied migration not resolved locally`), so going back is harder. If it can still be changed, give the one that comes last the highest number.

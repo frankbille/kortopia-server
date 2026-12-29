@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.users.Administration
 import dk.frankbille.kortopia.server.users.Administrator
 import dk.frankbille.kortopia.server.users.BACKOFFICE
@@ -8,7 +8,7 @@ import dk.frankbille.kortopia.server.users.Membership
 import dk.frankbille.kortopia.server.users.Sessions
 import dk.frankbille.kortopia.server.users.User
 import dk.frankbille.kortopia.server.users.Users
-import dk.frankbille.kortopia.server.web.remembered
+import dk.frankbille.kortopia.server.web.safeText
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.http.HttpStatus
@@ -52,7 +52,7 @@ data class Device(val session: String, val name: String, val signedInAt: Long, v
 @RequestMapping("$BACKOFFICE/users")
 class UserPages(
     private val people: People, private val users: Users, private val sessions: Sessions, private val administration: Administration, private val membership: Membership,
-    private val settings: Settings, private val clock: Clock,
+    private val settings: KortopiaProperties, private val clock: Clock,
 ) {
     @GetMapping
     fun list(@RequestParam done: String?, request: HttpServletRequest, model: Model): String {
@@ -71,7 +71,7 @@ class UserPages(
         val identities = users.identities(id).map { it.provider }.distinct().map { settings.providers[it]?.name?.ifBlank { null } ?: it }
         model.addAttribute("ways", (listOfNotNull("a password".takeIf { user.passwordHash != null }) + identities).joinToString(" or ").ifEmpty { "nothing yet" }.replaceFirstChar(Char::uppercase))
         model.addAttribute("createdAt", user.createdAt)
-        model.addAttribute("devices", sessions.usable(id).map { Device(it.id, remembered(it.device, 100), it.signedInAt, it.lastUsedAt) })
+        model.addAttribute("devices", sessions.usable(id).map { Device(it.id, safeText(it.device, 100), it.signedInAt, it.lastUsedAt) })
         model.addAttribute("done", Said.of(done))
         return "backoffice/user"
     }

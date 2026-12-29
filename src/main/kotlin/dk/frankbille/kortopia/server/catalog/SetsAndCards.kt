@@ -73,7 +73,7 @@ private val DAY = Regex("\\d{4}-\\d{2}-\\d{2}")
 /** A day written as `2026-12-28`, or null. */
 fun day(text: String): LocalDate? = if (DAY.matches(text)) runCatching { LocalDate.parse(text) }.getOrNull() else null
 
-/** Text that both databases keep as it is: a lone half of a character would be stored as something else. */
+/** Text that the database keeps as it is: a lone half of a character would be stored as something else. */
 private fun whole(text: String): Boolean {
     var i = 0
     while (i < text.length) {

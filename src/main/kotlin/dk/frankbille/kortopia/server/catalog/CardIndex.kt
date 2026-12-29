@@ -51,8 +51,8 @@ class Wanted(typed: String) {
 }
 
 /**
- * `card_index` has what is inside a card's JSON and the database has to look for or count. Both databases can read JSON, but not in the same way, and neither
- * finds `Pébblit` for `pebblit`.
+ * `card_index` has what is inside a card's JSON and the database has to look for or count. The database can read JSON, but it takes too
+ * long for all cards, and it doesn't find `Pébblit` for `pebblit`.
  *
  * It can't stay wrong: it is written in the same transaction as the card, and all of it is compared with the cards each time the server starts. So it is also right
  * after an older version has been running, after a restore, and when [index] is changed. Nothing the app gets comes from here.

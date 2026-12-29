@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.catalog.images
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import org.springframework.stereotype.Component
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -16,7 +16,7 @@ import java.nio.file.StandardOpenOption
  * has worked out itself, so nothing that is sent in ever becomes part of a path.
  */
 @Component
-internal class ImageStore(settings: Settings) {
+internal class ImageStore(settings: KortopiaProperties) {
     private val folder = settings.dataDir.resolve("images")
 
     /** Puts the file there whole or not at all, and on the disk before it is mentioned anywhere. */

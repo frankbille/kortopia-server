@@ -1,9 +1,11 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Passwords
+import dk.frankbille.kortopia.server.password.PasswordRules
+import dk.frankbille.kortopia.server.password.PasswordService
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.notFound
 import jakarta.servlet.http.HttpServletRequest
+import java.time.Clock
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -15,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import java.time.Clock
 
 data class Me(val id: String, val username: String, val email: String?, val administrator: Boolean, val hasPassword: Boolean, val identities: List<Identity>)
 data class PasswordChange(val current: String?, val new: String)
@@ -33,7 +34,7 @@ class MeApi(
     private val users: Users,
     private val sessions: Sessions,
     private val refreshes: Refreshes,
-    private val passwords: Passwords,
+    private val passwords: PasswordService,
     private val attempts: Attempts,
     private val providers: Providers,
     private val clock: Clock,
@@ -98,7 +99,7 @@ class MeApi(
         }
         val limit = Attempts.password(user.id)
         attempts.begin(limit)
-        if (password == null || password.length > Passwords.LONGEST || !passwords.matches(password, user.passwordHash)) {
+        if (password == null || password.length > PasswordRules.LONGEST || !passwords.matches(password, user.passwordHash)) {
             throw ApiException(HttpStatus.FORBIDDEN, "wrong_password", "The password is wrong")
         }
         attempts.succeeded(limit)

@@ -12,16 +12,7 @@ they can only be read by somebody who is signed in.
 
 ## Start it on your own machine
 
-You need Docker. The smallest way, with everything in one folder and no other database (SQLite):
-
-```sh
-docker run -d --name kortopia -p 127.0.0.1:8080:8080 -v kortopia:/data \
-  -e KORTOPIA_ADMIN_USERNAME=me -e KORTOPIA_ADMIN_PASSWORD='at least 12 characters of your own' \
-  ghcr.io/frankbille/kortopia-server:latest
-curl http://localhost:8080/api/v1/server
-```
-
-Or with PostgreSQL, as it should run for real. Get [docker-compose.yml](docker-compose.yml), and in the same folder:
+You need Docker. Get [docker-compose.yml](docker-compose.yml), which has the server and its PostgreSQL, and in the same folder:
 
 ```sh
 cat > .env <<EOF
@@ -30,9 +21,16 @@ KORTOPIA_ADMIN_USERNAME=me
 KORTOPIA_ADMIN_PASSWORD=$(openssl rand -hex 12)
 EOF
 docker compose up -d
+curl http://localhost:8080/api/v1/server
 ```
 
-The administrator's password is then in `.env`. From the code: `./gradlew bootRun` with the same two `KORTOPIA_ADMIN_` variables set. It fetches the Java it needs, and keeps its data in `data/`.
+The administrator's password is then in `.env`. From the code: `./gradlew bootRun`, with the two `KORTOPIA_ADMIN_` variables and the three `KORTOPIA_DB_` variables below set. It fetches the Java it needs, and
+keeps the pictures in `data/`. For a PostgreSQL to try things out with:
+
+```sh
+docker run -d --name kortopia-try-db -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_DB=kortopia -e POSTGRES_USER=kortopia -e POSTGRES_PASSWORD="$KORTOPIA_DB_PASSWORD" postgres:18-alpine
+```
 
 Then sign in, and make a key for the program that delivers cards:
 
@@ -94,9 +92,9 @@ All are environment variables. The server refuses to start if something is missi
 |---|---|---|
 | `KORTOPIA_ADMIN_USERNAME`, `KORTOPIA_ADMIN_PASSWORD` | none | The first administrator, made when there are no users yet. The password needs 12 characters. Afterwards they do nothing |
 | `KORTOPIA_ADMIN_EMAIL` | none | The first administrator's email |
-| `KORTOPIA_DB_URL` | none: SQLite | `jdbc:postgresql://host:5432/name` |
-| `KORTOPIA_DB_USER`, `KORTOPIA_DB_PASSWORD` | none | For PostgreSQL. The password needs 12 characters |
-| `KORTOPIA_DATA_DIR` | `/data` in the image | The pictures, and SQLite's database |
+| `KORTOPIA_DB_URL` | none | The PostgreSQL database, such as `jdbc:postgresql://host:5432/name`. Needed: the server doesn't start without it |
+| `KORTOPIA_DB_USER`, `KORTOPIA_DB_PASSWORD` | none | Who the server is to the database. The password needs 12 characters |
+| `KORTOPIA_DATA_DIR` | `/data` in the image | The pictures |
 | `KORTOPIA_PUBLIC_CATALOG` | `false` | `true`: anybody can read cards, prices and pictures without signing in. They are other people's: think before you hand them out |
 | `KORTOPIA_SIGN_UP` | `false` | `true`: anybody can make a user. It then also tells whether a username is taken. Not together with a users' group |
 | `KORTOPIA_EXCHANGE_RATES` | `true` | `false`: fetch no exchange rates. Otherwise the server gets them from the European Central Bank once every working day, see below |
@@ -195,16 +193,6 @@ curl -X POST localhost:8080/api/v1/admin/expire-cursors -H 'Authorization: Beare
 ```
 
 The phones then also send what they have and the backup didn't, so what was added since the backup comes back. Pictures that are missing are delivered again by the next sync.
-
-With SQLite, everything is in one volume. Stop the server first, so that the copy is whole:
-
-```sh
-docker stop kortopia
-docker run --rm -v kortopia:/data:ro -v "$PWD":/backup alpine:3 tar -C /data -cf /backup/kortopia.tar .
-docker start kortopia
-```
-
-Restore with `tar -C /data -xf /backup/kortopia.tar` into a new volume in the same way, without `:ro`, and then expire the cursors as above.
 
 **Updating**: the database is changed by itself when a new version starts. Going back to an older version may need the backup from before, so make one first.
 A new **major** version of PostgreSQL (18 to 19) can't read the old data: make a backup, start with an empty `database` volume, and restore.

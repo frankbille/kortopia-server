@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.users.Administrator
 import dk.frankbille.kortopia.server.users.Attempts
 import dk.frankbille.kortopia.server.users.BACKOFFICE
@@ -31,7 +31,7 @@ data class ProviderButton(val address: String, val name: String)
 @Controller
 @RequestMapping(BACKOFFICE)
 class SignInPages(
-    private val settings: Settings, private val providers: Providers, private val attempts: Attempts, private val sessions: BackofficeSessions,
+    private val settings: KortopiaProperties, private val providers: Providers, private val attempts: Attempts, private val sessions: BackofficeSessions,
     private val cookies: BackofficeCookies,
 ) {
     @GetMapping("/sign-in")

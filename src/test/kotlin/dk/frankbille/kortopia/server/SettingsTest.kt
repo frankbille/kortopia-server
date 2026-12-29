@@ -1,83 +1,96 @@
 package dk.frankbille.kortopia.server
 
+import dk.frankbille.kortopia.server.settings.DatabaseProperties
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
+import dk.frankbille.kortopia.server.settings.ProviderProperties
+import dk.frankbille.kortopia.server.settings.SettingsValidator
+import dk.frankbille.kortopia.server.settings.UnsafeSettingsException
+import java.nio.file.Files
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
-import org.junit.jupiter.api.extension.ExtendWith
-import java.nio.file.Files
 
 /** The server refuses to start rather than run unsafely. */
 @ExtendWith(OutputCaptureExtension::class)
 class SettingsTest {
-    private val good = Settings.Db("jdbc:postgresql://db/kortopia", "kortopia", "f3a9c17be2d84460")
+    private val good = DatabaseProperties("jdbc:postgresql://db/kortopia", "kortopia", "f3a9c17be2d84460")
 
-    private fun problems(settings: Settings): List<String> = try {
-        settings.check()
+    private fun problems(settings: KortopiaProperties): List<String> = try {
+        SettingsValidator.validate(settings)
         emptyList()
-    } catch (error: UnsafeSettings) {
+    } catch (error: UnsafeSettingsException) {
         error.problems
     }
 
     @Test
     fun `starts with what is needed and nothing more`() {
-        assertThat(problems(Settings())).isEmpty()
-        assertThat(problems(Settings(db = good))).isEmpty()
+        assertThat(problems(KortopiaProperties(db = good))).isEmpty()
+    }
+
+    @Test
+    fun `needs a database, and says so without a stack trace`(output: CapturedOutput) {
+        assertThat(problems(KortopiaProperties())).singleElement().asString().contains("KORTOPIA_DB_URL is missing")
+        assertThatThrownBy { start("--kortopia.admin.username=keeper", "--kortopia.admin.password=seven green teapots", database = emptyArray()) }
+            .hasStackTraceContaining("KORTOPIA_DB_URL is missing")
+        assertThat(output.all).contains("APPLICATION FAILED TO START").contains("KORTOPIA_DB_URL is missing").contains("README.md")
+            .doesNotContain("seven green teapots").doesNotContain("at dk.frankbille").doesNotContain("at org.")
     }
 
     @Test
     fun `refuses an unsafe database password, and doesn't repeat it`() {
         for (password in listOf("", "postgres", "kortopia", "changeme1234", "password1234", "short")) {
-            val found = problems(Settings(db = good.copy(password = password)))
+            val found = problems(KortopiaProperties(db = good.copy(password = password)))
             assertThat(found).describedAs(password).hasSize(1)
             if (password.length > 5 && password != "kortopia" && password != "postgres") assertThat(found.single()).doesNotContain(password)
         }
-        assertThat(problems(Settings(db = good.copy(url = "jdbc:postgresql://db/kortopia?password=x")))).hasSize(1)
-        assertThat(problems(Settings(db = good.copy(url = "jdbc:mysql://db/kortopia")))).hasSize(1)
+        assertThat(problems(KortopiaProperties(db = good.copy(url = "jdbc:postgresql://db/kortopia?password=x")))).hasSize(1)
+        assertThat(problems(KortopiaProperties(db = good.copy(url = "jdbc:mysql://db/kortopia")))).hasSize(1)
     }
 
     @Test
     fun `a provider needs https and an id`() {
-        val provider = Settings.Provider("Home", "https://id.example.org", "app", "")
-        assertThat(problems(Settings(publicUrl = "https://cards.example.org", oidc = mapOf("home" to provider)))).isEmpty()
-        assertThat(problems(Settings(publicUrl = "http://cards.example.org", oidc = mapOf("home" to provider)))).hasSize(1)
-        assertThat(problems(Settings(oidc = mapOf("home" to provider)))).hasSize(1)
-        assertThat(problems(Settings(publicUrl = "https://cards.example.org", oidc = mapOf("home" to provider.copy(issuer = "http://id.example.org", clientId = ""))))).hasSize(2)
-        assertThat(problems(Settings(oidc = mapOf("home" to Settings.Provider())))).describedAs("empty is not set").isEmpty()
+        val provider = ProviderProperties("Home", "https://id.example.org", "app", "")
+        assertThat(problems(KortopiaProperties(db = good, publicUrl = "https://cards.example.org", oidc = mapOf("home" to provider)))).isEmpty()
+        assertThat(problems(KortopiaProperties(db = good, publicUrl = "http://cards.example.org", oidc = mapOf("home" to provider)))).hasSize(1)
+        assertThat(problems(KortopiaProperties(db = good, oidc = mapOf("home" to provider)))).hasSize(1)
+        assertThat(problems(KortopiaProperties(db = good, publicUrl = "https://cards.example.org", oidc = mapOf("home" to provider.copy(issuer = "http://id.example.org", clientId = ""))))).hasSize(2)
+        assertThat(problems(KortopiaProperties(db = good, oidc = mapOf("home" to ProviderProperties())))).describedAs("empty is not set").isEmpty()
     }
 
     @Test
     fun `groups need names that can work`() {
-        fun with(vararg providers: Settings.Provider) =
-            problems(Settings(publicUrl = "https://cards.example.org", oidc = providers.withIndex().associate { "p${it.index}" to it.value }))
-        val provider = Settings.Provider("Home", "https://id.example.org", "app", "", usersGroup = "users", adminsGroup = "admins")
+        fun with(vararg providers: ProviderProperties) =
+            problems(KortopiaProperties(db = good, publicUrl = "https://cards.example.org", oidc = providers.withIndex().associate { "p${it.index}" to it.value }))
+        val provider = ProviderProperties("Home", "https://id.example.org", "app", "", usersGroup = "users", adminsGroup = "admins")
         assertThat(with(provider)).isEmpty()
-        assertThat(provider.scopeOfGroups to provider.claimOfGroups).isEqualTo("groups" to "groups")
-        assertThat(provider.copy(groupsScope = "client_groups").claimOfGroups).isEqualTo("client_groups")
+        assertThat(provider.groupsScopeOrDefault to provider.groupsClaimOrDefault).isEqualTo("groups" to "groups")
+        assertThat(provider.copy(groupsScope = "client_groups").groupsClaimOrDefault).isEqualTo("client_groups")
         assertThat(with(provider.copy(groupsScope = "two scopes"))).hasSize(1)
         assertThat(with(provider.copy(groupsScope = "openid"))).describedAs("the claim has to have a name").hasSize(1)
         assertThat(with(provider.copy(groupsScope = "openid", groupsClaim = "roles"))).isEmpty()
         assertThat(with(provider, provider.copy(clientId = "another", usersGroup = ""))).describedAs("a way around the group").hasSize(1)
         assertThat(with(provider, provider.copy(clientId = "another", adminsGroup = "others"))).hasSize(1)
-        assertThat(problems(Settings(publicUrl = "https://cards.example.org", signUp = true, oidc = mapOf("home" to provider)))).describedAs("another way around it").hasSize(1)
-        assertThat(problems(Settings(groupDays = 0))).hasSize(1)
+        assertThat(problems(KortopiaProperties(db = good, publicUrl = "https://cards.example.org", signUp = true, oidc = mapOf("home" to provider)))).describedAs("another way around it").hasSize(1)
+        assertThat(problems(KortopiaProperties(db = good, groupDays = 0))).hasSize(1)
     }
 
     @Test
     fun `exchange rates are fetched unless turned off, and from an https address`() {
-        assertThat(Settings().exchangeRates).isTrue()
+        assertThat(KortopiaProperties().exchangeRates).isTrue()
         for (url in listOf("", "https://rates.example.org/daily.xml", "http://localhost:8000/daily.xml", "http://127.0.0.1:8000/daily.xml")) {
-            assertThat(problems(Settings(exchangeRatesUrl = url))).describedAs(url).isEmpty()
+            assertThat(problems(KortopiaProperties(db = good, exchangeRatesUrl = url))).describedAs(url).isEmpty()
         }
         for (url in listOf("http://rates.example.org/daily.xml", "ftp://rates.example.org/daily.xml", "file:///etc/hosts", "rates.example.org", "not an address")) {
-            assertThat(problems(Settings(exchangeRatesUrl = url))).describedAs(url).singleElement().asString().contains("KORTOPIA_EXCHANGE_RATES_URL")
+            assertThat(problems(KortopiaProperties(db = good, exchangeRatesUrl = url))).describedAs(url).singleElement().asString().contains("KORTOPIA_EXCHANGE_RATES_URL")
         }
     }
 
-    private fun start(vararg settings: String) = SpringApplicationBuilder(Application::class.java)
-        .run("--server.port=0", "--kortopia.data-dir=${Files.createTempDirectory("kortopia-test")}", *settings).close()
+    private fun start(vararg settings: String, database: Array<String> = Server.newDatabase()) = SpringApplicationBuilder(Application::class.java)
+        .run("--server.port=0", "--kortopia.data-dir=${Files.createTempDirectory("kortopia-test")}", *database, *settings).close()
 
     @Test
     fun `needs a first administrator with a safe password, and says so without a stack trace`(output: CapturedOutput) {

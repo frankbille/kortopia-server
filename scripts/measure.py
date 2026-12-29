@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Measures a server with generated data of a realistic size: 25,000 cards in 250 sets, a year of prices, 1,000 copies in a portfolio.
 
-    scripts/measure.py postgres|sqlite [image] [days]
+    scripts/measure.py [image] [days]
 
 With more than 365 days, only the cards of the portfolio have prices further back than a year. Starts containers of its own
-(kortopia-measure-<database>...), and removes them with their data afterwards. Nothing in the data is real. Don't run two at once for
+(kortopia-measure...), and removes them with their data afterwards. Nothing in the data is real. Don't run two at once for
 numbers to keep: they disturb each other.
 
 The year isn't quite whole: two days are missing, one came only in part, and a few prices are 12 times as high for one day. A server that
@@ -15,10 +15,10 @@ put straight into the database (only their names: there are no files). The pages
 """
 import base64, collections, concurrent.futures, gzip, hashlib, json, os, random, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
-KIND, IMAGE = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "ghcr.io/frankbille/kortopia-server:latest"
-APP, DB, NET, VOLUME = (f"kortopia-measure-{KIND}{part}" for part in ("", "-db", "-net", "-data"))
-PORT, PASSWORD, DB_PASSWORD = {"sqlite": 18098, "postgres": 18099}[KIND], secrets.token_hex(16), secrets.token_hex(16)
-SETS, CARDS, DAYS, TODAY = 250, 100, int(sys.argv[3]) if len(sys.argv) > 3 else 365, int(time.time()) // 86400
+IMAGE = sys.argv[1] if len(sys.argv) > 1 else "ghcr.io/frankbille/kortopia-server:latest"
+APP, DB, NET, VOLUME = (f"kortopia-measure{part}" for part in ("", "-db", "-net", "-data"))
+PORT, PASSWORD, DB_PASSWORD = 18099, secrets.token_hex(16), secrets.token_hex(16)
+SETS, CARDS, DAYS, TODAY = 250, 100, int(sys.argv[2]) if len(sys.argv) > 2 else 365, int(time.time()) // 86400
 pick = random.Random(1)
 
 
@@ -58,8 +58,7 @@ def start():
     # The backoffice, with a provider that isn't there: it is only asked when somebody signs in.
     for name, value in {"PUBLIC_URL": f"http://localhost:{PORT}", "OIDC_MAIN_ISSUER": "http://localhost:1", "OIDC_MAIN_CLIENTID": "measure", "OIDC_MAIN_ADMINSGROUP": "admins"}.items():
         settings += ["-e", f"KORTOPIA_{name}={value}"]
-    if KIND == "postgres":
-        settings += ["-e", f"KORTOPIA_DB_URL=jdbc:postgresql://{DB}:5432/kortopia", "-e", "KORTOPIA_DB_USER=kortopia", "-e", "KORTOPIA_DB_PASSWORD=" + DB_PASSWORD]
+    settings += ["-e", f"KORTOPIA_DB_URL=jdbc:postgresql://{DB}:5432/kortopia", "-e", "KORTOPIA_DB_USER=kortopia", "-e", "KORTOPIA_DB_PASSWORD=" + DB_PASSWORD]
     begin = time.perf_counter()
     sh("docker", "run", "-d", "--name", APP, "--network", NET, "--cpus", "2", "-p", f"127.0.0.1:{PORT}:8080", "-v", VOLUME + ":/data", *settings, IMAGE)
     return answering(begin)
@@ -146,16 +145,7 @@ def add_pictures():
     statements = [f"UPDATE card SET small_image = md5(id) || md5(id || 's'), large_image = md5(id || 'l') || md5(id) WHERE {chosen}"]
     statements += [f"INSERT INTO card_image SELECT id, '{size}', {size}_image, 'image/jpeg', {rest}, 0 FROM card WHERE {size}_image IS NOT NULL"
                    for size, rest in (("small", "20000, 245, 337, TRUE"), ("large", "100000, 600, 825, FALSE"))]
-    if KIND == "postgres":
-        statements.append("VACUUM ANALYZE card, card_index, card_image, card_set, price_series")
-        sh("docker", "exec", DB, "psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", *(part for statement in statements for part in ("-c", statement)))
-    else:
-        sqlite("import hashlib; c.create_function('md5', 1, lambda t: hashlib.md5(t.encode()).hexdigest()); [c.execute(s) for s in sys.argv[1:]]; c.commit(); c.execute('PRAGMA wal_checkpoint(TRUNCATE)')", *statements)
-
-
-def sqlite(code, *arguments):
-    """Python on the database file. Only while the server is stopped: SQLite is slower for it afterwards when another container had the file open."""
-    return sh("docker", "run", "--rm", "--user", "10001:10001", "-v", VOLUME + ":/data", "python:3-alpine", "python", "-c", "import sqlite3,os,sys; c=sqlite3.connect('/data/kortopia.db', timeout=60); " + code, *arguments)
+    psql(*statements, "VACUUM ANALYZE card, card_index, card_image, card_set, price_series")
 
 
 def psql(*statements):
@@ -163,9 +153,8 @@ def psql(*statements):
 
 
 def has_table(name):
-    """A version before may not have it. On SQLite only while the server is stopped."""
-    if KIND == "postgres": return psql(f"SELECT to_regclass('{name}') IS NOT NULL").strip() == "t"
-    return sqlite("print(c.execute('SELECT COUNT(*) FROM sqlite_master WHERE name=?', sys.argv[1:]).fetchone()[0])", name).split()[-1] == "1"
+    """A version before may not have it."""
+    return psql(f"SELECT to_regclass('{name}') IS NOT NULL").strip() == "t"
 
 
 def fill(held):
@@ -178,28 +167,12 @@ def fill(held):
     # Day by day, as deliveries leave it: the oldest first.
     ranges = [(year, last, odd)]
     if first < year: ranges.insert(0, (first, year - 1, f"{odd} AND s.card_id IN (%s)" % ",".join(f"'{card['id']}'" for card in held)))
-    if KIND == "postgres":
-        inserts = [f"INSERT INTO price_point SELECT s.id, d.day, {amount}, {amount} / 2 FROM generate_series({a}, {b}) d(day) CROSS JOIN price_series s WHERE {where} ORDER BY d.day, s.id" for a, b, where in ranges]
-        by_day = has_table("price_point_day")
-        psql("SET session_replication_role = replica", "ALTER TABLE price_point DROP CONSTRAINT price_point_pkey", "DROP INDEX IF EXISTS price_point_day",
-             "SET work_mem = '1GB'", *inserts, "SET maintenance_work_mem = '1GB'", "ALTER TABLE price_point ADD PRIMARY KEY (series_id, day)",
-             *(["CREATE INDEX price_point_day ON price_point (day)"] if by_day else []), "VACUUM ANALYZE price_point")
-        rows, size = map(int, psql("SELECT count(*), pg_total_relation_size('price_point') FROM price_point").strip().split("|"))
-    else:
-        sh("docker", "pull", "-q", "python:3-alpine")
-        sh("docker", "stop", APP)
-        inserts = [f"INSERT INTO price_point WITH RECURSIVE d(day) AS (SELECT {a} UNION ALL SELECT day+1 FROM d WHERE day<{b}) SELECT s.id, d.day, {amount}, {amount} / 2 FROM d CROSS JOIN price_series s NOT INDEXED WHERE {where}" for a, b, where in ranges]
-        out = sqlite("by_day = c.execute(\"SELECT sql FROM sqlite_master WHERE name='price_point_day'\").fetchone(); c.execute('DROP INDEX IF EXISTS price_point_day'); "
-                     "[c.execute(s) for s in sys.argv[1:]]; by_day and c.execute(by_day[0]); c.commit(); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); "
-                     "print(c.execute('SELECT count(*) FROM price_point').fetchone()[0], os.path.getsize('/data/kortopia.db'))", *inserts)
-        rows, size = map(int, out.split()[-2:])
-        # Starting again makes a server with totals of each day work out all the days it hasn't heard of, which takes minutes and mustn't go on while
-        # the API is measured. So it is told that they are done. They are worked out from nothing further down.
-        marked = has_table("price_day_work")
-        if marked: sqlite("c.execute('INSERT OR IGNORE INTO price_day_work SELECT DISTINCT day, 0, 0, 1, 9000000000000000 FROM price_point'); c.commit()")
-        sh("docker", "start", APP)
-        answering(time.perf_counter())
-        if marked: time.sleep(10)  # It still takes 1 in 24 of them once more.
+    inserts = [f"INSERT INTO price_point SELECT s.id, d.day, {amount}, {amount} / 2 FROM generate_series({a}, {b}) d(day) CROSS JOIN price_series s WHERE {where} ORDER BY d.day, s.id" for a, b, where in ranges]
+    by_day = has_table("price_point_day")
+    psql("SET session_replication_role = replica", "ALTER TABLE price_point DROP CONSTRAINT price_point_pkey", "DROP INDEX IF EXISTS price_point_day",
+         "SET work_mem = '1GB'", *inserts, "SET maintenance_work_mem = '1GB'", "ALTER TABLE price_point ADD PRIMARY KEY (series_id, day)",
+         *(["CREATE INDEX price_point_day ON price_point (day)"] if by_day else []), "VACUUM ANALYZE price_point")
+    rows, size = map(int, psql("SELECT count(*), pg_total_relation_size('price_point') FROM price_point").strip().split("|"))
     what = "A year of prices" if DAYS == 365 else f"{DAYS:,} days of prices" + (", before the last year only for the cards of the portfolio" if DAYS > 365 else "")
     print(f"\n{what}: {rows:,} rows, {size / 1e9:.2f} GB on disk, {size / rows:.0f} bytes a row\n\n| What | Time | Sent | |\n|---|---|---|---|")
 
@@ -228,8 +201,7 @@ def open_backoffice():
     key = "kpb_" + secrets.token_urlsafe(32)
     hashed = base64.urlsafe_b64encode(hashlib.sha256(key.encode()).digest()).decode().rstrip("=")
     row = f"INSERT INTO backoffice_session VALUES ('measure', '{hashed}', 'main', 'http://localhost:1', 'nobody', 'admins', 'measure', 0, {(TODAY + 9) * 86400_000})"
-    if KIND == "postgres": sh("docker", "exec", DB, "psql", "-q", "-U", "kortopia", "-c", row)
-    else: sqlite("c.execute(sys.argv[1]); c.commit()", row)
+    psql(row)
     return key
 
 
@@ -263,22 +235,9 @@ def days_worked_out(key):
 def sizes():
     """Of the whole database, and of what the totals of each day need."""
     tables = ["price_day", "price_jump", "price_day_work"]
-    if KIND == "postgres":
-        total = int(psql("SELECT pg_database_size('kortopia')"))
-        parts = [(name, int(psql(f"SELECT pg_total_relation_size('{name}')"))) for name in tables if has_table(name)]
-        if has_table("price_point_day"): parts.append(("price_point_day", int(psql("SELECT pg_relation_size('price_point_day')"))))
-    else:
-        sh("docker", "stop", APP)
-        total, parts = json.loads(sqlite("""
-import json
-c.execute('PRAGMA wal_checkpoint(TRUNCATE)')
-parts = []
-for name in sys.argv[1:]:
-    of = [n for n, in c.execute("SELECT name FROM sqlite_master WHERE name=? OR (tbl_name=? AND type='index')", (name, name))]
-    try:
-        if of: parts.append((name, sum(c.execute('SELECT SUM(pgsize) FROM dbstat WHERE name=?', (n,)).fetchone()[0] for n in of)))
-    except sqlite3.OperationalError: pass  # no dbstat
-print(json.dumps((os.path.getsize('/data/kortopia.db'), parts)))""".strip(), *tables, "price_point_day").splitlines()[-1])
+    total = int(psql("SELECT pg_database_size('kortopia')"))
+    parts = [(name, int(psql(f"SELECT pg_total_relation_size('{name}')"))) for name in tables if has_table(name)]
+    if has_table("price_point_day"): parts.append(("price_point_day", int(psql("SELECT pg_relation_size('price_point_day')"))))
     print(f"\nThe database: {total / 1e6:,.0f} MB." + (" Of that " + ", ".join(f"{name} {size / 1e6:,.2f} MB" for name, size in parts) + "." if parts else ""))
 
 
@@ -288,10 +247,9 @@ def noon(days_ago): return (TODAY - days_ago) * 86400_000 + 36000_000
 clean()
 try:
     sh("docker", "network", "create", NET), sh("docker", "volume", "create", VOLUME)
-    if KIND == "postgres":
-        sh("docker", "run", "-d", "--name", DB, "--network", NET, "--cpus", "2", "-e", "POSTGRES_USER=kortopia", "-e", "POSTGRES_PASSWORD=" + DB_PASSWORD, "postgres:18-alpine")
-        while "accepting" not in sh("docker", "exec", DB, "pg_isready", "-h", "127.0.0.1", "-U", "kortopia", check=False): time.sleep(0.2)
-    print(f"{KIND}: {len(sets)} sets, {len(cards):,} cards, {len(amounts):,} prices a day\n\n| What | Time | Sent | |\n|---|---|---|---|")
+    sh("docker", "run", "-d", "--name", DB, "--network", NET, "--cpus", "2", "-e", "POSTGRES_USER=kortopia", "-e", "POSTGRES_PASSWORD=" + DB_PASSWORD, "postgres:18-alpine")
+    while "accepting" not in sh("docker", "exec", DB, "pg_isready", "-h", "127.0.0.1", "-U", "kortopia", check=False): time.sleep(0.2)
+    print(f"{len(sets)} sets, {len(cards):,} cards, {len(amounts):,} prices a day\n\n| What | Time | Sent | |\n|---|---|---|---|")
     report("Start with an empty database, until it answers", start())
     empty = memory(APP)
     admin = call("POST", "/auth/sign-in", {"login": "keeper", "password": PASSWORD, "device": "measure"})[0]["key"]
@@ -361,7 +319,7 @@ try:
     report("A copy added a year ago, late from a phone: the sync", seconds, size)
     seconds, days = wait_values(admin, cursor, held_on(day(0), 971))
     report("A copy added a year ago: until the days are right", seconds, note=f"{len(days):,} days changed")
-    used, used_db = memory(APP), memory(DB) if KIND == "postgres" else None
+    used, used_db = memory(APP), memory(DB)
     # For the backoffice: more languages, and things that are missing.
     new_sets, new_cards = more_languages()
     deliver("Deliver sets in two more languages, and 5 without cards", "/ingest/sets", new_sets)
@@ -379,7 +337,7 @@ try:
     add_pictures()
     # As at the first start of a version that has them: no day is worked out.
     for table in ("price_day_work", "price_day", "price_jump"):
-        if has_table(table): psql(f"DELETE FROM {table}") if KIND == "postgres" else sqlite(f"c.execute('DELETE FROM {table}'); c.commit()")
+        if has_table(table): psql(f"DELETE FROM {table}")
     report("Start with all this in the database", start())
     begin = time.perf_counter()
     while "has just started" in page("/backoffice/cards", backoffice)[2]:
@@ -427,7 +385,7 @@ try:
         finally: done.set()
         for one in running: one.result()
     print(f"\nPages asked for meanwhile: {len(asked)}, median {sorted(asked)[len(asked) // 2] * 1000:.0f} ms. Memory of the server after the pages: {memory(APP)}.")
-    print(f"\nMemory of the server: {empty} after the start, {used} after all of the above." + (f" PostgreSQL: {used_db}, and {memory(DB)} after the pages." if used_db else ""))
+    print(f"\nMemory of the server: {empty} after the start, {used} after all of the above. PostgreSQL: {used_db}, and {memory(DB)} after the pages.")
     sizes()
 finally:
     clean()

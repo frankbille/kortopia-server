@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Database
 import org.springframework.stereotype.Component
 import java.time.Clock
@@ -17,7 +17,7 @@ import java.time.Duration
  * provider is away. Without such a group there are no rules here, and nothing is asked of the database.
  */
 @Component
-class Membership(private val db: Database, private val clock: Clock, settings: Settings) {
+class Membership(private val db: Database, private val clock: Clock, settings: KortopiaProperties) {
     private val issuers = settings.providers.values.filter { it.usersGroup.isNotBlank() }.map { it.issuer }.distinct()
     private val lasts = Duration.ofDays(settings.groupDays).toMillis()
 

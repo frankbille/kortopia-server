@@ -1,19 +1,20 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Passwords
 import dk.frankbille.kortopia.server.db.Cursors
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.password.PasswordRules
+import dk.frankbille.kortopia.server.password.PasswordService
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
+import java.text.Normalizer
+import java.time.Clock
+import java.util.Locale
+import java.util.UUID
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.RowMapper
 import org.springframework.jdbc.core.queryForObject
 import org.springframework.stereotype.Component
-import java.text.Normalizer
-import java.time.Clock
-import java.util.Locale
-import java.util.UUID
 
 data class User(
     val id: String,
@@ -31,7 +32,7 @@ data class Identity(val id: String, val provider: String, val email: String?)
 /** Users and the rules about them. Hashing a password is slow, so it is done before a transaction begins. */
 @Component
 class Users(
-    private val db: Database, private val passwords: Passwords, private val clock: Clock, private val cursors: Cursors, private val backoffice: BackofficeSessions,
+    private val db: Database, private val passwords: PasswordService, private val clock: Clock, private val cursors: Cursors, private val backoffice: BackofficeSessions,
 ) {
     private val jdbc = db.jdbc
 
@@ -122,8 +123,8 @@ class Users(
     fun identities(user: String): List<Identity> =
         jdbc.query("SELECT id, provider, email FROM identity WHERE user_id = ? ORDER BY created_at", { rs, _ -> Identity(rs.getString(1), rs.getString(2), rs.getString(3)) }, user)
 
-    fun hash(password: String, username: String, shortest: Int = Passwords.SHORTEST): String {
-        Passwords.problem(password, username, shortest)?.let { throw ApiException(HttpStatus.BAD_REQUEST, "bad_password", it) }
+    fun hash(password: String, username: String, shortest: Int = PasswordRules.SHORTEST): String {
+        PasswordRules.findProblem(password, username, shortest)?.let { throw ApiException(HttpStatus.BAD_REQUEST, "bad_password", it) }
         return passwords.hash(password)
     }
 

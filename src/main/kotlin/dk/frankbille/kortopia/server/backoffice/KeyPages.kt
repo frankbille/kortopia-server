@@ -7,7 +7,7 @@ import dk.frankbille.kortopia.server.users.SyncKey
 import dk.frankbille.kortopia.server.users.SyncKeys
 import dk.frankbille.kortopia.server.web.invalid
 import dk.frankbille.kortopia.server.web.notFound
-import dk.frankbille.kortopia.server.web.remembered
+import dk.frankbille.kortopia.server.web.safeText
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.stereotype.Controller
@@ -34,12 +34,12 @@ class KeyPages(private val keys: SyncKeys, private val administration: Administr
         return "backoffice/keys"
     }
 
-    /** Answers with the key itself, so it is in no address and is stored nowhere. The browser may not keep the page either: see CacheRules. */
+    /** Answers with the key itself, so it is in no address and is stored nowhere. The browser may not keep the page either: see NoStoreFilter. */
     @PostMapping
     fun make(@RequestParam name: String, @RequestParam next: String, @AuthenticationPrincipal me: Administrator, model: Model): String {
         val id = runCatching { UUID.fromString(next).toString() }.getOrNull() ?: throw invalid("Open the page with the keys again and try once more")
         val new = administration.makeKey(me, name.trim(), id)
-        model.addAttribute("name", remembered(new.name, 100))
+        model.addAttribute("name", safeText(new.name, 100))
         model.addAttribute("key", new.key)
         return "backoffice/key-made"
     }
@@ -57,5 +57,5 @@ class KeyPages(private val keys: SyncKeys, private val administration: Administr
         return Said.WITHDRAWN.at(To.KEYS)
     }
 
-    private fun shown(key: SyncKey) = key.copy(name = remembered(key.name, 100).ifEmpty { "(no name)" })
+    private fun shown(key: SyncKey) = key.copy(name = safeText(key.name, 100).ifEmpty { "(no name)" })
 }

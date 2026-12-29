@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.rates
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.catalog.alreadyHas
 import dk.frankbille.kortopia.server.catalog.array
 import dk.frankbille.kortopia.server.catalog.day
@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/v1/rates")
-class RatesApi(private val rates: Rates, settings: Settings) {
+class RatesApi(private val rates: Rates, settings: KortopiaProperties) {
     private val caching = if (settings.publicCatalog) "public, no-cache" else "private, no-cache"
 
     @GetMapping

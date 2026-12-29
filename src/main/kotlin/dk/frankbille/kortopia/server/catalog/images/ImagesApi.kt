@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.catalog.images
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.catalog.NDJSON
 import dk.frankbille.kortopia.server.catalog.alreadyHas
 import dk.frankbille.kortopia.server.catalog.id
@@ -45,7 +45,7 @@ internal class ImageSender(private val db: Database, private val store: ImageSto
 }
 
 @RestController
-internal class ImagesApi(private val db: Database, private val store: ImageStore, private val json: ObjectMapper, private val images: ImageSender, settings: Settings) {
+internal class ImagesApi(private val db: Database, private val store: ImageStore, private val json: ObjectMapper, private val images: ImageSender, settings: KortopiaProperties) {
     private val scope = if (settings.publicCatalog) "public" else "private"
 
     @GetMapping("/api/v1/images/{language}/{card}/{size}")

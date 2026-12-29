@@ -1,6 +1,5 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.catalog.card
 import dk.frankbille.kortopia.server.catalog.cards
 import dk.frankbille.kortopia.server.catalog.images
@@ -11,11 +10,11 @@ import dk.frankbille.kortopia.server.catalog.removed
 import dk.frankbille.kortopia.server.catalog.set
 import dk.frankbille.kortopia.server.catalog.sets
 import dk.frankbille.kortopia.server.users.Users
+import java.time.Duration
+import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.Duration
-import java.time.Instant
 
 class OverviewTest {
     private val server get() = Backoffice.server
@@ -141,10 +140,9 @@ class OverviewTest {
         sync.prices("2030-06-14", price("en/moss1-001", 110))
         val status = server.bean<ServerStatus>()
         assertThat(status.history()).isEqualTo(Rows(3))
-        // SQLite knows the last row at once, PostgreSQL only after an ANALYZE, which it does by itself on a big table.
+        // PostgreSQL only knows it after an ANALYZE, which it does by itself on a big table.
         server.db.jdbc.execute("ANALYZE price_point")
         assertThat(status.history(exact = 2)).isEqualTo(Rows(3, about = true))
-        if (!Server.POSTGRES) return
         server.db.jdbc.execute("TRUNCATE price_point")
         assertThat(status.history(exact = 2)).isEqualTo(Rows(0))
     }

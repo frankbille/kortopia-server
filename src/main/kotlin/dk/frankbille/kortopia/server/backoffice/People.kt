@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.portfolio.Values
 import dk.frankbille.kortopia.server.users.Sessions
@@ -55,7 +55,7 @@ data class PortfolioNumbers(val copies: Long, val different: Long, val changedAt
 
 /** What the pages about users ask the database. */
 @Component
-class People(private val db: Database, private val sessions: Sessions, private val values: Values, private val settings: Settings) {
+class People(private val db: Database, private val sessions: Sessions, private val values: Values, private val settings: KortopiaProperties) {
     private val jdbc = db.jdbc
 
     fun count(): Long = jdbc.queryForObject<Long>("SELECT COUNT(*) FROM app_user")!!

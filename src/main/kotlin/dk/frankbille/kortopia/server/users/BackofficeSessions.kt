@@ -1,8 +1,8 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.web.remembered
+import dk.frankbille.kortopia.server.web.safeText
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
@@ -12,14 +12,14 @@ import java.util.UUID
 data class Administrator(override val sessionId: String, val name: String, val issuer: String, val subject: String) : Acting
 
 /** The name somebody has at the provider, for others to see. Many providers have the email as the name, and only what is before the "@" is shown. */
-fun shownName(name: String): String = remembered(name.substringBefore('@'), 60).ifEmpty { "administrator" }
+fun shownName(name: String): String = safeText(name.substringBefore('@'), 60).ifEmpty { "administrator" }
 
 /**
  * Sessions of the backoffice. They have nothing to do with those of the app: another table, another kind of key, and the key is in a cookie.
  * They end [LASTS] after signing in, however much they are used, because that is when the groups were read.
  */
 @Component
-class BackofficeSessions(private val db: Database, private val clock: Clock, private val settings: Settings) {
+class BackofficeSessions(private val db: Database, private val clock: Clock, private val settings: KortopiaProperties) {
     private val jdbc = db.jdbc
 
     /** Only for somebody who was in the [adminsGroup] a moment ago. */

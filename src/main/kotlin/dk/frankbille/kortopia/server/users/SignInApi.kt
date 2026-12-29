@@ -1,10 +1,13 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Passwords
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.password.PasswordRules
+import dk.frankbille.kortopia.server.password.PasswordService
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
 import jakarta.servlet.http.HttpServletRequest
+import java.net.URI
+import java.time.Duration
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseCookie
@@ -19,8 +22,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import java.net.URI
-import java.time.Duration
 
 data class SignIn(val login: String, val password: String, val device: String)
 data class SignUp(val username: String, val email: String?, val password: String, val device: String)
@@ -33,15 +34,15 @@ class SignInApi(
     private val users: Users,
     private val sessions: Sessions,
     private val refreshes: Refreshes,
-    private val passwords: Passwords,
+    private val passwords: PasswordService,
     private val attempts: Attempts,
     private val providers: Providers,
-    private val settings: Settings,
+    private val settings: KortopiaProperties,
     private val cookies: BackofficeCookies,
 ) {
     @PostMapping("/sign-in")
     fun signIn(@RequestBody body: SignIn, request: HttpServletRequest): SessionAnswer {
-        if (body.login.length > 254 || body.password.length > Passwords.LONGEST) throw wrong()
+        if (body.login.length > 254 || body.password.length > PasswordRules.LONGEST) throw wrong()
         checkDevice(body.device)
         val login = Users.key(body.login)
         val limits = attempts.signIn(login, request.address())

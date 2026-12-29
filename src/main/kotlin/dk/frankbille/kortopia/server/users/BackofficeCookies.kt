@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseCookie
 import org.springframework.stereotype.Component
@@ -20,7 +20,7 @@ fun signInPage(problem: SignInProblem? = null) = URI("$BACKOFFICE/sign-in" + (pr
  * was set by another program on the same domain, or without https.
  */
 @Component
-class BackofficeCookies(settings: Settings) {
+class BackofficeCookies(settings: KortopiaProperties) {
     inner class Cookie(name: String) {
         private val name = if (secure) "__Host-$name" else name
 

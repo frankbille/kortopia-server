@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.catalog
 
-import dk.frankbille.kortopia.server.Settings
+import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Cursors
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.db.Feeds
@@ -35,7 +35,7 @@ class CardsApi(
     private val feeds: Feeds,
     private val cursors: Cursors,
     private val json: ObjectMapper,
-    settings: Settings,
+    settings: KortopiaProperties,
 ) {
     private val caching = if (settings.publicCatalog) "public, no-cache" else "private, no-cache"
 

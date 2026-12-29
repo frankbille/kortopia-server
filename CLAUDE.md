@@ -88,7 +88,7 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 
 ## Testing
 
-`./gradlew test` and `./gradlew testPostgres`: the same tests on both databases, about half a minute each. GitHub runs both, and should be done within 10 minutes. The first is enough while working; run both before finishing.
+`./gradlew test` needs Docker, and takes about half a minute. GitHub should be done within 10 minutes.
 
 `./gradlew contractTest` holds the API, the settings and the database still (`src/contractTest`). It starts the finished program and knows nothing of the code. GitHub runs it as well.
 
