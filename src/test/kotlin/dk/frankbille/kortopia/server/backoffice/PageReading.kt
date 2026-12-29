@@ -22,6 +22,5 @@ internal fun Page.row(cell: String): List<String> = rows.single { row -> row.any
 internal val Page.pictures: List<String> get() =
     Regex("<img[^>]*src=\"([^\"]*)\"")
         .findAll(html)
-        .map {
-            HtmlUtils.htmlUnescape(it.groupValues[1])
-        }.toList()
+        .map { HtmlUtils.htmlUnescape(it.groupValues[1]) }
+        .toList()

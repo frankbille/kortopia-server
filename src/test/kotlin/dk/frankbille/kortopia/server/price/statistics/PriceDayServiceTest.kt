@@ -251,9 +251,8 @@ class PriceDayServiceTest {
                 StoredTotal(formatDay(13), "en", 1, 7000, null, 0, 0, 0, 0),
                 StoredTotal(formatDay(14), "en", 1, 6000, formatDay(13), 1, 0, 1, -1000),
             )
-            assertThat(
-                readTotals("cardmarket", "USD"),
-            ).containsExactly(StoredTotal(formatDay(14), "en", 1, 9, null, 0, 0, 0, 0))
+            assertThat(readTotals("cardmarket", "USD"))
+                .containsExactly(StoredTotal(formatDay(14), "en", 1, 9, null, 0, 0, 0, 0))
         }
 
         @Test
@@ -285,9 +284,8 @@ class PriceDayServiceTest {
             sync.prices(formatDay(11), price("en/mh-1", 150), price("en/mh-2", 250))
             server.assertRight()
 
-            assertThat(
-                readTotals().last(),
-            ).isEqualTo(StoredTotal(formatDay(11), "en", 2, 400, formatDay(10), 2, 2, 0, 100))
+            assertThat(readTotals().last())
+                .isEqualTo(StoredTotal(formatDay(11), "en", 2, 400, formatDay(10), 2, 2, 0, 100))
 
             // Swapped: the total of the day is the same, but what rose and fell the next day isn't.
             sync.prices(formatDay(10), price("en/mh-1", 200), price("en/mh-2", 100))
@@ -301,9 +299,8 @@ class PriceDayServiceTest {
             sync.prices(formatDay(11), price("en/mh-1", 500), price("en/mh-2", 600))
             server.assertRight()
 
-            assertThat(
-                readTotals().last(),
-            ).isEqualTo(StoredTotal(formatDay(11), "en", 2, 1100, formatDay(10), 2, 2, 0, 800))
+            assertThat(readTotals().last())
+                .isEqualTo(StoredTotal(formatDay(11), "en", 2, 1100, formatDay(10), 2, 2, 0, 800))
         }
 
         @Test
@@ -342,12 +339,7 @@ class PriceDayServiceTest {
                                 }
                             }
                         if (lines.isNotEmpty()) {
-                            sync.prices(
-                                formatDay(number),
-                                *lines.toTypedArray(),
-                                source = source,
-                                currency = currency,
-                            )
+                            sync.prices(formatDay(number), *lines.toTypedArray(), source = source, currency = currency)
                         }
                     }
                     if (step % 3 == 2) {
@@ -379,16 +371,14 @@ class PriceDayServiceTest {
             sync.prices(formatDay(11), price("en/mh-1", 1000), price("en/mh-2", 1000))
             server.assertRight()
 
-            assertThat(
-                readJumps(),
-            ).containsExactly(StoredJump(formatDay(11), "en/mh-1", formatDay(10), 100, false, 1000, false))
+            assertThat(readJumps())
+                .containsExactly(StoredJump(formatDay(11), "en/mh-1", formatDay(10), 100, false, 1000, false))
 
             sync.prices(formatDay(10), price("en/mh-1", 1000), price("en/mh-2", 100))
 
             server.assertRight()
-            assertThat(
-                readJumps(),
-            ).containsExactly(StoredJump(formatDay(11), "en/mh-2", formatDay(10), 100, false, 1000, false))
+            assertThat(readJumps())
+                .containsExactly(StoredJump(formatDay(11), "en/mh-2", formatDay(10), 100, false, 1000, false))
         }
 
         @Test
@@ -433,15 +423,7 @@ class PriceDayServiceTest {
             server.assertRight()
             assertThat(readJumps()).containsExactlyInAnyOrderElementsOf(
                 listed.map {
-                    StoredJump(
-                        formatDay(11),
-                        ids[it],
-                        formatDay(10),
-                        pairs[it].first,
-                        false,
-                        pairs[it].second,
-                        false,
-                    )
+                    StoredJump(formatDay(11), ids[it], formatDay(10), pairs[it].first, false, pairs[it].second, false)
                 },
             )
             assertThat(pairs.indices.filter { JumpRule.isJump(pairs[it].first, pairs[it].second) }).isEqualTo(listed)
@@ -497,9 +479,8 @@ class PriceDayServiceTest {
                 StoredTotal(formatDay(10), "en", 1, 200, null, 0, 0, 0, 0),
                 StoredTotal(formatDay(12), "en", 1, 5000, formatDay(10), 1, 1, 0, 4800),
             )
-            assertThat(
-                readJumps(),
-            ).containsExactly(StoredJump(formatDay(12), "en/mh-2", formatDay(10), 200, false, 5000, false))
+            assertThat(readJumps())
+                .containsExactly(StoredJump(formatDay(12), "en/mh-2", formatDay(10), 200, false, 5000, false))
 
             sync.cards(card("en/mh-1"))
 
@@ -537,9 +518,8 @@ class PriceDayServiceTest {
                 val work = readWork(own)
                 val totals = readTotals(of = own)
 
-                assertThat(
-                    sync.prices(formatDay(10), price("en/mh-1", 100, low = 50), price("en/mh-2", 200)).counts(),
-                ).containsExactly(0, 0, 2, 0)
+                assertThat(sync.prices(formatDay(10), price("en/mh-1", 100, low = 50), price("en/mh-2", 200)).counts())
+                    .containsExactly(0, 0, 2, 0)
                 sync.cards(card("en/mh-1"), card("en/mh-2", more = arrayOf("name" to "Pebblit of the moss")))
                 sync.cards(removed("en/mh-5"))
                 sync.cards(card("en/mh-5"))
@@ -606,18 +586,12 @@ class PriceDayServiceTest {
                 for (number in 1..30) {
                     sync.prices(
                         LocalDate.parse("2030-05-01").plusDays(number.toLong()).toString(),
-                        price(
-                            "en/mh-1",
-                            100L + number,
-                        ),
+                        price("en/mh-1", 100L + number),
                     )
                 }
                 own.assertRight()
                 val days =
-                    own.jdbcTemplate.queryForList(
-                        "SELECT day FROM price_day_work ORDER BY day",
-                        Long::class.java,
-                    )
+                    own.jdbcTemplate.queryForList("SELECT day FROM price_day_work ORDER BY day", Long::class.java)
                 assertThat(days).hasSize(30)
                 own.jdbcTemplate.update("UPDATE price_day_work SET done_at = 1 WHERE day IN (?, ?)", days[17], days[25])
 
@@ -722,9 +696,8 @@ class PriceDayServiceTest {
                     StoredTotal(formatDay(11), "en", 1, 200, formatDay(10), 1, 1, 0, 100),
                     StoredTotal(formatDay(12), "en", 1, 3000, formatDay(11), 1, 1, 0, 2800),
                 )
-                assertThat(
-                    readJumps(of = own),
-                ).containsExactly(StoredJump(formatDay(12), "en/mh-1", formatDay(11), 200, false, 3000, false))
+                assertThat(readJumps(of = own))
+                    .containsExactly(StoredJump(formatDay(12), "en/mh-1", formatDay(11), 200, false, 3000, false))
             }
         }
 

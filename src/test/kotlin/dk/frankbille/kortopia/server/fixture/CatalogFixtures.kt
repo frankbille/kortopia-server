@@ -73,16 +73,12 @@ fun Answer.refusals(): List<Pair<Int, String>> =
     }
 
 fun JsonNode.ids(field: String): List<String> =
-    get(field).values().map {
-        if (it.isString) it.asString() else it.get("id").asString()
-    }
+    get(field).values().map { if (it.isString) it.asString() else it.get("id").asString() }
 
 fun gzip(text: String): ByteArray =
     ByteArrayOutputStream()
         .also { out ->
-            GZIPOutputStream(out).use {
-                it.write(text.toByteArray())
-            }
+            GZIPOutputStream(out).use { it.write(text.toByteArray()) }
         }.toByteArray()
 
 /** A picture drawn here: a plain colour with a stripe, so that two colours give two files. */

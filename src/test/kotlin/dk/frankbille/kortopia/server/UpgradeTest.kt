@@ -16,6 +16,7 @@ import dk.frankbille.kortopia.server.rate.ExchangeRateScheduler
 import dk.frankbille.kortopia.server.rate.FakeBank
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
+import org.assertj.core.groups.Tuple
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
@@ -147,11 +148,7 @@ class UpgradeTest {
         for ((settings, created, status) in listOf(
             Triple(provider, now - 100 * day, 200),
             Triple(groups, now - 2 * day, 200),
-            Triple(
-                groups,
-                now - 100 * day,
-                401,
-            ),
+            Triple(groups, now - 100 * day, 401),
         )) {
             Server(*settings, prepare = fillWithSignedIn(created)).use {
                 val me = Client(it, key).get("/me")
@@ -177,12 +174,8 @@ class UpgradeTest {
             server.use {
                 server.settled()
                 assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
-                assertThat(
-                    before
-                        .filterValues {
-                            it.isEmpty()
-                        }.keys,
-                ).containsExactlyInAnyOrder("card_image", "session", "identity", "oidc_attempt", "sync_key")
+                assertThat(before.filterValues { it.isEmpty() }.keys)
+                    .containsExactlyInAnyOrder("card_image", "session", "identity", "oidc_attempt", "sync_key")
 
                 val anna = server.signedIn("anna")
                 assertThat(anna.get("/rates")["code"].asString()).isEqualTo("no_rates")
@@ -236,15 +229,10 @@ class UpgradeTest {
             server.settled()
             assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
-            assertThat(
-                before
-                    .filterValues {
-                        it.isEmpty()
-                    }.keys,
-            ).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
-            assertThat(
-                server.jdbcTemplate.queryForList("SELECT confirmed_at FROM identity", Long::class.java),
-            ).containsExactly(now)
+            assertThat(before.filterValues { it.isEmpty() }.keys)
+                .containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
+            assertThat(server.jdbcTemplate.queryForList("SELECT confirmed_at FROM identity", Long::class.java))
+                .containsExactly(now)
 
             val anna = Client(server, key)
             assertThat(anna.get("/me")["id"].asString()).isEqualTo("id-anna")
@@ -309,9 +297,7 @@ class UpgradeTest {
             val index = server.bean<CardIndexService>()
             val until = System.nanoTime() + 20_000_000_000
             while (!index.isReady) {
-                check(
-                    System.nanoTime() < until,
-                ) { "The index wasn't made" }.also { Thread.sleep(10) }
+                check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
             }
             server.settled()
             assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
@@ -383,9 +369,8 @@ class UpgradeTest {
                 tuple(-1L, 3L, 1260L, -3L, 3L, 2L, 1L, -160L),
                 tuple(0L, 3L, 1580L, -1L, 3L, 3L, 0L, 320L),
             )
-            assertThat(
-                server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM price_day", Long::class.java),
-            ).isEqualTo(4)
+            assertThat(server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM price_day", Long::class.java))
+                .isEqualTo(4)
             assertThat(server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM price_jump", Long::class.java)).isZero()
         }
     }
@@ -463,14 +448,14 @@ class UpgradeTest {
             assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
-            assertThat(
-                jdbc.query("SELECT user_id, at FROM user_activity") { row, _ -> row.getString(1) to row.getLong(2) },
-            ).containsExactly("id-anna" to now - 5000)
-            assertThat(
+            val activity =
+                jdbc.query("SELECT user_id, at FROM user_activity") { row, _ -> row.getString(1) to row.getLong(2) }
+            assertThat(activity).containsExactly("id-anna" to now - 5000)
+            val administrators =
                 jdbc.query(
                     "SELECT subject, name, signed_in_at FROM backoffice_administrator",
-                ) { row, _ -> tuple(row.getString(1), row.getString(2), row.getLong(3)) },
-            ).containsExactly(tuple("person-1", "mira", now - 6000))
+                ) { row, _ -> tuple(row.getString(1), row.getString(2), row.getLong(3)) }
+            assertThat(administrators).containsExactly(tuple("person-1", "mira", now - 6000))
             // The key goes on working, and what it brings is remembered from now on.
             Client(server, key).cards(card("en/moss-3", "en/moss"))
             assertThat(jdbc.queryForObject("SELECT key_name FROM delivery", String::class.java)).isEqualTo("nightly")
@@ -534,7 +519,7 @@ class UpgradeTest {
         jdbc.update("UPDATE portfolio_value_work SET from_day = NULL, rev = 1")
     }
 
-    private fun readValues(client: Client): List<org.assertj.core.groups.Tuple> {
+    private fun readValues(client: Client): List<Tuple> {
         val answer = client.get("/portfolio/values")
         assertThat(answer.status).describedAs(answer.text).isEqualTo(200)
         // Sorted by day, as they come in the order they changed.

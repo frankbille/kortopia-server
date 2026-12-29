@@ -53,9 +53,8 @@ class SafeTextTest {
         assertThat(safeText("abcdef", 5)).isEqualTo("abcd…")
         assertThat(safeText("a\uD83D\uDE00cd", 3)).isEqualTo("a\uD83D\uDE00…")
         assertThat(safeText("ab\uD83D\uDE00d", 3)).isEqualTo("ab…")
-        assertThat(
-            safeText("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00", 3),
-        ).isEqualTo("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00")
+        assertThat(safeText("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00", 3))
+            .isEqualTo("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00")
         assertThat(safeText("x".repeat(100_000), 200)).hasSize(200)
     }
 

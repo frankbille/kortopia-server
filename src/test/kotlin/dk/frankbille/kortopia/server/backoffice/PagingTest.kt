@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.thymeleaf.context.Context
 import org.thymeleaf.spring6.SpringTemplateEngine
+import java.net.http.HttpHeaders
 import java.util.Locale
 
 class PagingTest {
@@ -20,11 +21,7 @@ class PagingTest {
         assertThat(asked.map { paging(it, 101).page }).containsExactly(1, 1, 1, 1, 1, 1, 2, 3, 3, 3, 1)
         assertThat(paging("3", 101).offset).isEqualTo(100)
         for (total in listOf(0L, 1L, 50L)) {
-            assertThat(
-                paging("9", total).let {
-                    Triple(it.pages, it.page, it.offset)
-                },
-            ).isEqualTo(Triple(1L, 1L, 0L))
+            assertThat(paging("9", total).let { Triple(it.pages, it.page, it.offset) }).isEqualTo(Triple(1L, 1L, 0L))
         }
         assertThat(paging("${Long.MAX_VALUE}", Long.MAX_VALUE).offset).isBetween(0, Long.MAX_VALUE)
     }
@@ -43,9 +40,8 @@ class PagingTest {
                         "_csrf" to arrayOf("secret"),
                     ),
             )
-        assertThat(
-            paging.next,
-        ).isEqualTo("/backoffice/cards?q=moss+%26+%22hollow%22%23&set=en%2Fmoss1&set=en%2Fmoss2&page=3")
+        assertThat(paging.next)
+            .isEqualTo("/backoffice/cards?q=moss+%26+%22hollow%22%23&set=en%2Fmoss1&set=en%2Fmoss2&page=3")
         assertThat(paging.previous).endsWith("&page=1")
         assertThat(paging("1", 101).previous).isNull()
         assertThat(paging("3", 101).next).isNull()
@@ -62,36 +58,22 @@ class PagingTest {
                 .process(
                     "backoffice/pager",
                     setOf("pager"),
-                    Context(
-                        Locale.ENGLISH,
-                        mapOf(
-                            "paging" to paging,
-                            "format" to Format,
-                        ),
-                    ),
+                    Context(Locale.ENGLISH, mapOf("paging" to paging, "format" to Format)),
                 )
 
         assertThat(render(paging("1", 50)).trim()).isEmpty()
         val middle =
             Page(
                 200,
-                java.net.http.HttpHeaders
+                HttpHeaders
                     .of(emptyMap()) { _, _ -> true },
-                render(
-                    paging(
-                        "3",
-                        12_345,
-                        query =
-                            mapOf("q" to arrayOf("<b>")),
-                    ),
-                ),
+                render(paging("3", 12_345, query = mapOf("q" to arrayOf("<b>")))),
             )
-        assertThat(
-            middle.html,
-        ).contains("Page 3 of 247 · 12,345 in total", "Previous", "Next").doesNotContain("<b>", "th:")
-        assertThat(
-            middle.links,
-        ).containsExactly("/backoffice/cards?q=%3Cb%3E&page=2", "/backoffice/cards?q=%3Cb%3E&page=4")
+        assertThat(middle.html)
+            .contains("Page 3 of 247 · 12,345 in total", "Previous", "Next")
+            .doesNotContain("<b>", "th:")
+        assertThat(middle.links)
+            .containsExactly("/backoffice/cards?q=%3Cb%3E&page=2", "/backoffice/cards?q=%3Cb%3E&page=4")
         assertThat(render(paging("1", 101))).contains("Next").doesNotContain("Previous")
         assertThat(render(paging("3", 101))).contains("Previous").doesNotContain("Next")
     }

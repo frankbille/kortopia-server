@@ -68,9 +68,8 @@ class ExchangeRateControllerTest {
             assertThat(latest["base"].asString()).isEqualTo("EUR")
             assertThat(latest["source"].asString()).isEqualTo("ecb")
             assertThat(latest["rates"].readRate("EUR")).isEqualByComparingTo("1")
-            assertThat(
-                latest.text,
-            ).contains(""""rates":{"DKK":8,"EUR":1,"GBP":0.8,"JPY":200,"SEK":12.3456789,"USD":1.25}""")
+            assertThat(latest.text)
+                .contains(""""rates":{"DKK":8,"EUR":1,"GBP":0.8,"JPY":200,"SEK":12.3456789,"USD":1.25}""")
         }
 
     @Test

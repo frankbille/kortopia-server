@@ -50,8 +50,7 @@ class MaintenancePageControllerTest {
             assertThat(again.status).isEqualTo(409)
             assertThat(again.html).doesNotContain("kpk_")
             val list = browser.get(keys)
-            assertThat(list.rows.drop(1))
-                .containsExactly(listOf("nightly sync", "15 June 2030", "Never", "Withdraw…"))
+            assertThat(list.rows.drop(1)).containsExactly(listOf("nightly sync", "15 June 2030", "Never", "Withdraw…"))
             Client(server, key).sets(set("en/moss1"))
             assertThat(browser.get(keys).rows[1][2]).isEqualTo("just now")
 
@@ -74,13 +73,13 @@ class MaintenancePageControllerTest {
         fun `a key needs a name that can be read`() {
             val browser = Backoffice.signedIn()
             for (name in listOf("", "  ", "x".repeat(101), "a\u0000b", "a\nb")) {
-                assertThat(
-                    browser.submit(browser.get(keys), keys, "name" to name).status,
-                ).describedAs(name).isEqualTo(400)
+                assertThat(browser.submit(browser.get(keys), keys, "name" to name).status)
+                    .describedAs(name)
+                    .isEqualTo(400)
             }
-            assertThat(
-                browser.post(keys, browser.get(keys).form(keys) + mapOf("name" to "nightly", "next" to "1")).status,
-            ).isEqualTo(400)
+            val answer =
+                browser.post(keys, browser.get(keys).form(keys) + mapOf("name" to "nightly", "next" to "1")).status
+            assertThat(answer).isEqualTo(400)
             assertThat(server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sync_key", Int::class.java)).isZero()
             val made = browser.submit(browser.get(keys), keys, "name" to "<b>nightly</b> & son")
             assertThat(made.html).contains("&lt;b&gt;nightly").doesNotContain("<b>nightly")
@@ -102,9 +101,8 @@ class MaintenancePageControllerTest {
             val ask = browser.get("/backoffice/maintenance/fetch-again")
             assertThat(ask.text).contains("Nobody is signed out, and nothing is deleted")
             assertThat(theo.get("/changes/cards?cursor=$cursor").status).isEqualTo(200)
-            assertThat(
-                browser.submit(ask, "/backoffice/maintenance/fetch-again").location,
-            ).isEqualTo("/backoffice/maintenance?done=fetch-again")
+            assertThat(browser.submit(ask, "/backoffice/maintenance/fetch-again").location)
+                .isEqualTo("/backoffice/maintenance?done=fetch-again")
             assertThat(theo.get("/changes/cards?cursor=$cursor").status).isEqualTo(410)
             assertThat(phone.send().status).isEqualTo(410)
             assertThat(phone.fresh()).hasSize(1)
@@ -123,20 +121,12 @@ class MaintenancePageControllerTest {
                 admin
                     .post(
                         "/admin/users",
-                        mapOf(
-                            "username" to "theo",
-                            "email" to "theo@example.org",
-                            "password" to "seven green teapots",
-                        ),
+                        mapOf("username" to "theo", "email" to "theo@example.org", "password" to "seven green teapots"),
                     )["id"]
                     .asString()
             admin.patch(
                 "/admin/users/$made",
-                mapOf(
-                    "password" to "eight blue kettles",
-                    "email" to "other@example.org",
-                    "administrator" to true,
-                ),
+                mapOf("password" to "eight blue kettles", "email" to "other@example.org", "administrator" to true),
             )
             val apiKey = admin.post("/admin/sync-keys", mapOf("name" to "for theo@example.org"))["key"].asString()
             // What changes nothing isn't something that was done.
@@ -155,9 +145,7 @@ class MaintenancePageControllerTest {
                 browser.submit(page(), "/backoffice/users/$made/$action")
             }
             val key =
-                Regex(
-                    "kpk_[\\w-]+",
-                ).find(browser.submit(browser.get(keys), keys, "name" to "nightly").html)!!.value
+                Regex("kpk_[\\w-]+").find(browser.submit(browser.get(keys), keys, "name" to "nightly").html)!!.value
             browser.submit(
                 browser.get("/backoffice/users/$made/delete"),
                 "/backoffice/users/$made/delete",
@@ -199,13 +187,13 @@ class MaintenancePageControllerTest {
         fun `what fails isn't in the list`() {
             val browser = Backoffice.signedIn()
             val keeper = server.jdbcTemplate.queryForObject("SELECT id FROM app_user", String::class.java)!!
-            assertThat(
+            val answer =
                 browser
                     .post(
                         "/backoffice/users/$keeper/turn-off",
                         browser.get("/backoffice").form("/backoffice/sign-out"),
-                    ).status,
-            ).isEqualTo(409)
+                    ).status
+            assertThat(answer).isEqualTo(409)
             assertThat(browser.get("/backoffice/maintenance").text).contains("Nothing yet")
         }
     }

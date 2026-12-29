@@ -62,9 +62,10 @@ class PortfolioImportControllerTest {
             val id = "0b6f2f0e-7d1c-4a57-9a7c-2f3d9d8e1a11"
             one.import(entry(id.uppercase(), quantity = 2))
             // If this changes, a portfolio that is imported again after an update is doubled.
-            assertThat(
-                one.fresh().keys,
-            ).containsExactlyInAnyOrder("ca05d93e-9226-5033-ac4f-c8eb4758056e", "42fc4538-c6b9-5b8a-b240-a81768349555")
+            assertThat(one.fresh().keys).containsExactlyInAnyOrder(
+                "ca05d93e-9226-5033-ac4f-c8eb4758056e",
+                "42fc4538-c6b9-5b8a-b240-a81768349555",
+            )
             assertThat(one.import(entry(id, quantity = 2))).isEqualTo(0 to 2)
         }
 
@@ -133,11 +134,7 @@ class PortfolioImportControllerTest {
                 entry(card = pebblit() - "setName"),
             )) {
                 val answer =
-                    one.client.post(
-                        "/portfolio/import",
-                        mapOf("entries" to listOf(entry(), bad)),
-                        wrong = true,
-                    )
+                    one.client.post("/portfolio/import", mapOf("entries" to listOf(entry(), bad)), wrong = true)
                 assertThat(answer.status).describedAs("$bad").isEqualTo(400)
                 assertThat(answer["code"].asString()).isEqualTo("invalid")
                 assertThat(answer["detail"].asString()).startsWith("Entry 2: ")

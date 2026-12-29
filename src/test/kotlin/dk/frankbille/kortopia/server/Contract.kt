@@ -20,9 +20,7 @@ object Contract {
     private val METHODS = setOf("get", "post", "put", "patch", "delete")
     private val json = ObjectMapper()
     private val document =
-        json.valueToTree<ObjectNode>(
-            Yaml().load<Map<String, Any>>(Files.readString(Path.of("api/openapi.yaml"))),
-        )
+        json.valueToTree<ObjectNode>(Yaml().load<Map<String, Any>>(Files.readString(Path.of("api/openapi.yaml"))))
 
     /** Answers may not have a field that isn't written down, although apps must ignore those. */
     private val strict =
@@ -146,16 +144,12 @@ object Contract {
     ) {
         val item =
             strict.get("paths").properties().filter { matches(it.key, path) }.minBy { (template, _) ->
-                template.count {
-                    it ==
-                        '{'
-                }
+                template.count { it == '{' }
             }
         val schema =
             item.value
-                .get(
-                    method.lowercase(),
-                ).get("requestBody")
+                .get(method.lowercase())
+                .get("requestBody")
                 ?.get("content")
                 ?.get("application/json")
                 ?.get("schema")
@@ -191,9 +185,7 @@ object Contract {
     }
 
     private fun closeObjects(node: JsonNode) {
-        if (node is ObjectNode && node.get("properties") is ObjectNode &&
-            !node.has("additionalProperties")
-        ) {
+        if (node is ObjectNode && node.get("properties") is ObjectNode && !node.has("additionalProperties")) {
             node.put("additionalProperties", false)
         }
         node.forEach(::closeObjects)

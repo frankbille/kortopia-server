@@ -31,9 +31,7 @@ class MissingPageControllerTest {
     fun reset() = Backoffice.reset()
 
     private fun page(address: String) =
-        browser.get("/backoffice/missing$address").also {
-            assertThat(it.status).describedAs(address).isEqualTo(200)
-        }
+        browser.get("/backoffice/missing$address").also { assertThat(it.status).describedAs(address).isEqualTo(200) }
 
     /** The lines of a file below the header. */
     private fun lines(address: String): List<String> {
@@ -77,12 +75,10 @@ class MissingPageControllerTest {
         ) {
             assertThat(page("/$kind").cardIds).containsExactly("en/moss1-2")
             assertThat(csv(kind)).containsExactly("en/moss1-2")
-            assertThat(
-                page("/$kind?show=all").cardIds,
-            ).containsExactlyInAnyOrder("en/moss1-2", "en/moss2-1", "en/moss2-2", "ja/koke1-1", "ja/koke1-2")
-            assertThat(
-                page("/$kind?show=all&language=ja").cardIds,
-            ).containsExactlyInAnyOrder("ja/koke1-1", "ja/koke1-2")
+            assertThat(page("/$kind?show=all").cardIds)
+                .containsExactlyInAnyOrder("en/moss1-2", "en/moss2-1", "en/moss2-2", "ja/koke1-1", "ja/koke1-2")
+            assertThat(page("/$kind?show=all&language=ja").cardIds)
+                .containsExactlyInAnyOrder("ja/koke1-1", "ja/koke1-2")
 
             val first = page("")
             assertThat(first.row("English").joinToString(" ")).doesNotContain(words)
@@ -160,12 +156,12 @@ class MissingPageControllerTest {
 
             val list = page("/prices")
             assertThat(list.cardIds).containsExactly("en/a-1")
-            assertThat(
+            val row =
                 list.rows
                     .drop(1)
                     .single()
-                    .joinToString(" "),
-            ).contains("2030-06-07")
+                    .joinToString(" ")
+            assertThat(row).contains("2030-06-07")
             assertThat(page("/prices?show=all").cardIds).containsExactly("en/a-1")
         }
     }
@@ -211,9 +207,8 @@ class MissingPageControllerTest {
                 "pictures",
                 "prices",
             )) {
-                assertThat(
-                    page("/$kind?show=all").cardIds,
-                ).containsExactly("en/moss1-4", "en/moss1-2", "en/moss1-1", "en/moss1-3")
+                assertThat(page("/$kind?show=all").cardIds)
+                    .containsExactly("en/moss1-4", "en/moss1-2", "en/moss1-1", "en/moss1-3")
             }
         }
 
@@ -259,15 +254,16 @@ class MissingPageControllerTest {
             val address = list.links.single { "/csv" in it }
             assertThat(lines(address)).hasSize(51).allMatch { it.startsWith("en/") }
             val file = browser.get(address)
-            assertThat(
+            val contentType =
                 file.headers
                     .firstValue("Content-Type")
                     .get()
-                    .lowercase(),
-            ).startsWith("text/csv").contains("utf-8")
-            assertThat(
-                file.headers.firstValue("Content-Disposition").get(),
-            ).isEqualTo("attachment; filename=\"kortopia-missing-pictures-all-en-2030-06-15.csv\"")
+                    .lowercase()
+            assertThat(contentType)
+                .startsWith("text/csv")
+                .contains("utf-8")
+            assertThat(file.headers.firstValue("Content-Disposition").get())
+                .isEqualTo("attachment; filename=\"kortopia-missing-pictures-all-en-2030-06-15.csv\"")
             assertThat(file.headers.firstValue("Cache-Control").get()).isEqualTo("no-store")
         }
 
@@ -310,11 +306,7 @@ class MissingPageControllerTest {
             val lines = lines("/backoffice/missing/pictures/csv?show=all")
             assertThat(lines).hasSize(names.size)
             for ((at, name) in names.values.withIndex()) {
-                assertThat(
-                    lines.single {
-                        it.startsWith("en/moss1-$at,")
-                    },
-                ).contains(",$name,")
+                assertThat(lines.single { it.startsWith("en/moss1-$at,") }).contains(",$name,")
             }
         }
 

@@ -53,9 +53,7 @@ private fun Client.readStatuses(paths: List<String>) = paths.map { get(it).statu
 private fun Client.lookUpStatuses() = LOOKUPS.map { post(it, mapOf("ids" to listOf("en/mh-1"))).status }
 
 private fun Client.deliverStatuses() =
-    DELIVERIES.map {
-        send("POST", it, "{}".toByteArray(), "application/x-ndjson").status
-    }
+    DELIVERIES.map { send("POST", it, "{}".toByteArray(), "application/x-ndjson").status }
 
 class CatalogAccessTest {
 
@@ -91,9 +89,9 @@ class CatalogAccessTest {
         val sync = server.sync()
 
         for (path in READING + "/me" + "/admin/users") {
-            assertThat(
-                sync.get(path).status,
-            ).describedAs(path).isEqualTo(403)
+            assertThat(sync.get(path).status)
+                .describedAs(path)
+                .isEqualTo(403)
         }
         assertThat(sync.lookUpStatuses()).containsOnly(403)
         assertThat(sync.post("/portfolio/sync", mapOf("changes" to emptyList<Any>())).status).isEqualTo(403)
@@ -116,9 +114,8 @@ class CatalogAccessTest {
             assertThat(anonymous.get("/sets/en/mh").headers.firstValue("Cache-Control")).contains("public, no-cache")
             assertThat(anonymous.get("/rates").headers.firstValue("Cache-Control")).contains("public, no-cache")
             assertThat(anonymous.get("/rates/history").headers.firstValue("Cache-Control")).contains("public, no-cache")
-            assertThat(
-                anonymous.get("/images/en/mh-1/large").headers.firstValue("Cache-Control"),
-            ).contains("public, no-cache")
+            assertThat(anonymous.get("/images/en/mh-1/large").headers.firstValue("Cache-Control"))
+                .contains("public, no-cache")
         }
     }
 }

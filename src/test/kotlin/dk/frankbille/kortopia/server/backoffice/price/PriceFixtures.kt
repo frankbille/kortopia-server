@@ -68,9 +68,8 @@ internal fun Browser.prices(
 internal fun Page.paths(style: String): List<String> =
     Regex("<path class=\"$style\" d=\"([^\"]*)\"")
         .findAll(html)
-        .map {
-            it.groupValues[1]
-        }.filterNot { it == "M1 5H27" }
+        .map { it.groupValues[1] }
+        .filterNot { it == "M1 5H27" }
         .toList()
 
 internal fun String.times(of: Char) = count { it == of }

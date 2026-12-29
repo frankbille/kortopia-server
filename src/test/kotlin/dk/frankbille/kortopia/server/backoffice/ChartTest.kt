@@ -13,18 +13,10 @@ class ChartTest {
     ) = ChartScale(1, 10, lowest, highest).also { scale ->
         val what = "$lowest to $highest: ${scale.marks}"
         assertThat(scale.marks).describedAs(what).hasSize(5)
-        assertThat(
-            scale.marks
-                .zipWithNext {
-                    above,
-                    below,
-                    ->
-                    above - below
-                }.distinct(),
-        ).describedAs(what).singleElement().matches {
-            it >
-                0
-        }
+        assertThat(scale.marks.zipWithNext { above, below -> above - below }.distinct())
+            .describedAs(what)
+            .singleElement()
+            .matches { it > 0 }
         assertThat(scale.marks.first()).describedAs(what).isGreaterThanOrEqualTo(highest)
         assertThat(scale.marks.last()).describedAs(what).isBetween(0, lowest)
         assertThat(scale.placeAmount(scale.marks.first())).isEqualTo("0")
@@ -124,19 +116,11 @@ class ChartTest {
         @Test
         fun `bars begin at 0`() {
             val chart =
-                Chart.bars(
-                    "Pebblit",
-                    1,
-                    3,
-                    mapOf(1L to 4000L, 2L to 2000L, 3L to 4000L),
-                    emptyList(),
-                    Format::scale,
-                )!!
+                Chart.bars("Pebblit", 1, 3, mapOf(1L to 4000L, 2L to 2000L, 3L to 4000L), emptyList(), Format::scale)!!
             assertThat(chart.scale.marks.last()).isZero()
             assertThat(chart.bars).isEqualTo("M0.0 250V0H200.0V250ZM300.0 250V125H700.0V250ZM800.0 250V0H1000.0V250Z")
-            assertThat(
-                Chart.bars("Pebblit", 1, 1, mapOf(1L to 0L), emptyList(), Format::scale)!!.bars,
-            ).isEqualTo("M100.0 250V250H900.0V250Z")
+            assertThat(Chart.bars("Pebblit", 1, 1, mapOf(1L to 0L), emptyList(), Format::scale)!!.bars)
+                .isEqualTo("M100.0 250V250H900.0V250Z")
         }
     }
 
@@ -160,11 +144,8 @@ class ChartTest {
             assertThat(last(79).tooFew).containsExactly(TooFew("en", 79, 100))
             assertThat(last(1000).isPart).isFalse()
             // One strange day changes nothing.
-            assertThat(
-                judge(usual(1), usual(2), usual(3, 1), usual(4, 8)).map {
-                    it.isPart
-                },
-            ).containsExactly(false, false, true, false)
+            assertThat(judge(usual(1), usual(2), usual(3, 1), usual(4, 8)).map { it.isPart })
+                .containsExactly(false, false, true, false)
 
             val both = mapOf("en" to 1000L, "ja" to 10L)
             val rows = arrayOf(1L to both, 2L to both, usual(3, 1000))

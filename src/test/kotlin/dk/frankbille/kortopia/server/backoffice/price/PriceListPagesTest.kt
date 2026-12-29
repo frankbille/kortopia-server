@@ -86,23 +86,19 @@ class PriceListPagesTest {
 
             val week = page("/changes?since=week")
             assertThat(week.text).contains("From 6 June 2030 to 14 June 2030.", "Falls None.")
-            assertThat(
-                week.rows,
-            ).contains(
+            assertThat(week.rows).contains(
                 listOf("Pebblit 001 · normal Moss Hollow · English", "5.00 EUR", "20.00 EUR", "+15.00 EUR +300%"),
             )
             val month = page("/changes?since=month")
             assertThat(month.text).contains("From 15 May 2030 to 14 June 2030.", "Rises None.")
-            assertThat(
-                month.rows,
-            ).contains(
+            assertThat(month.rows).contains(
                 listOf("Pebblit 001 · normal Moss Hollow · English", "40.00 EUR", "20.00 EUR", "−20.00 EUR −50.0%"),
             )
 
             val dollars = page("/changes?from=tcgplayer-USD")
-            assertThat(
-                dollars.rows,
-            ).contains(listOf("Pebblit 001 · normal Moss Hollow · English", "1.00 USD", "3.00 USD", "+2.00 USD +200%"))
+            assertThat(dollars.rows).contains(
+                listOf("Pebblit 001 · normal Moss Hollow · English", "1.00 USD", "3.00 USD", "+2.00 USD +200%"),
+            )
             assertThat(dollars.text).contains("From 1 USD").doesNotContain("EUR 1.00", "10.00 EUR")
             assertThat(dollars.cardIds).containsExactly(a)
         }
@@ -160,21 +156,16 @@ class PriceListPagesTest {
                         it[0].startsWith("Pebblit $number ") &&
                         it[2].contains(day)
                 }.drop(1)
-            assertThat(
-                row("001", june(14)),
-            ).containsExactly("6.00 EUR 2030-06-13", "↑ 60.00 EUR 2030-06-14", "60.00 EUR")
-            assertThat(
-                row("005", june(14)),
-            ).containsExactly("60.00 EUR 2030-06-13", "↓ 6.00 EUR 2030-06-14", "6.00 EUR")
-            assertThat(
-                row("006", june(14)),
-            ).containsExactly("60.00 EUR 2030-06-13", "↓ 1.00 EUR Only an offer 2030-06-14", "1.00 EUR")
-            assertThat(
-                row("007", june(13)),
-            ).containsExactly("10.00 EUR 2030-06-12", "↑ 200.00 EUR 2030-06-13", "10.00 EUR Came back on 2030-06-14")
-            assertThat(
-                row("007", june(14)),
-            ).containsExactly("200.00 EUR 2030-06-13", "↓ 10.00 EUR 2030-06-14", "10.00 EUR This is it coming back")
+            assertThat(row("001", june(14)))
+                .containsExactly("6.00 EUR 2030-06-13", "↑ 60.00 EUR 2030-06-14", "60.00 EUR")
+            assertThat(row("005", june(14)))
+                .containsExactly("60.00 EUR 2030-06-13", "↓ 6.00 EUR 2030-06-14", "6.00 EUR")
+            assertThat(row("006", june(14)))
+                .containsExactly("60.00 EUR 2030-06-13", "↓ 1.00 EUR Only an offer 2030-06-14", "1.00 EUR")
+            assertThat(row("007", june(13)))
+                .containsExactly("10.00 EUR 2030-06-12", "↑ 200.00 EUR 2030-06-13", "10.00 EUR Came back on 2030-06-14")
+            assertThat(row("007", june(14)))
+                .containsExactly("200.00 EUR 2030-06-13", "↓ 10.00 EUR 2030-06-14", "10.00 EUR This is it coming back")
             assertThat(page.rows.filter { it.size == 4 }).hasSize(1 + 6)
 
             assertThat(page("/faults?period=all").cardIds).containsExactly(back, stays, fall, offer, small, japanese)
@@ -223,16 +214,15 @@ class PriceListPagesTest {
             server.settled()
 
             val page = shown("")
-            assertThat(
-                page.text,
-            ).contains(
+            assertThat(page.text).contains(
                 "Prices over time",
                 "normal cardmarket, EUR Usual price Lowest offer",
                 "reverse cardmarket, EUR Lowest offer",
                 "normal tcgplayer, USD Usual price",
             )
             assertThat(page.text).contains(
-                "The usual price was highest on 13 June 2030, 3.00 EUR, and lowest on 10 June 2030, 1.00 EUR. No price on 1 day: 12 June 2030.",
+                "The usual price was highest on 13 June 2030, 3.00 EUR, and lowest on 10 June 2030, 1.00 EUR. " +
+                    "No price on 1 day: 12 June 2030.",
                 "The lowest offer was 0.05 EUR all the time.",
                 "The usual price was 9.00 USD all the time.",
             )
@@ -245,9 +235,7 @@ class PriceListPagesTest {
                 assertThat(line.times('L')).describedAs(line).isEqualTo(2)
             }
             assertThat(usual[1]).describedAs("one day of dollars").matches("M[0-9.]+ [0-9.]+h0")
-            assertThat(
-                page.rows,
-            ).containsSubsequence(
+            assertThat(page.rows).containsSubsequence(
                 listOf("2030-06-14", "1.50 EUR", "0.80 EUR"),
                 listOf("2030-06-13", "3.00 EUR", "0.70 EUR"),
                 listOf("2030-06-11", "2.00 EUR", "0.60 EUR"),
@@ -350,10 +338,7 @@ class PriceListPagesTest {
             val others =
                 listOf(emptyArray<String>()) +
                     keys.flatMap {
-                        listOf(
-                            arrayOf("Authorization", "Bearer $it"),
-                            arrayOf("Cookie", "kortopia-backoffice=$it"),
-                        )
+                        listOf(arrayOf("Authorization", "Bearer $it"), arrayOf("Cookie", "kortopia-backoffice=$it"))
                     }
             for (address in listOf("", "/days", "/changes", "/faults").map { PageAddresses.PRICES + it }) {
                 for (headers in others) {

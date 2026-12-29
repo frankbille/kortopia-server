@@ -108,10 +108,7 @@ class ProviderGroupsTest {
     }
 
     private fun signInToApp(at: Server = server): Answer =
-        at.anonymous().post(
-            "/auth/oidc/finish",
-            fetchCode(at) + ("device" to "iPhone"),
-        )
+        at.anonymous().post("/auth/oidc/finish", fetchCode(at) + ("device" to "iPhone"))
 
     private fun signInToBackoffice(at: Server = server) = Browser(at).also { it.signIn(provider) }
 
@@ -150,9 +147,9 @@ class ProviderGroupsTest {
                 .single()
                 .get("id")
                 .asString()
-        assertThat(
-            linked.delete("/me/identities/$identity").status,
-        ).describedAs("or the group wouldn't count once they are no longer an administrator").isEqualTo(409)
+        assertThat(linked.delete("/me/identities/$identity").status)
+            .describedAs("or the group wouldn't count once they are no longer an administrator")
+            .isEqualTo(409)
 
         server.createUser("next", password = password, isAdministrator = true)
         server.changeUser(boss.id, ChangeUserInput(administrator = false))
@@ -181,9 +178,9 @@ class ProviderGroupsTest {
                     .describedAs("$groups")
                     .isEqualTo(if (app) 200 else 403)
                 if (!app) assertThat(answer["code"].asString()).isEqualTo("not_in_group")
-                assertThat(
-                    findUsernames(),
-                ).describedAs("$groups").isEqualTo(if (app) listOf("mira") else emptyList<String>())
+                assertThat(findUsernames())
+                    .describedAs("$groups")
+                    .isEqualTo(if (app) listOf("mira") else emptyList<String>())
                 assertThat(signInToBackoffice().isIn())
                     .describedAs("$groups")
                     .isEqualTo(backoffice)
@@ -245,9 +242,9 @@ class ProviderGroupsTest {
             val mira = signInToApp()
 
             assertThat(mira.status).isEqualTo(200)
-            assertThat(
-                mira["user"].get("email").asString(),
-            ).describedAs("the token has said it already").isEqualTo("mira@example.org")
+            assertThat(mira["user"].get("email").asString())
+                .describedAs("the token has said it already")
+                .isEqualTo("mira@example.org")
 
             describePerson("mira", "chess")
             assertThat(signInToApp().status)
@@ -284,10 +281,7 @@ class ProviderGroupsTest {
                     codes
                         .map {
                             CompletableFuture.supplyAsync {
-                                server.anonymous().post(
-                                    "/auth/oidc/finish",
-                                    it + ("device" to "x"),
-                                )
+                                server.anonymous().post("/auth/oidc/finish", it + ("device" to "x"))
                             }
                         }.map { it.get() }
                 assertThat(answers.map { it.status }).describedAs(name).containsOnly(200)
@@ -323,9 +317,8 @@ class ProviderGroupsTest {
             val bo = signInWithPassword("bo").toClient()
             describePerson("mira", "admins")
 
-            assertThat(
-                bo.post("/me/identities", fetchCode() + ("password" to password))["code"].asString(),
-            ).isEqualTo("not_in_group")
+            assertThat(bo.post("/me/identities", fetchCode() + ("password" to password))["code"].asString())
+                .isEqualTo("not_in_group")
             assertThat(bo.isIn()).isTrue()
         }
 
@@ -431,22 +424,22 @@ class ProviderGroupsTest {
             server.clock.forward(Duration.ofDays(20))
             val renewed = phone.post("/auth/renew")
 
-            assertThat(
-                renewed["expiresAt"].asLong(),
-            ).describedAs("renewing doesn't ask the provider").isEqualTo(first["expiresAt"].asLong())
+            assertThat(renewed["expiresAt"].asLong())
+                .describedAs("renewing doesn't ask the provider")
+                .isEqualTo(first["expiresAt"].asLong())
 
             val tablet = signInToApp().toClient()
             val kept = renewed.toClient()
             server.clock.forward(Duration.ofDays(20))
 
             assertThat(kept.isIn()).isTrue()
-            assertThat(
+            val expiresAt =
                 kept
                     .get("/me/sessions")["sessions"]
                     .toList()
                     .map { it.get("expiresAt").asLong() }
-                    .toSet(),
-            ).containsExactly(server.clock.millis() + month - Duration.ofDays(20).toMillis())
+                    .toSet()
+            assertThat(expiresAt).containsExactly(server.clock.millis() + month - Duration.ofDays(20).toMillis())
 
             server.clock.forward(Duration.ofDays(10))
             assertThat(kept.isIn()).isFalse()
@@ -569,9 +562,8 @@ class ProviderGroupsTest {
                 assertThat(provider.scopes).containsExactly("openid", "email", "profile")
                 plain.createUser("mira", email = "mira@example.org", isEmailTrusted = true)
                 val phone = signInToApp(plain)
-                assertThat(
-                    phone["expiresAt"].asLong(),
-                ).isEqualTo(plain.clock.millis() + Duration.ofDays(180).toMillis())
+                assertThat(phone["expiresAt"].asLong())
+                    .isEqualTo(plain.clock.millis() + Duration.ofDays(180).toMillis())
                 plain.clock.forward(Duration.ofDays(100))
                 assertThat(phone.toClient(plain).isIn()).isTrue()
             }

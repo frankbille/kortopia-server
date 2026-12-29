@@ -64,10 +64,7 @@ class ImageDeliveryTest {
     private fun fetch(
         size: String,
         card: String = "en/mh-1",
-    ): Answer =
-        user.get("/images/$card/$size").also {
-            assertThat(it.status).isEqualTo(200)
-        }
+    ): Answer = user.get("/images/$card/$size").also { assertThat(it.status).isEqualTo(200) }
 
     /** A PNG of a few bytes that says it is huge. */
     private fun drawPngSaying(
@@ -150,11 +147,9 @@ class ImageDeliveryTest {
             assertThat(findImages().get("large").asString()).isEqualTo(sha256(large).take(16))
             assertThat(findImages().get("small").asString()).isEqualTo(sha256(small.bytes).take(16))
             assertThat(findStoredFiles()).containsExactlyInAnyOrder(sha256(large), sha256(small.bytes))
-            assertThat(
-                user.get("/changes/cards")["cards"].values().single {
-                    it["id"].asString() == "en/mh-1"
-                }["images"],
-            ).isEqualTo(findImages())
+            val images =
+                user.get("/changes/cards")["cards"].values().single { it["id"].asString() == "en/mh-1" }["images"]
+            assertThat(images).isEqualTo(findImages())
         }
 
         @Test
@@ -205,9 +200,10 @@ class ImageDeliveryTest {
                 .filter { it.isNotEmpty() }
                 .forEach { Contract.checkLine("ImageLine", it) }
 
-            assertThat(
-                listed.lines.map { listOf(it["size"].asString(), it["sha256"].asString(), it["derived"].asString()) },
-            ).containsExactly(listOf("large", sha256(large), "false"), listOf("small", sha256(small), "false"))
+            val pictures =
+                listed.lines.map { listOf(it["size"].asString(), it["sha256"].asString(), it["derived"].asString()) }
+            assertThat(pictures)
+                .containsExactly(listOf("large", sha256(large), "false"), listOf("small", sha256(small), "false"))
         }
 
         @Test
@@ -301,9 +297,8 @@ class ImageDeliveryTest {
 
             sync.cards(removed("en/mh-1"))
             assertThat(user.get("/images/en/mh-1/large").status).isEqualTo(404)
-            assertThat(
-                sync.images("large:en/mh-1" to picture(300, 400)).refusals(),
-            ).containsExactly(1 to "unknown_card")
+            assertThat(sync.images("large:en/mh-1" to picture(300, 400)).refusals())
+                .containsExactly(1 to "unknown_card")
         }
 
         @Test
@@ -368,9 +363,7 @@ class ImageDeliveryTest {
                 )
 
             val answer =
-                sync.images(
-                    *(good.map { "large:${it["id"]}" to png } + wrong.map { it to png }).toTypedArray(),
-                )
+                sync.images(*(good.map { "large:${it["id"]}" to png } + wrong.map { it to png }).toTypedArray())
 
             assertThat(answer.status).isEqualTo(200)
             assertThat(answer.counts()).containsExactly(70, 0, 0, 0)

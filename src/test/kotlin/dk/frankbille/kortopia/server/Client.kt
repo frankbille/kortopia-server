@@ -48,9 +48,8 @@ class Client(
         "POST",
         path,
         lines
-            .joinToString("\n") {
-                it as? String ?: Answer.mapper.writeValueAsString(it)
-            }.toByteArray(),
+            .joinToString("\n") { it as? String ?: Answer.mapper.writeValueAsString(it) }
+            .toByteArray(),
         "application/x-ndjson",
         *headers,
     )
@@ -88,9 +87,7 @@ class Client(
         val zipped = response.headers().firstValue("Content-Encoding").orElse("") == "gzip"
         val bytes =
             if (zipped) {
-                GZIPInputStream(
-                    ByteArrayInputStream(response.body()),
-                ).readAllBytes()
+                GZIPInputStream(ByteArrayInputStream(response.body())).readAllBytes()
             } else {
                 response.body()
             }

@@ -34,9 +34,7 @@ class CardPageControllerTest {
     private fun browser() = Backoffice.signedIn()
 
     private fun Browser.page(address: String) =
-        get("/backoffice$address").also {
-            assertThat(it.status).describedAs(address).isEqualTo(200)
-        }
+        get("/backoffice$address").also { assertThat(it.status).describedAs(address).isEqualTo(200) }
 
     /** Three sets in two series and another language, with something missing of everything. */
     private fun library() {
@@ -69,11 +67,7 @@ class CardPageControllerTest {
             card(
                 "en/moss1-001",
                 more =
-                    arrayOf(
-                        "name" to "Pebblit",
-                        "versions" to listOf("normal", "reverse"),
-                        "position" to 1,
-                    ),
+                    arrayOf("name" to "Pebblit", "versions" to listOf("normal", "reverse"), "position" to 1),
             ),
             card("en/moss1-002", more = arrayOf("name" to "Pébblit", "position" to 2)),
             card("en/moss1-004", more = arrayOf("name" to "Pebblit ex", "printed" to "004/004", "position" to 4)),
@@ -104,15 +98,7 @@ class CardPageControllerTest {
     ) {
         sync.sets(set(id, "official" to official, *more))
         if (numbers.isNotEmpty()) {
-            sync.cards(
-                *numbers
-                    .mapIndexed {
-                        at,
-                        number,
-                        ->
-                        card("$id-$at", id, "number" to number)
-                    }.toTypedArray(),
-            )
+            sync.cards(*numbers.mapIndexed { at, number -> card("$id-$at", id, "number" to number) }.toTypedArray())
         }
     }
 
@@ -132,16 +118,18 @@ class CardPageControllerTest {
             }
             for (kind in listOf("pictures", "prices", "sets", "removed")) {
                 for (query in listOf("", "?show=sets", "?show=all")) {
-                    assertThat(
-                        browser.page("/missing/$kind$query").text,
-                    ).describedAs(kind + query).containsPattern(nothing)
-                    assertThat(
+                    assertThat(browser.page("/missing/$kind$query").text)
+                        .describedAs(kind + query)
+                        .containsPattern(nothing)
+                    val lines =
                         browser
                             .page("/missing/$kind/csv$query")
                             .html
                             .trimEnd()
-                            .split("\r\n"),
-                    ).describedAs(kind + query).hasSize(1)
+                            .split("\r\n")
+                    assertThat(lines)
+                        .describedAs(kind + query)
+                        .hasSize(1)
                 }
             }
             assertThat(browser.get("/backoffice/cards/en").status).isEqualTo(404)
@@ -177,9 +165,8 @@ class CardPageControllerTest {
             val browser = browser()
             assertThat(browser.page("/cards").links).contains("/backoffice/cards/en", "/backoffice/cards/ja")
             val english = browser.page("/cards/en")
-            assertThat(
-                english.links,
-            ).contains("/backoffice/cards", "/backoffice/cards/en?series=Old+Moss", "/backoffice/cards/en?series=")
+            assertThat(english.links)
+                .contains("/backoffice/cards", "/backoffice/cards/en?series=Old+Moss", "/backoffice/cards/en?series=")
             assertThat(english.text).contains("Old Moss", "Without a series")
 
             val series = browser.page("/cards/en?series=Old+Moss")
@@ -189,14 +176,11 @@ class CardPageControllerTest {
             assertThat(browser.get("/backoffice/cards/en?series=Nothing").status).isEqualTo(404)
 
             val set = browser.page("/cards/en/set/moss1")
-            assertThat(
-                set.links,
-            ).contains("/backoffice/cards", "/backoffice/cards/en", "/backoffice/cards/en?series=Old+Moss")
+            assertThat(set.links)
+                .contains("/backoffice/cards", "/backoffice/cards/en", "/backoffice/cards/en?series=Old+Moss")
             assertThat(set.cardIds).containsExactly("en/moss1-001", "en/moss1-002", "en/moss1-004", "en/moss1-005")
             val card = browser.page("/cards/en/card/moss1-001")
-            assertThat(
-                card.links,
-            ).contains(
+            assertThat(card.links).contains(
                 "/backoffice/cards",
                 "/backoffice/cards/en",
                 "/backoffice/cards/en?series=Old+Moss",
@@ -209,12 +193,12 @@ class CardPageControllerTest {
             numbered("en/empty", 4)
             sync.sets(set("en/nothing", "name" to "Fern Valley"))
             val browser = browser()
-            assertThat(
-                browser.page("/cards/en/set/empty").text,
-            ).containsIgnoringCase("no cards").contains("0 of 4", "0%")
-            assertThat(
-                browser.page("/cards/en/set/nothing").text,
-            ).containsIgnoringCase("no cards").doesNotContain("%", "0 of")
+            assertThat(browser.page("/cards/en/set/empty").text)
+                .containsIgnoringCase("no cards")
+                .contains("0 of 4", "0%")
+            assertThat(browser.page("/cards/en/set/nothing").text)
+                .containsIgnoringCase("no cards")
+                .doesNotContain("%", "0 of")
             val list = browser.page("/cards/en")
             assertThat(list.row("Moss Hollow")[3]).contains("0%", "0 of 4")
             assertThat(list.row("Fern Valley")[3]).isEqualTo("–")
@@ -335,9 +319,7 @@ class CardPageControllerTest {
                 val page = browser.page("/cards/en?series=Big&sort=$sort")
                 assertThat(page.links.filter { "sort=" in it }).hasSize(6).allMatch { "series=Big" in it }
                 val here =
-                    Regex(
-                        "<th[^>]*aria-sort=\"(\\w+)\"[^>]*>\\s*<a href=\"([^\"]*)\"",
-                    ).findAll(page.html).single()
+                    Regex("<th[^>]*aria-sort=\"(\\w+)\"[^>]*>\\s*<a href=\"([^\"]*)\"").findAll(page.html).single()
                 assertThat(here.groupValues[1]).isEqualTo(expected.first)
                 assertThat(HtmlUtils.htmlUnescape(here.groupValues[2])).endsWith("sort=${expected.second}")
             }
@@ -396,9 +378,8 @@ class CardPageControllerTest {
             assertThat(page.row("002").joinToString(" ")).contains("Gravelit", "3.00 EUR", "2.50 USD")
             assertThat(page.pictures.single()).startsWith("/backoffice/cards/en/card/moss1-001/")
             assertThat(browser.get(page.pictures.single()).status).isEqualTo(200)
-            assertThat(
-                browser.page("/cards/en/set/moss1?show=no-picture").cardIds,
-            ).containsExactly("en/moss1-002", "en/moss1-003")
+            assertThat(browser.page("/cards/en/set/moss1?show=no-picture").cardIds)
+                .containsExactly("en/moss1-002", "en/moss1-003")
             assertThat(browser.page("/cards/en/set/moss1?show=no-price").cardIds).containsExactly("en/moss1-003")
             assertThat(browser.page("/cards/en/set/moss1?show=nonsense").cardIds).hasSize(3)
         }
@@ -418,9 +399,7 @@ class CardPageControllerTest {
                             "category" to "Creature",
                             "extra" to mapOf("flavour" to "tastes of moss"),
                             "references" to
-                                listOf(
-                                    mapOf("source" to "cardmarket", "id" to "998877", "version" to "normal"),
-                                ),
+                                listOf(mapOf("source" to "cardmarket", "id" to "998877", "version" to "normal")),
                         ),
                 ),
             )
@@ -429,15 +408,12 @@ class CardPageControllerTest {
             val page = browser().page("/cards/en/card/moss1-001")
 
             assertThat(page.row("normal"))
-                .anyMatch {
-                    "cardmarket" in it
-                }.contains("1.20 EUR", "0.50 EUR")
+                .anyMatch { "cardmarket" in it }
+                .contains("1.20 EUR", "0.50 EUR")
                 .anyMatch { it.startsWith("14 June 2030") }
             assertThat(page.row("holo")).contains("9.00 EUR", "–")
             assertThat(page.row("reverse").joinToString(" ")).containsIgnoringCase("price")
-            assertThat(
-                page.text,
-            ).contains(
+            assertThat(page.text).contains(
                 "998877",
                 "Name in Japanese ペブリット",
                 "Ilse Invented",
@@ -479,12 +455,10 @@ class CardPageControllerTest {
             assertThat(browser.page("/cards/en/card/moss1-001").text).contains("No newer price has come")
             assertThat(browser.page("/cards/en/card/moss1-002").text).doesNotContain("No newer price has come")
             assertThat(browser.page("/cards/en/card/moss1-003").text).contains("The source has no price now")
-            assertThat(
-                browser.page("/cards/en/set/moss1?show=no-price").cardIds,
-            ).containsExactly("en/moss1-001", "en/moss1-003")
-            assertThat(
-                browser.page("/cards/en/set/moss1").row("001").joinToString(" "),
-            ).contains("1.00 EUR", "7 June 2030")
+            assertThat(browser.page("/cards/en/set/moss1?show=no-price").cardIds)
+                .containsExactly("en/moss1-001", "en/moss1-003")
+            assertThat(browser.page("/cards/en/set/moss1").row("001").joinToString(" "))
+                .contains("1.00 EUR", "7 June 2030")
         }
     }
 
@@ -575,12 +549,7 @@ class CardPageControllerTest {
             sync.cards(
                 *ids
                     .mapIndexed { at, id ->
-                        card(
-                            id,
-                            id.substringBefore('-'),
-                            "name" to "Odd $at",
-                            "position" to at,
-                        )
+                        card(id, id.substringBefore('-'), "name" to "Odd $at", "position" to at)
                     }.toTypedArray(),
             )
             // A file name can't carry a quote, so that card has no picture.

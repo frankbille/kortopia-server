@@ -38,11 +38,7 @@ class CardSearchTest {
     private fun cards() {
         sync.sets(
             set("en/moss1", "code" to "MOS"),
-            set(
-                "ja/koke1",
-                "name" to "苔の谷",
-                "names" to mapOf("en" to "Fern Valley"),
-            ),
+            set("ja/koke1", "name" to "苔の谷", "names" to mapOf("en" to "Fern Valley")),
         )
         sync.cards(
             card("en/moss1-004", more = arrayOf("name" to "Pebblit", "printed" to "4/102")),
@@ -50,10 +46,7 @@ class CardSearchTest {
             card(
                 "en/moss1-040",
                 more =
-                    arrayOf(
-                        "name" to "Gravelit",
-                        "names" to mapOf("fr" to "Caillouvert", "zh-tw" to "苔精靈"),
-                    ),
+                    arrayOf("name" to "Gravelit", "names" to mapOf("fr" to "Caillouvert", "zh-tw" to "苔精靈")),
             ),
             card("ja/koke1-001", more = arrayOf("name" to "かめり")),
             card("ja/koke1-002", more = arrayOf("name" to "がめり")),
@@ -122,11 +115,7 @@ class CardSearchTest {
             sync.cards(
                 *(signs + "a")
                     .mapIndexed { at, sign ->
-                        card(
-                            "en/moss1-$at",
-                            more =
-                                arrayOf("name" to "Pe${sign}blit"),
-                        )
+                        card("en/moss1-$at", more = arrayOf("name" to "Pe${sign}blit"))
                     }.toTypedArray(),
             )
             for ((at, sign) in signs.withIndex()) {

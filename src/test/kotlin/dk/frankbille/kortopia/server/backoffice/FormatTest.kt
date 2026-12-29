@@ -44,32 +44,22 @@ class FormatTest {
                     200L to 200L,
                     201L to 200L,
                 )
-            assertThat(
-                shares.map { (part, whole) ->
-                    Format.share(part, whole)
-                },
-            ).containsExactly("", "", "0%", "under 1%", "1%", "99%", "100%", "100%")
+            assertThat(shares.map { (part, whole) -> Format.share(part, whole) })
+                .containsExactly("", "", "0%", "under 1%", "1%", "99%", "100%", "100%")
         }
 
         @Test
         fun `amounts and languages`() {
-            assertThat(
-                listOf(0L, 5L, 100L, 123_456L).map {
-                    Format.amount(it, "EUR")
-                },
-            ).containsExactly("0.00 EUR", "0.05 EUR", "1.00 EUR", "1,234.56 EUR")
-            assertThat(
-                listOf("en", "ja", "zh-tw", "qq").map(Format::language),
-            ).containsExactly("English", "Japanese", "Chinese (Taiwan)", "qq")
+            assertThat(listOf(0L, 5L, 100L, 123_456L).map { Format.amount(it, "EUR") })
+                .containsExactly("0.00 EUR", "0.05 EUR", "1.00 EUR", "1,234.56 EUR")
+            assertThat(listOf("en", "ja", "zh-tw", "qq").map(Format::language))
+                .containsExactly("English", "Japanese", "Chinese (Taiwan)", "qq")
         }
 
         @Test
         fun `a change has a sign, and a percent of it too`() {
-            assertThat(
-                listOf(123_456L, 0L, -5L).map {
-                    Format.change(it, "EUR")
-                },
-            ).containsExactly("+1,234.56 EUR", "0.00 EUR", "−0.05 EUR")
+            assertThat(listOf(123_456L, 0L, -5L).map { Format.change(it, "EUR") })
+                .containsExactly("+1,234.56 EUR", "0.00 EUR", "−0.05 EUR")
             val changes =
                 listOf(
                     100L to 150L,
@@ -84,29 +74,27 @@ class FormatTest {
                     100_000L to 99_999L,
                     1000L to 1001L,
                 )
-            assertThat(changes.map { (before, now) -> Format.percent(before, now) })
-                .containsExactly(
-                    "+50.0%",
-                    "−50.0%",
-                    "−100%",
-                    "+1,000%",
-                    "+200,000%",
-                    "from nothing",
-                    "0.0%",
-                    "0.0%",
-                    "0.0%",
-                    "0.0%",
-                    "+0.1%",
-                )
+            assertThat(changes.map { (before, now) -> Format.percent(before, now) }).containsExactly(
+                "+50.0%",
+                "−50.0%",
+                "−100%",
+                "+1,000%",
+                "+200,000%",
+                "from nothing",
+                "0.0%",
+                "0.0%",
+                "0.0%",
+                "0.0%",
+                "+0.1%",
+            )
         }
 
         @Test
         fun `a scale has decimals on all or none, and large numbers are written short`() {
             assertThat(Format.scale(listOf(200_000, 100_000, 0))).containsExactly("2,000", "1,000", "0")
             assertThat(Format.scale(listOf(100, 50, 0))).containsExactly("1.00", "0.50", "0.00")
-            assertThat(
-                listOf(0L, 999L, 1000L, 44_000L, 99_949L, 99_950L, 250_400L).map(Format::brief),
-            ).containsExactly("0", "999", "1.0k", "44.0k", "99.9k", "100k", "250k")
+            assertThat(listOf(0L, 999L, 1000L, 44_000L, 99_949L, 99_950L, 250_400L).map(Format::brief))
+                .containsExactly("0", "999", "1.0k", "44.0k", "99.9k", "100k", "250k")
         }
 
         @Test
@@ -135,9 +123,8 @@ class FormatTest {
         fun `times are in Berlin, and how long ago is in words`() {
             val time = Instant.parse("2030-06-15T12:00:00Z").toEpochMilli()
             assertThat(Format.time(time)).isEqualTo("15 June 2030, 14:00")
-            assertThat(
-                Format.time(Instant.parse("2030-12-31T23:30:00Z").toEpochMilli()),
-            ).isEqualTo("1 January 2031, 00:30")
+            assertThat(Format.time(Instant.parse("2030-12-31T23:30:00Z").toEpochMilli()))
+                .isEqualTo("1 January 2031, 00:30")
 
             fun after(passed: Duration) = Format.ago(time, time + passed.toMillis())
             assertThat(
@@ -157,13 +144,11 @@ class FormatTest {
             fun day(text: String) = LocalDate.parse(text).toEpochDay()
             assertThat(Format.days(day("2030-06-09"), day("2030-06-09"))).isEqualTo("9 June 2030")
             assertThat(Format.days(day("2030-06-09"), day("2030-06-12"))).isEqualTo("9–12 June 2030")
-            assertThat(Format.days(day("2029-12-30"), day("2030-01-02")))
-                .isEqualTo("30 December 2029 – 2 January 2030")
+            assertThat(Format.days(day("2029-12-30"), day("2030-01-02"))).isEqualTo("30 December 2029 – 2 January 2030")
             assertThat(Format.someDay(day("2030-06-14"))).isEqualTo("14 Jun 2030")
             assertThat(Format.ranges(emptyList())).isEmpty()
-            assertThat(
-                Format.ranges(listOf("2030-06-10", "2030-06-04", "2030-06-09").map(::day)),
-            ).containsExactly("4 June 2030", "9–10 June 2030")
+            assertThat(Format.ranges(listOf("2030-06-10", "2030-06-04", "2030-06-09").map(::day)))
+                .containsExactly("4 June 2030", "9–10 June 2030")
         }
 
         @Test

@@ -117,9 +117,8 @@ class CardDeliveryTest {
                     )
 
             assertThat(sync.cards(turned).counts()).containsExactly(0, 0, 1, 0)
-            assertThat(
-                sync.sets(fullSet + ("names" to mapOf("da" to "Moshul", "ja" to "koke"))).counts(),
-            ).containsExactly(0, 0, 1, 0)
+            assertThat(sync.sets(fullSet + ("names" to mapOf("da" to "Moshul", "ja" to "koke"))).counts())
+                .containsExactly(0, 0, 1, 0)
         }
 
         @Test
@@ -130,9 +129,8 @@ class CardDeliveryTest {
             assertThat(sync.cards(card("en/mh-001", "en/mh", "position" to 1)).counts()).containsExactly(0, 1, 0, 0)
 
             val saved = user.get("/cards/en/mh-001")
-            assertThat(
-                saved.json.propertyNames(),
-            ).containsExactlyInAnyOrder("id", "set", "name", "number", "versions", "reprinted", "stamped", "images")
+            assertThat(saved.json.propertyNames())
+                .containsExactlyInAnyOrder("id", "set", "name", "number", "versions", "reprinted", "stamped", "images")
             assertThat(saved["versions"].size()).isZero()
             assertThat(saved["reprinted"].asBoolean()).isFalse()
         }
@@ -162,40 +160,38 @@ class CardDeliveryTest {
                 .filter { it.isNotEmpty() }
                 .forEach { Contract.checkLine("CardLine", it) }
 
-            assertThat(
-                sets.lines.map { it.get("id").asString() },
-            ).containsExactlyInAnyOrder("en/gone", "en/mh", "ja/M1L")
-            assertThat(
+            assertThat(sets.lines.map { it.get("id").asString() })
+                .containsExactlyInAnyOrder("en/gone", "en/mh", "ja/M1L")
+            val removed =
                 cards.lines
                     .single { it.get("id").asString() == "en/gone-1" }
                     .get("removed")
-                    .asBoolean(),
-            ).isTrue()
-            assertThat(
+                    .asBoolean()
+            assertThat(removed).isTrue()
+            val position =
                 cards.lines
                     .single { it.get("id").asString() == "en/gone-1" }
                     .get("position")
-                    .asInt(),
-            ).isEqualTo(4)
-            assertThat(
+                    .asInt()
+            assertThat(position).isEqualTo(4)
+            val setCounts =
                 sync
                     .sets(
                         *sets.text
                             .lines()
                             .filter { it.isNotEmpty() }
                             .toTypedArray(),
-                    ).counts(),
-            ).containsExactly(0, 0, 3, 0)
-            assertThat(
+                    ).counts()
+            assertThat(setCounts).containsExactly(0, 0, 3, 0)
+            val cardCounts =
                 sync
                     .cards(
                         *cards.text
                             .lines()
-                            .filter {
-                                it.isNotEmpty()
-                            }.toTypedArray(),
-                    ).counts(),
-            ).containsExactly(0, 0, 3, 0)
+                            .filter { it.isNotEmpty() }
+                            .toTypedArray(),
+                    ).counts()
+            assertThat(cardCounts).containsExactly(0, 0, 3, 0)
         }
 
         @Test
@@ -205,13 +201,13 @@ class CardDeliveryTest {
 
             assertThat(sync.cards(*many.toTypedArray()).counts()).containsExactly(5003, 0, 0, 0)
 
-            assertThat(
+            val ids =
                 sync
                     .get("/ingest/cards")
                     .lines
                     .map { it.get("id").asString() }
-                    .toSet(),
-            ).hasSize(5003)
+                    .toSet()
+            assertThat(ids).hasSize(5003)
         }
     }
 
@@ -270,9 +266,7 @@ class CardDeliveryTest {
                     badCard("names" to mapOf("en" to 1)),
                     badCard(
                         "names" to
-                            (1..31).associate {
-                                "l$it" to "x"
-                            },
+                            (1..31).associate { "l$it" to "x" },
                     ),
                     card("en/mh-900", "en/mh") - "number",
                     """{"id":"en/mh-900","set":"en/mh","name":"\ud800","number":"1"}""",
@@ -348,13 +342,7 @@ class CardDeliveryTest {
         fun `an empty delivery does nothing`() {
             val plain = sync.deliver("/ingest/cards", emptyList())
             val zipped =
-                sync.send(
-                    "POST",
-                    "/ingest/cards",
-                    gzip(""),
-                    "application/x-ndjson",
-                    "Content-Encoding" to "gzip",
-                )
+                sync.send("POST", "/ingest/cards", gzip(""), "application/x-ndjson", "Content-Encoding" to "gzip")
 
             for (answer in listOf(plain, zipped)) {
                 assertThat(answer.saved().counts()).containsExactly(0, 0, 0, 0)
@@ -367,13 +355,7 @@ class CardDeliveryTest {
             val zipped = gzip(text)
 
             fun send(body: ByteArray) =
-                sync.send(
-                    "POST",
-                    "/ingest/sets",
-                    body,
-                    "application/x-ndjson",
-                    "Content-Encoding" to "gzip",
-                )
+                sync.send("POST", "/ingest/sets", body, "application/x-ndjson", "Content-Encoding" to "gzip")
 
             for (broken in listOf(
                 zipped.copyOf(zipped.size - 4),
@@ -393,15 +375,13 @@ class CardDeliveryTest {
         fun `only takes lines that are sent as lines`() {
             val line = """{"id":"en/mh","name":"Moss Hollow"}""".toByteArray()
 
-            assertThat(
-                sync.send("POST", "/ingest/sets", line, "application/x-www-form-urlencoded").status,
-            ).isEqualTo(400)
-            assertThat(
-                sync.send("POST", "/ingest/sets", line, "application/x-ndjson", "Content-Encoding" to "br").status,
-            ).isEqualTo(400)
-            assertThat(
-                sync.send("POST", "/ingest/sets?allowRemovals=-1", line, "application/x-ndjson").status,
-            ).isEqualTo(400)
+            assertThat(sync.send("POST", "/ingest/sets", line, "application/x-www-form-urlencoded").status)
+                .isEqualTo(400)
+            val answer =
+                sync.send("POST", "/ingest/sets", line, "application/x-ndjson", "Content-Encoding" to "br").status
+            assertThat(answer).isEqualTo(400)
+            assertThat(sync.send("POST", "/ingest/sets?allowRemovals=-1", line, "application/x-ndjson").status)
+                .isEqualTo(400)
         }
     }
 
@@ -421,9 +401,8 @@ class CardDeliveryTest {
             assertThat(refused.counts()).containsExactly(0, 0, 0, 101)
             assertThat(user.get("/sets/en/mh")["cards"].size()).isEqualTo(150)
             assertThat(sync.deliver("/ingest/cards?allowRemovals=1", removals.take(2)).status).isEqualTo(422)
-            assertThat(
-                sync.cards(*removals.toTypedArray(), query = "?allowRemovals=101").counts(),
-            ).containsExactly(0, 0, 0, 101)
+            assertThat(sync.cards(*removals.toTypedArray(), query = "?allowRemovals=101").counts())
+                .containsExactly(0, 0, 0, 101)
             assertThat(user.get("/sets/en/mh")["cards"].size()).isEqualTo(49)
         }
 
@@ -453,9 +432,8 @@ class CardDeliveryTest {
             assertThat(sync.sets(removed("en/mh")).counts()).containsExactly(0, 0, 0, 1)
             assertThat(user.get("/sets/en/mh").status).isEqualTo(404)
             assertThat(user.get("/sets")["sets"].size()).isZero()
-            assertThat(
-                sync.deliver("/ingest/cards", listOf(card("en/mh-1"))).refusals(),
-            ).containsExactly(1 to "unknown_set")
+            assertThat(sync.deliver("/ingest/cards", listOf(card("en/mh-1"))).refusals())
+                .containsExactly(1 to "unknown_set")
             assertThat(sync.sets(set("en/mh")).counts()).containsExactly(0, 1, 0, 0)
         }
     }

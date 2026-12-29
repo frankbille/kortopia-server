@@ -109,9 +109,7 @@ class WhoAdministratesTest {
         address: String,
     ) {
         assertThat(page.status).describedAs(address).isIn(303, 403)
-        if (page.status ==
-            303
-        ) {
+        if (page.status == 303) {
             assertThat(page.location).startsWith("/backoffice/sign-in")
         } else {
             assertThat(page.text).contains("Nothing was changed")
@@ -135,9 +133,9 @@ class WhoAdministratesTest {
         val page = browser.get("/backoffice/users/$id")
         assertThat(page.text).contains("This is you")
         assertThat(page.html).doesNotContain("/$id/turn-off").doesNotContain("/$id/delete")
-        assertThat(
-            browser.get("/backoffice/users/$id/delete").text,
-        ).contains("can't be deleted. This is you").doesNotContain("Delete for good")
+        assertThat(browser.get("/backoffice/users/$id/delete").text)
+            .contains("can't be deleted. This is you")
+            .doesNotContain("Delete for good")
         val name = server.bean<UserService>().findUser(id)!!.username
         for (action in listOf("turn-off", "delete")) {
             val answer =
@@ -181,10 +179,7 @@ class WhoAdministratesTest {
                     browser.cookies += kept
                 }
                 for (key in keys) {
-                    assertOut(
-                        Browser(server).post(address, fields + token, "Authorization" to "Bearer $key"),
-                        address,
-                    )
+                    assertOut(Browser(server).post(address, fields + token, "Authorization" to "Bearer $key"), address)
                 }
             }
             assertThat(everything()).isEqualTo(before)
@@ -198,14 +193,7 @@ class WhoAdministratesTest {
                 val browser = { Browser(server).also { it.cookies["kortopia-backoffice"] = key } }
                 for (address in pages) assertOut(browser().get(address, "Authorization" to "Bearer $key"), address)
                 for ((address, fields) in actions) {
-                    assertOut(
-                        browser().post(
-                            address,
-                            fields,
-                            "Authorization" to "Bearer $key",
-                        ),
-                        address,
-                    )
+                    assertOut(browser().post(address, fields, "Authorization" to "Bearer $key"), address)
                 }
             }
             assertThat(everything()).isEqualTo(before)
@@ -255,9 +243,9 @@ class WhoAdministratesTest {
                     .findSyncKeys()
                     .single { it.name == "nightly" }
                     .id
-            assertThat(
-                browser.submit(browser.get("/backoffice/keys/$id/withdraw"), "/backoffice/keys/$id/withdraw").location,
-            ).isEqualTo("/backoffice/keys?done=withdrawn")
+            val withdrawn =
+                browser.submit(browser.get("/backoffice/keys/$id/withdraw"), "/backoffice/keys/$id/withdraw").location
+            assertThat(withdrawn).isEqualTo("/backoffice/keys?done=withdrawn")
             assertThat(program.deliver("/ingest/cards", listOf(card("en/moss1-003"))).status).isEqualTo(401)
             assertThat(browser.get("/backoffice/deliveries").text).contains("by nightly")
         }
@@ -279,13 +267,11 @@ class WhoAdministratesTest {
 
             // Then the namesake is another person, and isn't kept.
             val browser = Backoffice.signedIn()
-            assertThat(
+            val turnedOff =
                 browser
-                    .submit(
-                        browser.get("/backoffice/users/$namesake"),
-                        "/backoffice/users/$namesake/turn-off",
-                    ).status,
-            ).isEqualTo(303)
+                    .submit(browser.get("/backoffice/users/$namesake"), "/backoffice/users/$namesake/turn-off")
+                    .status
+            assertThat(turnedOff).isEqualTo(303)
             assertThat(users.findUser(namesake)!!.isDisabled).isTrue()
 
             // With the key of an administrator who uses the API.
@@ -307,9 +293,9 @@ class WhoAdministratesTest {
             val other = server.createUser("mira").id
             tie(other, "person-2")
             val browser = Backoffice.signedIn()
-            assertThat(
-                browser.submit(browser.get("/backoffice/users/$other"), "/backoffice/users/$other/turn-off").status,
-            ).isEqualTo(303)
+            val turnedOff =
+                browser.submit(browser.get("/backoffice/users/$other"), "/backoffice/users/$other/turn-off").status
+            assertThat(turnedOff).isEqualTo(303)
             assertThat(server.bean<UserService>().findUser(other)!!.isDisabled).isTrue()
         }
 
@@ -324,25 +310,23 @@ class WhoAdministratesTest {
                     "/backoffice/users/$keeper/turn-off",
                     browser.get("/backoffice").form("/backoffice/sign-out"),
                 )
-            assertThat(
-                browser.get("/backoffice/users/$keeper").text,
-            ).contains("can't be turned off or deleted. The server needs an administrator.")
+            assertThat(browser.get("/backoffice/users/$keeper").text)
+                .contains("can't be turned off or deleted. The server needs an administrator.")
             assertThat(turnOff().status).isEqualTo(409)
 
             // Another, but without a password: when the provider is away, they can't get in.
             val second = server.createUser("second", isAdministrator = true).id
             assertThat(browser.get("/backoffice/users/$keeper").text).contains("an administrator with a password")
             assertThat(turnOff().status).isEqualTo(409)
-            assertThat(
+            val deleted =
                 browser
                     .post(
                         "/backoffice/users/$keeper/delete",
                         browser.get("/backoffice").form("/backoffice/sign-out") + ("name" to Server.ADMIN),
-                    ).status,
-            ).isEqualTo(409)
-            assertThat(
-                server.admin().patch("/admin/users/$keeper", mapOf("administrator" to false))["code"].asString(),
-            ).isEqualTo("last_administrator")
+                    ).status
+            assertThat(deleted).isEqualTo(409)
+            assertThat(server.admin().patch("/admin/users/$keeper", mapOf("administrator" to false))["code"].asString())
+                .isEqualTo("last_administrator")
             assertThat(users.findUser(keeper)!!.isDisabled).isFalse()
 
             server.changeUser(second, ChangeUserInput(password = "seven green teapots"))
@@ -408,31 +392,20 @@ class WhoAdministratesTest {
             val before = everything()
             val tries =
                 listOf<() -> Unit>(
-                    {
-                        administration.deleteUser(me, theo)
-                    },
-                    {
-                        administration.changeUser(me, theo, ChangeUserInput(disabled = true))
-                    },
+                    { administration.deleteUser(me, theo) },
+                    { administration.changeUser(me, theo, ChangeUserInput(disabled = true)) },
                     { administration.changeUser(me, user, ChangeUserInput(disabled = false)) },
-                    {
-                        syncKeyService.createSyncKey(me, CreateSyncKeyInput("stolen"))
-                    },
+                    { syncKeyService.createSyncKey(me, CreateSyncKeyInput("stolen")) },
                     { syncKeyService.withdrawSyncKey(me, key) },
                     { server.bean<MaintenanceService>().expireCursors(me) },
-                    {
-                        administration.signOutEverywhere(me, theo)
-                    },
+                    { administration.signOutEverywhere(me, theo) },
                     { administration.signOut(me, theo, session) },
                     { administration.forgetIdentities(me, theo) },
                     { administration.createUser(me, CreateUserInput("stolen", null, null, administrator = true)) },
                 )
             for (attempt in tries) {
-                assertThat(
-                    catchThrowableOfType(ErrorCodeException::class.java) {
-                        attempt()
-                    }.errorCode.code,
-                ).isEqualTo("not_signed_in")
+                assertThat(catchThrowableOfType(ErrorCodeException::class.java) { attempt() }.errorCode.code)
+                    .isEqualTo("not_signed_in")
             }
             assertThat(everything()).isEqualTo(before)
         }
@@ -458,9 +431,7 @@ class WhoAdministratesTest {
                 (1..60)
                     .map { n ->
                         CompletableFuture.supplyAsync {
-                            if (n % 2 ==
-                                0
-                            ) {
+                            if (n % 2 == 0) {
                                 admin
                                     .post(
                                         "/admin/users",

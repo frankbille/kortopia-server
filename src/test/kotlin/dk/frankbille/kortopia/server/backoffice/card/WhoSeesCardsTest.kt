@@ -88,9 +88,8 @@ class WhoSeesCardsTest {
             val version =
                 Backoffice
                     .signedIn()
-                    .get(
-                        "/backoffice/cards/en/card/moss1-001",
-                    ).html
+                    .get("/backoffice/cards/en/card/moss1-001")
+                    .html
                     .substringAfter("/large?v=")
                     .substringBefore('"')
             val browser = Backoffice.signedIn()
@@ -104,17 +103,11 @@ class WhoSeesCardsTest {
             val others =
                 listOf(emptyArray(), arrayOf(expired), arrayOf("Cookie" to "kortopia-backoffice=kpb_guessed")) +
                     keys.flatMap {
-                        listOf(
-                            arrayOf("Authorization" to "Bearer $it"),
-                            arrayOf("Cookie" to "kortopia-backoffice=$it"),
-                        )
+                        listOf(arrayOf("Authorization" to "Bearer $it"), arrayOf("Cookie" to "kortopia-backoffice=$it"))
                     }
             for (address in pages + pictures + "${pictures.first()}?v=$version") {
                 for (headers in others) {
-                    assertRefused(
-                        address,
-                        *headers,
-                    )
+                    assertRefused(address, *headers)
                 }
             }
         }
@@ -156,9 +149,7 @@ class WhoSeesCardsTest {
         fun `an administrator gets the picture, which only their own browser may keep`() {
             val browser = Backoffice.signedIn()
             val address =
-                Regex(
-                    "src=\"([^\"]*)\"",
-                ).find(browser.get("/backoffice/cards/en/card/moss1-001").html)!!.groupValues[1]
+                Regex("src=\"([^\"]*)\"").find(browser.get("/backoffice/cards/en/card/moss1-001").html)!!.groupValues[1]
             val answer = get(address, cookies(browser))
             assertThat(answer.statusCode()).isEqualTo(200)
             assertThat(answer.body()).isEqualTo(large)
@@ -168,9 +159,8 @@ class WhoSeesCardsTest {
             assertThat(header("X-Content-Type-Options")).isEqualTo("nosniff")
             assertThat(header("Cache-Control")).isEqualTo("private, max-age=31536000, immutable")
             assertThat(get(address, cookies(browser), "If-None-Match" to header("ETag")).statusCode()).isEqualTo(304)
-            assertThat(
-                get(address.substringBefore('?'), cookies(browser)).headers().firstValue("Cache-Control").get(),
-            ).isEqualTo("private, no-cache")
+            assertThat(get(address.substringBefore('?'), cookies(browser)).headers().firstValue("Cache-Control").get())
+                .isEqualTo("private, no-cache")
         }
 
         @Test
@@ -206,9 +196,9 @@ class WhoSeesCardsTest {
                     fill(server)
                     assertThat(get("/api/v1/images/en/moss1-001/large", server = server).statusCode()).isEqualTo(200)
                     for (address in pages + pictures) {
-                        assertThat(
-                            get(address, server = server).statusCode(),
-                        ).describedAs(address).isEqualTo(status)
+                        assertThat(get(address, server = server).statusCode())
+                            .describedAs(address)
+                            .isEqualTo(status)
                     }
                 }
             }

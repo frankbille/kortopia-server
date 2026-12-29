@@ -15,6 +15,7 @@ import java.net.URI
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
+import java.util.concurrent.CompletableFuture
 
 class SignInTest {
 
@@ -38,13 +39,7 @@ class SignInTest {
         server.anonymous().send(
             "POST",
             "/auth/sign-in",
-            Answer.mapper.writeValueAsBytes(
-                mapOf(
-                    "login" to login,
-                    "password" to password,
-                    "device" to "iPad",
-                ),
-            ),
+            Answer.mapper.writeValueAsBytes(mapOf("login" to login, "password" to password, "device" to "iPad")),
             "application/json",
             *headers,
         )
@@ -53,18 +48,17 @@ class SignInTest {
 
     private fun postRaw(
         path: String,
-        body: java.net.http.HttpRequest.BodyPublisher,
+        body: HttpRequest.BodyPublisher,
     ): Int =
         Server.http
             .send(
-                java.net.http.HttpRequest
+                HttpRequest
                     .newBuilder(
-                        java.net.URI("http://localhost:${server.port}/api/v1$path"),
+                        URI("http://localhost:${server.port}/api/v1$path"),
                     ).header("Content-Type", "application/json")
                     .POST(body)
                     .build(),
-                java.net.http.HttpResponse.BodyHandlers
-                    .ofString(),
+                HttpResponse.BodyHandlers.ofString(),
             ).statusCode()
 
     @Nested
@@ -123,11 +117,7 @@ class SignInTest {
             val answer =
                 server.anonymous().post(
                     "/auth/sign-up",
-                    mapOf(
-                        "username" to "newcomer",
-                        "password" to password,
-                        "device" to "iPhone",
-                    ),
+                    mapOf("username" to "newcomer", "password" to password, "device" to "iPhone"),
                 )
             assertThat(answer.status).isEqualTo(403)
             assertThat(answer["code"].asString()).isEqualTo("sign_up_off")
@@ -145,15 +135,15 @@ class SignInTest {
             val stopped = signIn("mira")
 
             assertThat(stopped.status).isEqualTo(429)
-            assertThat(
+            val retryAfter =
                 stopped.headers
                     .firstValue("Retry-After")
                     .get()
-                    .toInt(),
-            ).isBetween(1, 900)
-            assertThat(
-                signIn("mira@example.org").status,
-            ).describedAs("the email is another name to guess with, from the same address").isEqualTo(200)
+                    .toInt()
+            assertThat(retryAfter).isBetween(1, 900)
+            assertThat(signIn("mira@example.org").status)
+                .describedAs("the email is another name to guess with, from the same address")
+                .isEqualTo(200)
 
             server.clock.forward(Duration.ofMinutes(16))
             assertThat(signIn("mira").status).isEqualTo(200)
@@ -172,7 +162,7 @@ class SignInTest {
             val statuses =
                 (1..40)
                     .map { number ->
-                        java.util.concurrent.CompletableFuture
+                        CompletableFuture
                             .supplyAsync { signIn("mira", "guess number $number").status }
                     }.map { it.get() }
 
@@ -285,9 +275,8 @@ class SignInTest {
                 .doesNotContain(key)
                 .doesNotContain(key.removePrefix("kps_"))
                 .doesNotContain(password)
-            assertThat(
-                server.bean<UserService>().findUserByLogin("mira")!!.passwordHash,
-            ).startsWith("\$argon2id\$v=19\$m=19456,t=2,p=1\$")
+            assertThat(server.bean<UserService>().findUserByLogin("mira")!!.passwordHash)
+                .startsWith("\$argon2id\$v=19\$m=19456,t=2,p=1\$")
         }
 
         @Test
@@ -326,21 +315,11 @@ class SignInTest {
         @Test
         fun `a request that is too large is refused, also when it doesn't say how large it is`() {
             val large = ByteArray(300 * 1024) { ' '.code.toByte() }
-            assertThat(
-                postRaw(
-                    "/auth/sign-in",
-                    java.net.http.HttpRequest.BodyPublishers
-                        .ofByteArray(large),
-                ),
-            ).isEqualTo(413)
-            assertThat(
-                postRaw(
-                    "/auth/sign-in",
-                    java.net.http.HttpRequest.BodyPublishers.ofInputStream {
-                        large.inputStream()
-                    },
-                ),
-            ).isEqualTo(413)
+            val declared = postRaw("/auth/sign-in", HttpRequest.BodyPublishers.ofByteArray(large))
+            assertThat(declared).isEqualTo(413)
+            val undeclared =
+                postRaw("/auth/sign-in", HttpRequest.BodyPublishers.ofInputStream { large.inputStream() })
+            assertThat(undeclared).isEqualTo(413)
         }
     }
 }

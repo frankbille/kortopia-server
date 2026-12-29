@@ -43,9 +43,8 @@ class SettingsRulesTest {
                 database = emptyArray(),
             )
         }.hasStackTraceContaining("KORTOPIA_DB_URL is missing")
-        assertThat(
-            output.all,
-        ).contains("APPLICATION FAILED TO START")
+        assertThat(output.all)
+            .contains("APPLICATION FAILED TO START")
             .contains("KORTOPIA_DB_URL is missing")
             .contains("README.md")
             .doesNotContain("seven green teapots")
@@ -58,55 +57,45 @@ class SettingsRulesTest {
         for (password in listOf("", "postgres", "kortopia", "changeme1234", "password1234", "short")) {
             val found = findProblems(KortopiaProperties(db = good.copy(password = password)))
             assertThat(found).describedAs(password).hasSize(1)
-            if (password.length > 5 && password != "kortopia" &&
-                password != "postgres"
-            ) {
+            if (password.length > 5 && password != "kortopia" && password != "postgres") {
                 assertThat(found.single()).doesNotContain(password)
             }
         }
-        assertThat(
-            findProblems(KortopiaProperties(db = good.copy(url = "jdbc:postgresql://db/kortopia?password=x"))),
-        ).hasSize(1)
+        assertThat(findProblems(KortopiaProperties(db = good.copy(url = "jdbc:postgresql://db/kortopia?password=x"))))
+            .hasSize(1)
         assertThat(findProblems(KortopiaProperties(db = good.copy(url = "jdbc:mysql://db/kortopia")))).hasSize(1)
     }
 
     @Test
     fun `a provider needs https and an id`() {
         val provider = ProviderProperties("Home", "https://id.example.org", "app", "")
-        assertThat(
+        val overHttps =
             findProblems(
                 KortopiaProperties(
                     db = good,
                     publicUrl = "https://cards.example.org",
-                    oidc =
-                        mapOf("home" to provider),
+                    oidc = mapOf("home" to provider),
                 ),
-            ),
-        ).isEmpty()
-        assertThat(
+            )
+        assertThat(overHttps).isEmpty()
+        val overHttp =
             findProblems(
-                KortopiaProperties(
-                    db = good,
-                    publicUrl = "http://cards.example.org",
-                    oidc =
-                        mapOf("home" to provider),
-                ),
-            ),
-        ).hasSize(1)
+                KortopiaProperties(db = good, publicUrl = "http://cards.example.org", oidc = mapOf("home" to provider)),
+            )
+        assertThat(overHttp).hasSize(1)
         assertThat(findProblems(KortopiaProperties(db = good, oidc = mapOf("home" to provider)))).hasSize(1)
-        assertThat(
+        val badProvider =
             findProblems(
                 KortopiaProperties(
                     db = good,
                     publicUrl = "https://cards.example.org",
-                    oidc =
-                        mapOf("home" to provider.copy(issuer = "http://id.example.org", clientId = "")),
+                    oidc = mapOf("home" to provider.copy(issuer = "http://id.example.org", clientId = "")),
                 ),
-            ),
-        ).hasSize(2)
-        assertThat(
-            findProblems(KortopiaProperties(db = good, oidc = mapOf("home" to ProviderProperties()))),
-        ).describedAs("empty is not set").isEmpty()
+            )
+        assertThat(badProvider).hasSize(2)
+        assertThat(findProblems(KortopiaProperties(db = good, oidc = mapOf("home" to ProviderProperties()))))
+            .describedAs("empty is not set")
+            .isEmpty()
     }
 
     @Test
@@ -117,10 +106,7 @@ class SettingsRulesTest {
                     db = good,
                     publicUrl = "https://cards.example.org",
                     oidc =
-                        providers.withIndex().associate {
-                            "p${it.index}" to
-                                it.value
-                        },
+                        providers.withIndex().associate { "p${it.index}" to it.value },
                 ),
             )
         val provider =
@@ -141,21 +127,20 @@ class SettingsRulesTest {
             .describedAs("the claim has to have a name")
             .hasSize(1)
         assertThat(findProblemsWith(provider.copy(groupsScope = "openid", groupsClaim = "roles"))).isEmpty()
-        assertThat(
-            findProblemsWith(provider, provider.copy(clientId = "another", usersGroup = "")),
-        ).describedAs("a way around the group").hasSize(1)
+        assertThat(findProblemsWith(provider, provider.copy(clientId = "another", usersGroup = "")))
+            .describedAs("a way around the group")
+            .hasSize(1)
         assertThat(findProblemsWith(provider, provider.copy(clientId = "another", adminsGroup = "others"))).hasSize(1)
-        assertThat(
+        val withSignUp =
             findProblems(
                 KortopiaProperties(
                     db = good,
                     publicUrl = "https://cards.example.org",
                     signUp = true,
-                    oidc =
-                        mapOf("home" to provider),
+                    oidc = mapOf("home" to provider),
                 ),
-            ),
-        ).describedAs("another way around it").hasSize(1)
+            )
+        assertThat(withSignUp).describedAs("another way around it").hasSize(1)
         assertThat(findProblems(KortopiaProperties(db = good, groupDays = 0))).hasSize(1)
     }
 
@@ -180,9 +165,11 @@ class SettingsRulesTest {
             "rates.example.org",
             "not an address",
         )) {
-            assertThat(
-                findProblems(KortopiaProperties(db = good, exchangeRatesUrl = url)),
-            ).describedAs(url).singleElement().asString().contains("KORTOPIA_EXCHANGE_RATES_URL")
+            assertThat(findProblems(KortopiaProperties(db = good, exchangeRatesUrl = url)))
+                .describedAs(url)
+                .singleElement()
+                .asString()
+                .contains("KORTOPIA_EXCHANGE_RATES_URL")
         }
     }
 
@@ -211,11 +198,9 @@ class SettingsRulesTest {
         assertThat(output.all)
             .contains("APPLICATION FAILED TO START")
             .contains("KORTOPIA_ADMIN_USERNAME")
-            .doesNotContain(
-                "seven green teapots",
-            ).doesNotContain(
-                "changeme1234",
-            ).doesNotContain("Using generated security password")
+            .doesNotContain("seven green teapots")
+            .doesNotContain("changeme1234")
+            .doesNotContain("Using generated security password")
             .doesNotContain("at dk.frankbille")
     }
 }

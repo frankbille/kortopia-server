@@ -84,9 +84,8 @@ class ExchangeRateSchedulerTest {
             server.stepUntil("2030-06-17T14:10:00Z", bank)
             // Monday's day is expected now: at once, and then from one hour again.
             val monday = server.stepUntil("2030-06-17T18:20:00Z", bank)
-            assertThat(
-                monday.map(Instant::toString),
-            ).containsExactly("2030-06-17T14:20:00Z", "2030-06-17T15:20:00Z", "2030-06-17T17:20:00Z")
+            assertThat(monday.map(Instant::toString))
+                .containsExactly("2030-06-17T14:20:00Z", "2030-06-17T15:20:00Z", "2030-06-17T17:20:00Z")
         }
 
     @Test
@@ -182,11 +181,11 @@ class ExchangeRateSchedulerTest {
                 assertThat(request.query).isNull()
                 assertThat(request.body).isEmpty()
                 assertThat(request.headers.keys).isSubsetOf(usual)
-                assertThat(
+                val headers =
                     request.headers.values
                         .joinToString()
-                        .lowercase(),
-                ).doesNotContain("anna", "keeper", "kortopia")
+                        .lowercase()
+                assertThat(headers).doesNotContain("anna", "keeper", "kortopia")
             }
         }
 }

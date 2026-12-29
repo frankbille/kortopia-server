@@ -57,12 +57,12 @@ class RateJudgeTest {
         @Test
         fun `a newest day that is wrong is left out, and replaces nothing`() {
             for (change in broken) {
-                assertThat(
-                    findBelievedDays(buildDay(11), buildDay(12), buildDay(13, change)),
-                ).describedAs("a new day, $change").isEmpty()
-                assertThat(
-                    findBelievedDays(buildDay(11), buildDay(12, change)),
-                ).describedAs("the day we have, $change").isEmpty()
+                assertThat(findBelievedDays(buildDay(11), buildDay(12), buildDay(13, change)))
+                    .describedAs("a new day, $change")
+                    .isEmpty()
+                assertThat(findBelievedDays(buildDay(11), buildDay(12, change)))
+                    .describedAs("the day we have, $change")
+                    .isEmpty()
             }
         }
 
@@ -77,22 +77,18 @@ class RateJudgeTest {
         @Test
         fun `without the krone or the dollar a day is never believed`() {
             for (currency in listOf("DKK", "USD")) {
-                assertThat(
+                val believed =
                     findBelievedDays(
                         buildDay(11),
                         buildDay(12),
                         buildDay(13, currency to null),
-                        buildDay(
-                            14,
-                            currency to null,
-                        ),
-                    ),
-                ).isEmpty()
+                        buildDay(14, currency to null),
+                    )
+                assertThat(believed).isEmpty()
                 assertThat(findBelievedDays(buildDay(13, currency to null), buildDay(14))).containsExactly(14)
             }
-            assertThat(
-                findBelievedDays(buildDay(13, "DKK" to null), buildDay(14, "DKK" to null), have = emptyList()),
-            ).isEmpty()
+            assertThat(findBelievedDays(buildDay(13, "DKK" to null), buildDay(14, "DKK" to null), have = emptyList()))
+                .isEmpty()
         }
 
         @Test
@@ -101,17 +97,17 @@ class RateJudgeTest {
                 assertThat(findBelievedDays(buildDay(13, change)))
                     .describedAs("$change alone")
                     .isEmpty()
-                assertThat(
-                    findBelievedDays(buildDay(13, change), buildDay(14, change)),
-                ).describedAs("$change twice").containsExactly(13, 14)
+                assertThat(findBelievedDays(buildDay(13, change), buildDay(14, change)))
+                    .describedAs("$change twice")
+                    .containsExactly(13, 14)
             }
         }
 
         @Test
         fun `a rate that is far for one day is left out, and the days around it are saved`() {
-            assertThat(
-                findBelievedDays(buildDay(11), buildDay(12), buildDay(13), buildDay(14, "DKK" to "80"), buildDay(15)),
-            ).containsExactly(13, 15)
+            val believed =
+                findBelievedDays(buildDay(11), buildDay(12), buildDay(13), buildDay(14, "DKK" to "80"), buildDay(15))
+            assertThat(believed).containsExactly(13, 15)
         }
 
         @Test
@@ -135,24 +131,22 @@ class RateJudgeTest {
         @Test
         fun `on a new server the first day is compared with the one after`() {
             for (change in listOf("JPY" to null, "JPY" to "2000")) {
-                assertThat(
-                    findBelievedDays(buildDay(11, change), buildDay(12), buildDay(13), have = emptyList()),
-                ).describedAs("$change").containsExactly(12, 13)
+                assertThat(findBelievedDays(buildDay(11, change), buildDay(12), buildDay(13), have = emptyList()))
+                    .describedAs("$change")
+                    .containsExactly(12, 13)
             }
-            assertThat(
-                findBelievedDays(buildDay(11), buildDay(12), buildDay(13, "JPY" to "2000"), have = emptyList()),
-            ).containsExactly(11, 12)
-            assertThat(
-                findBelievedDays(buildDay(11), have = emptyList()),
-            ).describedAs("nothing to compare with").containsExactly(11)
+            assertThat(findBelievedDays(buildDay(11), buildDay(12), buildDay(13, "JPY" to "2000"), have = emptyList()))
+                .containsExactly(11, 12)
+            assertThat(findBelievedDays(buildDay(11), have = emptyList()))
+                .describedAs("nothing to compare with")
+                .containsExactly(11)
         }
 
         @Test
         fun `the newest day can be corrected, and an older one is never changed`() {
             assertThat(findBelievedDays(buildDay(11), buildDay(12, "DKK" to "8.01"))).containsExactly(12)
-            assertThat(
-                findBelievedDays(buildDay(10, "DKK" to "8.01"), buildDay(11, "DKK" to "8.01"), buildDay(12)),
-            ).isEmpty()
+            assertThat(findBelievedDays(buildDay(10, "DKK" to "8.01"), buildDay(11, "DKK" to "8.01"), buildDay(12)))
+                .isEmpty()
             assertThat(findBelievedDays(buildDay(11, "DKK" to "8.01"), buildDay(12), buildDay(13))).containsExactly(13)
         }
 
@@ -160,9 +154,8 @@ class RateJudgeTest {
         fun `a zero more at the end is nothing new`() {
             val have = readDays(buildDay(11, "DKK" to "4.443"), buildDay(12, "DKK" to "4.443"))
 
-            assertThat(
-                findBelievedDays(buildDay(11, "DKK" to "4.4430"), buildDay(12, "DKK" to "4.4430"), have = have),
-            ).isEmpty()
+            assertThat(findBelievedDays(buildDay(11, "DKK" to "4.4430"), buildDay(12, "DKK" to "4.4430"), have = have))
+                .isEmpty()
             assertThat(findBelievedDays(buildDay(11), buildDay(12, "JPY" to "200.00"))).isEmpty()
         }
 

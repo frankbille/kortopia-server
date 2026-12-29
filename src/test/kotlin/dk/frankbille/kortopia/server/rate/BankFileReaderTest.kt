@@ -19,10 +19,7 @@ class BankFileReaderTest {
     fun `a file that can't be read gives nothing`() {
         val good = bankXml(listOf(buildDay(12), buildDay(13)))
         val twice =
-            good.replace(
-                "<Cube currency=\"USD\"",
-                "<Cube currency=\"DKK\" rate=\"8.1\"/><Cube currency=\"USD\"",
-            )
+            good.replace("<Cube currency=\"USD\"", "<Cube currency=\"DKK\" rate=\"8.1\"/><Cube currency=\"USD\"")
         val files =
             mapOf(
                 "not XML" to "The bank is closed today",
@@ -33,9 +30,7 @@ class BankFileReaderTest {
                 "a currency twice" to twice,
             )
         for ((name, file) in files) {
-            assertThatThrownBy {
-                read(file)
-            }.describedAs(name).isInstanceOf(StrangeRatesException::class.java)
+            assertThatThrownBy { read(file) }.describedAs(name).isInstanceOf(StrangeRatesException::class.java)
         }
     }
 
@@ -53,9 +48,9 @@ class BankFileReaderTest {
 
                 result.onSuccess { days -> assertThat(days.single().rates).doesNotContainKey("GBP") }
                 result.onFailure {
-                    assertThat(
-                        it,
-                    ).isInstanceOf(StrangeRatesException::class.java).hasMessageNotContaining("localhost")
+                    assertThat(it)
+                        .isInstanceOf(StrangeRatesException::class.java)
+                        .hasMessageNotContaining("localhost")
                 }
             }
         } finally {

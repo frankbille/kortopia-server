@@ -42,15 +42,14 @@ class OverviewTest {
         fun `an empty server says that there is nothing`() {
             val page = overview()
             assertThat(page.status).isEqualTo(200)
-            assertThat(
-                page.text,
-            ).contains("Something looks wrong There are no cards").doesNotContain("All is well", "There are no prices")
-            assertThat(
-                page.text,
-            ).contains("Sets 0 Cards 0 Cards with a picture 0 Prices now 0 Prices over all days 0 Users 1")
-            assertThat(
-                page.text,
-            ).contains("Sets Never Cards Never Pictures Never Prices Never").contains("Newest prices Not yet.")
+            assertThat(page.text)
+                .contains("Something looks wrong There are no cards")
+                .doesNotContain("All is well", "There are no prices")
+            assertThat(page.text)
+                .contains("Sets 0 Cards 0 Cards with a picture 0 Prices now 0 Prices over all days 0 Users 1")
+            assertThat(page.text)
+                .contains("Sets Never Cards Never Pictures Never Prices Never")
+                .contains("Newest prices Not yet.")
             assertThat(page.text).contains("Space for pictures 0 bytes").doesNotContain("turned off")
             assertThat(page.html).contains("aria-current=\"page\"")
         }
@@ -82,14 +81,12 @@ class OverviewTest {
 
             val page = overview()
             assertThat(page.text).contains("All is well")
-            assertThat(
-                page.text,
-            ).contains("Sets 1 Cards 2 Cards with a picture 2 Prices now 2 Prices over all days 4 Users 2 1 turned off")
+            assertThat(page.text).contains(
+                "Sets 1 Cards 2 Cards with a picture 2 Prices now 2 Prices over all days 4 Users 2 1 turned off",
+            )
             assertThat(page.text).contains("Sets 15 June 2030, 14:00 just now Cards 15 June 2030, 14:00 just now")
             assertThat(page.rows).contains(listOf("cardmarket", "EUR", "14 June 2030"))
-            assertThat(
-                page.text,
-            ).containsPattern(
+            assertThat(page.text).containsPattern(
                 "Version dev Space for the database [0-9.]+ (KB|MB) Space for pictures ${Regex.escape(
                     Format.size(picture.size.toLong()),
                 )} Free on the disk [0-9,.]+ (GB|TB) of",
@@ -124,11 +121,9 @@ class OverviewTest {
             assertThat(overview().text).contains("All is well")
             server.clock.now = Instant.parse("2030-06-15T22:00:00Z")
             val page = overview()
-            assertThat(
-                page.text,
-            ).contains(
-                "Something looks wrong No new prices from cardmarket (EUR) for 2 days",
-            ).doesNotContain("All is well")
+            assertThat(page.text)
+                .contains("Something looks wrong No new prices from cardmarket (EUR) for 2 days")
+                .doesNotContain("All is well")
             assertThat(page.rows).contains(listOf("cardmarket", "EUR", "14 June 2030 2 days old"))
         }
 
@@ -138,9 +133,9 @@ class OverviewTest {
             sync.prices("2030-06-15", price("en/moss1-001", 100))
             sync.prices("2030-06-12", price("en/moss1-001", 120), source = "tcgplayer", currency = "USD")
             val page = overview()
-            assertThat(
-                page.text,
-            ).contains("No new prices from tcgplayer (USD) for 3 days").doesNotContain("from cardmarket")
+            assertThat(page.text)
+                .contains("No new prices from tcgplayer (USD) for 3 days")
+                .doesNotContain("from cardmarket")
         }
 
         @Test
@@ -170,28 +165,16 @@ class OverviewTest {
             sync.images("large:en/moss1-001" to picture(600, 825))
             sync.prices("2030-06-14", price("en/moss1-001", 100))
             val first = server.clock.millis()
-            assertThat(arrivals()).isEqualTo(
-                mapOf(
-                    "sets" to first,
-                    "cards" to first,
-                    "images" to first,
-                    "prices" to first,
-                ),
-            )
+            assertThat(arrivals())
+                .isEqualTo(mapOf("sets" to first, "cards" to first, "images" to first, "prices" to first))
 
             server.clock.forward(Duration.ofDays(2))
             catalog()
             sync.images("large:en/moss1-001" to picture(600, 825))
             sync.prices("2030-06-14", price("en/moss1-001", 100))
             val again = server.clock.millis()
-            assertThat(arrivals()).isEqualTo(
-                mapOf(
-                    "sets" to again,
-                    "cards" to again,
-                    "images" to again,
-                    "prices" to again,
-                ),
-            )
+            assertThat(arrivals())
+                .isEqualTo(mapOf("sets" to again, "cards" to again, "images" to again, "prices" to again))
 
             server.clock.forward(Duration.ofHours(3))
             for (path in listOf(

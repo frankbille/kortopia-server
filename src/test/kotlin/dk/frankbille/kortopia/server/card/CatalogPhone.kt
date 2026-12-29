@@ -22,9 +22,7 @@ class CatalogPhone(
         var page = 0
         do {
             val answer =
-                user.get(
-                    "/changes/cards?limit=$limit$query${if (cursor.isEmpty()) "" else "&cursor=$cursor"}",
-                )
+                user.get("/changes/cards?limit=$limit$query${if (cursor.isEmpty()) "" else "&cursor=$cursor"}")
             assertThat(answer.status).describedAs(answer.text).isEqualTo(200)
             val json = answer.json
             val count = listOf("sets", "cards", "removedSets", "removedCards").sumOf { json.get(it).size() }

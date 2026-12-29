@@ -122,10 +122,7 @@ class PortfolioHistoryServiceTest {
 
             val corrected = news(cursor)
             assertThat(corrected.june).containsExactlyInAnyOrderEntriesOf(
-                mapOf(
-                    14 to Day(120, fromPrices = 20),
-                    15 to Day(100, fromPrices = -20),
-                ),
+                mapOf(14 to Day(120, fromPrices = 20), 15 to Day(100, fromPrices = -20)),
             )
             cursor = corrected.cursor
 
@@ -274,9 +271,8 @@ class PortfolioHistoryServiceTest {
 
             phone.does(have(at(12), card = 1))
 
-            assertThat(
-                days(),
-            ).containsExactlyInAnyOrderEntriesOf(mapOf(12 to first(100), 13 to Day(100), 14 to Day(100)))
+            assertThat(days())
+                .containsExactlyInAnyOrderEntriesOf(mapOf(12 to first(100), 13 to Day(100), 14 to Day(100)))
         }
 
         @Test
@@ -291,13 +287,8 @@ class PortfolioHistoryServiceTest {
 
             phone.does(restore(add.copyId))
 
-            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
-                mapOf(
-                    12 to first(200, 2),
-                    13 to Day(200, 2),
-                    14 to Day(200, 2),
-                ),
-            )
+            assertThat(days())
+                .containsExactlyInAnyOrderEntriesOf(mapOf(12 to first(200, 2), 13 to Day(200, 2), 14 to Day(200, 2)))
         }
 
         @Test
@@ -306,12 +297,8 @@ class PortfolioHistoryServiceTest {
 
             phone.does(have(time("2030-06-14T21:59:59Z")), have(time("2030-06-14T22:00:00Z")))
 
-            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
-                mapOf(
-                    14 to first(100),
-                    15 to Day(200, 2, fromCards = 100),
-                ),
-            )
+            assertThat(days())
+                .containsExactlyInAnyOrderEntriesOf(mapOf(14 to first(100), 15 to Day(200, 2, fromCards = 100)))
         }
 
         @Test
@@ -375,13 +362,8 @@ class PortfolioHistoryServiceTest {
                 )
             assertThat(answer["added"].asInt()).isEqualTo(3)
 
-            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
-                mapOf(
-                    11 to first(300, 3),
-                    12 to Day(300, 3),
-                    13 to Day(300, 3),
-                ),
-            )
+            assertThat(days())
+                .containsExactlyInAnyOrderEntriesOf(mapOf(11 to first(300, 3), 12 to Day(300, 3), 13 to Day(300, 3)))
         }
     }
 
@@ -544,7 +526,7 @@ class PortfolioHistoryServiceTest {
             limit: Int? = null,
         ) = server.news(phone.client, cursor, limit)
 
-        // Against a calculation of its own --------------------------------------------------------------------------------
+        // Against a calculation of its own ----------------------------------------------------------------------------
 
         private fun day(time: Long): LocalDate =
             Instant.ofEpochMilli(time).atZone(ZoneId.of("Europe/Berlin")).toLocalDate()
@@ -606,16 +588,12 @@ class PortfolioHistoryServiceTest {
             }
             // The server may begin earlier: a day that was given out stays.
             val begin = given.firstKey()
-            if (firstPriced !=
-                null
-            ) {
+            if (firstPriced != null) {
                 assertThat(begin).describedAs("step $step: first day").isBeforeOrEqualTo(firstPriced)
             }
             val expected =
                 all.filterKeys { it >= begin }.mapValues { (on, it) ->
-                    if (on ==
-                        begin
-                    ) {
+                    if (on == begin) {
                         it.copy(fromPrices = null, fromCards = null)
                     } else {
                         it
@@ -641,9 +619,7 @@ class PortfolioHistoryServiceTest {
             fun deliver(step: Int) {
                 val frontier = minOf(tomorrow, start.plusDays(step / 12L))
                 val on =
-                    if (random.nextInt(3) ==
-                        0
-                    ) {
+                    if (random.nextInt(3) == 0) {
                         frontier
                     } else {
                         start.plusDays(random.nextLong(0, frontier.toEpochDay() - start.toEpochDay() + 1))
@@ -768,10 +744,7 @@ class PortfolioHistoryServiceTest {
                                 june(day),
                                 price("en/moss-1", 100L + day),
                                 price("en/moss-1", 300, version = "reverse"),
-                                price(
-                                    "en/moss-2",
-                                    10L * day,
-                                ),
+                                price("en/moss-2", 10L * day),
                             )
                             sync.prices(june(day), price("en/moss-2", 10L * day + 1))
                         }

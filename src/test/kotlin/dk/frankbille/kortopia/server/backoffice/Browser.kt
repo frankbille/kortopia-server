@@ -7,13 +7,14 @@ import org.springframework.web.util.HtmlUtils
 import java.net.HttpCookie
 import java.net.URI
 import java.net.URLEncoder
+import java.net.http.HttpHeaders
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse.BodyHandlers
 
 /** A page as the browser got it. */
 class Page(
     val status: Int,
-    val headers: java.net.http.HttpHeaders,
+    val headers: HttpHeaders,
     val html: String,
 ) {
     val location: String? get() = headers.firstValue("Location").orElse(null)
@@ -36,9 +37,8 @@ class Page(
     val links: List<String> get() =
         Regex("href=\"([^\"]*)\"")
             .findAll(html)
-            .map {
-                HtmlUtils.htmlUnescape(it.groupValues[1])
-            }.toList()
+            .map { HtmlUtils.htmlUnescape(it.groupValues[1]) }
+            .toList()
 
     /** What is hidden in the form that is sent to [action], such as the token. */
     fun form(action: String): Map<String, String> {
@@ -49,8 +49,7 @@ class Page(
             ).find(html)?.value
                 ?: error("No form to $action")
         return Regex("<input[^>]*name=\"([^\"]*)\"[^>]*value=\"([^\"]*)\"").findAll(form).associate {
-            it.groupValues[1] to
-                HtmlUtils.htmlUnescape(it.groupValues[2])
+            it.groupValues[1] to HtmlUtils.htmlUnescape(it.groupValues[2])
         }
     }
 
@@ -58,7 +57,10 @@ class Page(
         HtmlUtils.htmlUnescape(html.replace(Regex("<[^>]*>"), " ")).replace(Regex("\\s+"), " ").trim()
 }
 
-/** Somebody with a browser. It keeps cookies, doesn't follow redirects by itself, and checks what is true for every page. Addresses are whole, with `/backoffice`. */
+/**
+ * Somebody with a browser. It keeps cookies, doesn't follow redirects by itself, and checks what is true for every
+ * page. Addresses are whole, with `/backoffice`.
+ */
 class Browser(
     private val server: Server,
 ) {
@@ -91,25 +93,12 @@ class Browser(
         body: String?,
         vararg headers: Pair<String, String>,
     ): Page {
-        val request =
-            HttpRequest
-                .newBuilder(URI("http://localhost:${server.port}$address"))
-                .method(
-                    method,
-                    if (body ==
-                        null
-                    ) {
-                        HttpRequest.BodyPublishers.noBody()
-                    } else {
-                        HttpRequest.BodyPublishers.ofString(body)
-                    },
-                )
+        val publisher =
+            if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body)
+        val request = HttpRequest.newBuilder(URI("http://localhost:${server.port}$address")).method(method, publisher)
         if (body != null) request.header("Content-Type", "application/x-www-form-urlencoded")
         if (cookies.isNotEmpty()) {
-            request.header(
-                "Cookie",
-                cookies.entries.joinToString("; ") { "${it.key}=${it.value}" },
-            )
+            request.header("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
         }
         headers.forEach { (name, value) -> request.header(name, value) }
         val response = Server.http.send(request.build(), BodyHandlers.ofString())
@@ -119,36 +108,28 @@ class Browser(
             if (cookie.maxAge == 0L) cookies.remove(cookie.name) else cookies[cookie.name] = cookie.value
         }
         val page = Page(response.statusCode(), response.headers(), response.body())
-        if (response
-                .headers()
-                .firstValue("Content-Type")
-                .orElse("")
-                .startsWith("text/html")
-        ) {
-            check(page)
-        }
+        val contentType = response.headers().firstValue("Content-Type").orElse("")
+        if (contentType.startsWith("text/html")) check(page)
         return page
     }
 
     private fun check(page: Page) {
-        assertThat(
-            page.headers.firstValue("Content-Security-Policy").get(),
-        ).contains("default-src 'none'").contains("frame-ancestors 'none'").doesNotContain("unsafe")
+        assertThat(page.headers.firstValue("Content-Security-Policy").get())
+            .contains("default-src 'none'")
+            .contains("frame-ancestors 'none'")
+            .doesNotContain("unsafe")
         assertThat(page.headers.firstValue("Cache-Control").get()).isEqualTo("no-store")
         // Nothing from other sites, and nothing the rule above would stop the browser from using.
-        assertThat(
-            Regex("\\s(src|href|action)=\"([^\"]*)\"").findAll(page.html).map { it.groupValues[2] }.toList(),
-        ).allMatch {
-            it.startsWith("/backoffice") ||
-                it.startsWith("#")
-        }
-        assertThat(
-            page.html,
-        ).doesNotContain("<script").doesNotContain(" style=").doesNotContain("<style").doesNotContain("th:")
+        assertThat(Regex("\\s(src|href|action)=\"([^\"]*)\"").findAll(page.html).map { it.groupValues[2] }.toList())
+            .allMatch { it.startsWith("/backoffice") || it.startsWith("#") }
+        assertThat(page.html)
+            .doesNotContain("<script")
+            .doesNotContain(" style=")
+            .doesNotContain("<style")
+            .doesNotContain("th:")
         // A form that changes something without a token would never work.
-        assertThat(
-            Regex("<form[^>]*method=\"post\"").findAll(page.html).count(),
-        ).isEqualTo(Regex("name=\"_csrf\"").findAll(page.html).count())
+        assertThat(Regex("<form[^>]*method=\"post\"").findAll(page.html).count())
+            .isEqualTo(Regex("name=\"_csrf\"").findAll(page.html).count())
     }
 
     /** From the button on the sign-in page, over the provider, and back to where the server sends the browser. */

@@ -9,10 +9,7 @@ class ContractTest {
     @Test
     fun `the server has exactly the addresses that are written down`() {
         val mappings =
-            Server.shared.context.getBean(
-                "requestMappingHandlerMapping",
-                RequestMappingHandlerMapping::class.java,
-            )
+            Server.shared.context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping::class.java)
         val served =
             mappings.handlerMethods.keys
                 .flatMap { info ->

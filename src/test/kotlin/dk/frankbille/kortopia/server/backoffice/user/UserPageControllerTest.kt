@@ -92,11 +92,9 @@ class UserPageControllerTest {
             )
             // An administrator who has no user. Only the first part of an email is shown.
             val page = browser.get("/backoffice/users")
-            assertThat(
-                page.text,
-            ).contains(
-                "Administrators without a user",
-            ).contains("nora Last signed in here 3 hours ago")
+            assertThat(page.text)
+                .contains("Administrators without a user")
+                .contains("nora Last signed in here 3 hours ago")
                 .doesNotContain("example.org")
 
             // The provider says that she no longer is one.
@@ -115,9 +113,9 @@ class UserPageControllerTest {
             for (id in listOf("nobody", "%27%20OR%201=1", "x".repeat(3000))) {
                 assertThat(browser.get("/backoffice/users/$id").status).describedAs(id).isIn(400, 404)
                 assertThat(browser.post("/backoffice/users/$id/turn-off", token).status).describedAs(id).isIn(400, 404)
-                assertThat(
-                    browser.post("/backoffice/users/$id/delete", token + ("name" to "")).status,
-                ).describedAs(id).isIn(400, 404)
+                assertThat(browser.post("/backoffice/users/$id/delete", token + ("name" to "")).status)
+                    .describedAs(id)
+                    .isIn(400, 404)
                 assertThat(browser.post("/backoffice/keys/$id/withdraw", token).status).describedAs(id).isIn(400, 404)
             }
         }
@@ -137,11 +135,9 @@ class UserPageControllerTest {
             phone.sync(remove(first.copyId))
             val page = Backoffice.signedIn().get("/backoffice/users/${theo.id()}")
 
-            assertThat(
-                page.text,
-            ).contains(
-                "Cards 15 Different cards 15 Last change 17 June 2030",
-            ).contains("Japanese 12 English Fewer than 5")
+            assertThat(page.text)
+                .contains("Cards 15 Different cards 15 Last change 17 June 2030")
+                .contains("Japanese 12 English Fewer than 5")
             // 14 times 12.34 is 172.76.
             assertThat(page.rows).contains(listOf("cardmarket, EUR", "about 170 EUR", "Fewer than 5"))
             assertThat(page.text).doesNotContain("172")
@@ -179,9 +175,8 @@ class UserPageControllerTest {
             val page = browser.get("/backoffice/users/${theo.id()}")
             assertThat(page.rows.map { it.first() }).contains("cardmarket, EUR", "half, EUR")
             assertThat(page.html).doesNotContain("made-up").doesNotContain("too-few")
-            assertThat(
-                browser.get("/backoffice/users/${theo.id()}/delete").text,
-            ).contains("What the portfolio was worth on each day")
+            assertThat(browser.get("/backoffice/users/${theo.id()}/delete").text)
+                .contains("What the portfolio was worth on each day")
         }
     }
 
@@ -200,9 +195,8 @@ class UserPageControllerTest {
                     "SELECT id FROM session WHERE device = 'iPhone'",
                     String::class.java,
                 )!!
-            assertThat(
-                browser.act(id, "sign-out-device", "session" to session).location,
-            ).isEqualTo("/backoffice/users/$id?done=device-signed-out")
+            assertThat(browser.act(id, "sign-out-device", "session" to session).location)
+                .isEqualTo("/backoffice/users/$id?done=device-signed-out")
             assertThat(phone.get("/me").status).isEqualTo(401)
             assertThat(tablet.get("/me").status).isEqualTo(200)
             // Another user's device isn't theirs.
@@ -237,17 +231,15 @@ class UserPageControllerTest {
             val browser = Backoffice.signedIn()
 
             assertThat(browser.act(id, "turn-off").location).isEqualTo("/backoffice/users/$id?done=turned-off")
-            assertThat(
-                browser.get("/backoffice/users/$id?done=turned-off").text,
-            ).contains("The user is turned off, and signed out everywhere.")
+            assertThat(browser.get("/backoffice/users/$id?done=turned-off").text)
+                .contains("The user is turned off, and signed out everywhere.")
             assertThat(browser.list().single { "theo" in it.first() }.first()).isEqualTo("theo Turned off")
             assertThat(phone.get("/me").status).isEqualTo(401)
             assertThat(theirs.get("/backoffice").status).isEqualTo(303)
             Backoffice.person("person-2", "theo", "users", "admins")
             assertThat(Backoffice.signInToTheApp()).isNull()
-            assertThat(
-                server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM backoffice_session", Int::class.java),
-            ).isEqualTo(1)
+            assertThat(server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM backoffice_session", Int::class.java))
+                .isEqualTo(1)
 
             assertThat(browser.act(id, "turn-on").status).isEqualTo(303)
             assertThat(phone.get("/me").status).describedAs("the old session is over").isEqualTo(401)
@@ -265,11 +257,9 @@ class UserPageControllerTest {
             val browser = Backoffice.signedIn()
             val ask = "/backoffice/users/$id/delete"
             assertThat(browser.get("/backoffice/users/$id").links).contains(ask)
-            assertThat(
-                browser.get(ask).text,
-            ).contains(
-                "This can't be undone",
-            ).contains("2 cards in the portfolio")
+            assertThat(browser.get(ask).text)
+                .contains("This can't be undone")
+                .contains("2 cards in the portfolio")
                 .contains("signed out on 1 device")
                 .contains("Their phone has a copy")
 
@@ -281,9 +271,8 @@ class UserPageControllerTest {
             assertThat(browser.post(ask, browser.get(ask).form(ask)).status).isEqualTo(400)
             assertThat(theo.get("/me").status).isEqualTo(200)
 
-            assertThat(
-                browser.act(id, "delete", "name" to " theo ", from = ask).location,
-            ).isEqualTo("/backoffice/users?done=deleted")
+            assertThat(browser.act(id, "delete", "name" to " theo ", from = ask).location)
+                .isEqualTo("/backoffice/users?done=deleted")
             assertThat(theo.get("/me").status).isEqualTo(401)
             for (table in listOf(
                 "session",
@@ -313,11 +302,9 @@ class UserPageControllerTest {
             Backoffice.person("person-1", "mira", "admins")
             val browser = Backoffice.signedIn()
             val ask = "/backoffice/users/$id/delete"
-            assertThat(
-                browser.get(ask).text,
-            ).contains(
-                "they get a new user without any cards",
-            ).contains("turn the user off instead, or take them out of the group")
+            assertThat(browser.get(ask).text)
+                .contains("they get a new user without any cards")
+                .contains("turn the user off instead, or take them out of the group")
             browser.act(id, "turn-off")
             assertThat(browser.get(ask).text).contains("They are turned off now, and that is what keeps them out")
             browser.act(id, "delete", "name" to "theo", from = ask)

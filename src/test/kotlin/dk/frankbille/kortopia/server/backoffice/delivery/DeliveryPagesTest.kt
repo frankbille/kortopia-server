@@ -99,12 +99,12 @@ class DeliveryPagesTest {
             assertThat(rows.map { it[0] }).containsOnly("15 June 2030, 14:00")
             val page = pages().first()
             assertThat(page.text).contains("Saved", "By the key nightly").doesNotContain("Nothing was saved")
-            assertThat(
+            val cells =
                 page.rows
                     .drop(1)
                     .single()
-                    .take(2),
-            ).containsExactly("20", "en/gone-1")
+                    .take(2)
+            assertThat(cells).containsExactly("20", "en/gone-1")
             assertThat(page.rows.drop(1).single()[2]).endsWith("unknown_set")
         }
 
@@ -174,9 +174,8 @@ class DeliveryPagesTest {
                 )
             assertThat(cut.status).isEqualTo(400)
             later()
-            assertThat(
-                sync.deliver("/ingest/prices?source=Bad&currency=EUR&day=2030-06-14", emptyList()).status,
-            ).isEqualTo(400)
+            assertThat(sync.deliver("/ingest/prices?source=Bad&currency=EUR&day=2030-06-14", emptyList()).status)
+                .isEqualTo(400)
             later()
             assertThat(sync.images(*Array(201) { "large:en/moss1-$it" to "x".toByteArray() }).status).isEqualTo(413)
 
@@ -192,9 +191,8 @@ class DeliveryPagesTest {
             )
             assertThat(listed()[5].subList(2, 7)).containsExactly("20", "0", "0", "0", "1")
             assertThat(listed()[3].subList(2, 7)).containsExactly("0", "0", "0", "101", "0")
-            assertThat(
-                pages().first().text,
-            ).contains("Nothing was saved.", "At most 200 files in a request.", "what would have been")
+            assertThat(pages().first().text)
+                .contains("Nothing was saved.", "At most 200 files in a request.", "what would have been")
             assertThat(cardsNow()).isEqualTo(150)
         }
 
@@ -215,9 +213,8 @@ class DeliveryPagesTest {
             val until = System.nanoTime() + Duration.ofSeconds(10).toNanos()
             while (count("delivery") == 0L && System.nanoTime() < until) Thread.sleep(10)
 
-            assertThat(
-                listed().single()[1],
-            ).isEqualTo("Sets by test Nothing saved. The connection was lost before all had come")
+            assertThat(listed().single()[1])
+                .isEqualTo("Sets by test Nothing saved. The connection was lost before all had come")
             assertThat(server.signedIn("reader").get("/sets")["sets"].size()).isZero()
         }
 
@@ -255,11 +252,7 @@ class DeliveryPagesTest {
                     field("a\\ud800b"),
                     field(huge),
                     card("en/$huge", "en/moss1"),
-                    card(
-                        "en/a\\u0000$key",
-                        "en/moss1",
-                        "name" to 7,
-                    ),
+                    card("en/a\\u0000$key", "en/moss1", "name" to 7),
                 )
             sync.sets(set("en/moss1"))
             later()
@@ -315,9 +308,8 @@ class DeliveryPagesTest {
             later()
             sync.images("large:en/none-1" to one)
 
-            assertThat(
-                pictureRows(),
-            ).containsExactly(listOf(3, 2, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 0, 1))
+            assertThat(pictureRows())
+                .containsExactly(listOf(3, 2, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 0, 1))
         }
 
         @Test
@@ -342,14 +334,9 @@ class DeliveryPagesTest {
 
             assertThat(page.text).contains("The first 100 of 180.", "Requests 3")
             assertThat(page.rows.drop(1).map { it[0].toInt() }).isEqualTo((1..60) + (1..40))
-            assertThat(
-                server.jdbcTemplate.queryForList(
-                    "SELECT number FROM delivery_refused ORDER BY number",
-                    Int::class.java,
-                ),
-            ).isEqualTo(
-                (1..100).toList(),
-            )
+            val numbers =
+                server.jdbcTemplate.queryForList("SELECT number FROM delivery_refused ORDER BY number", Int::class.java)
+            assertThat(numbers).isEqualTo((1..100).toList())
         }
 
         private fun atOnce(work: () -> Answer): List<Int> {
@@ -409,9 +396,8 @@ class DeliveryPagesTest {
             server.bean<HousekeepingService>().run()
 
             assertThat(count("delivery")).isEqualTo(10_000)
-            assertThat(
-                server.jdbcTemplate.queryForObject("SELECT MIN(began_at) FROM delivery", Long::class.java),
-            ).isEqualTo(now - 20_000 + 4)
+            assertThat(server.jdbcTemplate.queryForObject("SELECT MIN(began_at) FROM delivery", Long::class.java))
+                .isEqualTo(now - 20_000 + 4)
             assertThat(list().text).contains("10,000 in total")
         }
     }

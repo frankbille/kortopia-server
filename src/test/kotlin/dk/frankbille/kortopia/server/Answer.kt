@@ -2,10 +2,11 @@ package dk.frankbille.kortopia.server
 
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import java.net.http.HttpHeaders
 
 class Answer(
     val status: Int,
-    val headers: java.net.http.HttpHeaders,
+    val headers: HttpHeaders,
     val bytes: ByteArray,
 ) {
 

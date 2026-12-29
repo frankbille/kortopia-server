@@ -116,11 +116,8 @@ class PriceTest {
             assertThat(fetchChanges(cursor)["prices"].size()).isZero()
             assertThat(fetchChanges(cursor)["sources"][0]["day"].asString()).isEqualTo("2030-06-15")
             assertThat(findLatest().single().get("market").asLong()).isEqualTo(150)
-            assertThat(findHistory().single().readPoints()).containsExactly(
-                "2030-06-13" to 101L,
-                "2030-06-14" to 110L,
-                "2030-06-15" to 150L,
-            )
+            assertThat(findHistory().single().readPoints())
+                .containsExactly("2030-06-13" to 101L, "2030-06-14" to 110L, "2030-06-15" to 150L)
         }
 
         @Test
@@ -151,12 +148,13 @@ class PriceTest {
                 listOf("reverse", "cardmarket", "EUR", "300"),
             )
             assertThat(findHistory()).hasSize(5)
-            assertThat(
+            val sources =
                 fetchChanges()["sources"].values().map {
                     it["source"].asString() + " " + it["currency"].asString() + " " +
                         it["day"].asString()
-                },
-            ).containsExactly("cardmarket EUR 2030-06-15", "cardmarket USD 2030-06-15", "tcgplayer USD 2030-06-14")
+                }
+            assertThat(sources)
+                .containsExactly("cardmarket EUR 2030-06-15", "cardmarket USD 2030-06-15", "tcgplayer USD 2030-06-14")
         }
 
         @Test
@@ -209,14 +207,10 @@ class PriceTest {
                 sync.prices(day, price("en/mh-1", 1))
             }
 
-            assertThat(
-                findHistory().single().readPoints().map { it.first },
-            ).containsExactly("2029-06-15", "2030-01-01", "2030-06-16")
-            assertThat(
-                findHistory("?from=2029-01-01&to=2029-06-15").single().readPoints().map {
-                    it.first
-                },
-            ).containsExactly("2029-06-14", "2029-06-15")
+            assertThat(findHistory().single().readPoints().map { it.first })
+                .containsExactly("2029-06-15", "2030-01-01", "2030-06-16")
+            assertThat(findHistory("?from=2029-01-01&to=2029-06-15").single().readPoints().map { it.first })
+                .containsExactly("2029-06-14", "2029-06-15")
             assertThat(findHistory("?from=2030-07-01")).isEmpty()
 
             for (query in listOf("from=2030-01-02&to=2030-01-01", "from=2030-13-01", "to=yesterday", "to=2001-01-01")) {
@@ -259,9 +253,8 @@ class PriceTest {
 
             assertThat(japanese["prices"].values().map { it["card"].asString() }).containsExactly("ja/mh-1")
             assertThat(user.get("/changes/prices?cursor=${japanese["cursor"].asString()}").status).isEqualTo(410)
-            assertThat(
-                user.get("/changes/cards?language=ja&cursor=${japanese["cursor"].asString()}").status,
-            ).isEqualTo(410)
+            assertThat(user.get("/changes/cards?language=ja&cursor=${japanese["cursor"].asString()}").status)
+                .isEqualTo(410)
         }
     }
 

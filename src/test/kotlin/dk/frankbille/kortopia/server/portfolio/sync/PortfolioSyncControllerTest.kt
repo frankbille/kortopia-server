@@ -35,6 +35,7 @@ import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.Map.entry as mapEntry
 
 /** What `POST /portfolio/sync` takes in and tells, who sees whose copies, and what holds when much happens at once. */
 class PortfolioSyncControllerTest {
@@ -141,13 +142,13 @@ class PortfolioSyncControllerTest {
             val one = phone()
             val copy = add()
             val id = newId()
-            assertThat(
+            val refused =
                 one.sync(
                     copy,
                     alter(copy.copyId, condition = "mint", id = id),
                     alter(copy.copyId, condition = "worn", id = id.uppercase()),
-                ),
-            ).isEmpty()
+                )
+            assertThat(refused).isEmpty()
             assertThat(one.copies[copy.copyId]!!.condition).isEqualTo("mint")
         }
 
@@ -171,7 +172,7 @@ class PortfolioSyncControllerTest {
             val copy = add()
             val id = copy.copyId
             one.sync(copy, alter(id, version = "reverse"), remove(id), restore(id), alter(id, condition = "mint"))
-            assertThat(one.copies).containsExactly(java.util.Map.entry(id, Local("en/moss-1", "reverse", "mint")))
+            assertThat(one.copies).containsExactly(mapEntry(id, Local("en/moss-1", "reverse", "mint")))
             one.sync(remove(id), restore(id), remove(id))
             assertThat(one.fresh()).isEmpty()
             one.sync(restore(id), restore(id))
@@ -219,9 +220,8 @@ class PortfolioSyncControllerTest {
             val one = phone()
             val id = newId()
             val early = alter(id, condition = "mint")
-            assertThat(
-                codes(one.sync(early, remove(id), restore(id))),
-            ).containsExactly("unknown_copy", "unknown_copy", "unknown_copy")
+            assertThat(codes(one.sync(early, remove(id), restore(id))))
+                .containsExactly("unknown_copy", "unknown_copy", "unknown_copy")
             one.sync(add(id))
             assertThat(one.sync(early)).isEmpty()
             assertThat(one.copies[id]!!.condition).isEqualTo("mint")
@@ -290,9 +290,8 @@ class PortfolioSyncControllerTest {
                 assertThat(answer.status).describedAs(body).isEqualTo(400)
             }
             assertThat(one.send(listOf(good, add() + ("owner" to "b")), wrong = true).status).isEqualTo(400)
-            assertThat(
-                one.send(listOf(good, add(card = pebblit() + ("price" to 1))), wrong = true).status,
-            ).isEqualTo(400)
+            assertThat(one.send(listOf(good, add(card = pebblit() + ("price" to 1))), wrong = true).status)
+                .isEqualTo(400)
             assertThat(one.send(List(5001) { add() }, wrong = true).status).isEqualTo(400)
             assertThat(one.fresh()).isEmpty()
         }
@@ -321,9 +320,8 @@ class PortfolioSyncControllerTest {
             val imported = one.client.post("/portfolio/import", mapOf("entries" to listOf(entry())))
             assertThat(imported.status).isEqualTo(400)
             assertThat(imported["code"].asString()).isEqualTo("too_many")
-            assertThat(
-                codes(one.send(listOf(remove(kept.copyId), over))["refused"].toList()),
-            ).containsExactly("too_many")
+            assertThat(codes(one.send(listOf(remove(kept.copyId), over))["refused"].toList()))
+                .containsExactly("too_many")
         }
 
         @Test
@@ -426,18 +424,12 @@ class PortfolioSyncControllerTest {
             assertThat(other.copies).isEmpty()
             // The same answers as for ids that nobody has.
             val refused =
-                other.sync(
-                    alter(copy.copyId, condition = "torn"),
-                    remove(copy.copyId),
-                    restore(removed.copyId),
-                )
+                other.sync(alter(copy.copyId, condition = "torn"), remove(copy.copyId), restore(removed.copyId))
             val nobody = other.sync(alter(newId(), condition = "torn"), remove(newId()), restore(newId()))
             assertThat(refused.map { it.get("code").asString() to it.get("detail").asString() })
                 .isEqualTo(nobody.map { it.get("code").asString() to it.get("detail").asString() })
                 .hasSize(3)
-            assertThat(
-                owner.fresh(),
-            ).containsExactly(java.util.Map.entry(copy.copyId, Local("en/moss-1", "normal", "mint")))
+            assertThat(owner.fresh()).containsExactly(mapEntry(copy.copyId, Local("en/moss-1", "normal", "mint")))
 
             // The same ids are a copy and a change of their own.
             val answer =
@@ -469,9 +461,7 @@ class PortfolioSyncControllerTest {
         @Test
         fun `nobody without a user's session gets to a portfolio`() {
             val body =
-                Answer.mapper.writeValueAsString(
-                    mapOf("changes" to listOf(add()), "entries" to emptyList<Any>()),
-                )
+                Answer.mapper.writeValueAsString(mapOf("changes" to listOf(add()), "entries" to emptyList<Any>()))
             for ((client, status) in listOf(server.anonymous() to 401, server.sync() to 403)) {
                 for (path in listOf("/portfolio/sync", "/portfolio/import")) {
                     // Sent directly: the contract doesn't write down 403 here.
@@ -488,10 +478,8 @@ class PortfolioSyncControllerTest {
             val request =
                 HttpRequest
                     .newBuilder(URI("http://localhost:${server.port}/api/v1$path"))
-                    .header(
-                        "Content-Type",
-                        "application/json",
-                    ).timeout(Duration.ofSeconds(60))
+                    .header("Content-Type", "application/json")
+                    .timeout(Duration.ofSeconds(60))
                     .POST(HttpRequest.BodyPublishers.ofString(body))
             if (client.key != null) request.header("Authorization", "Bearer ${client.key}")
             return Server.http.send(request.build(), BodyHandlers.ofString()).statusCode()
@@ -518,16 +506,17 @@ class PortfolioSyncControllerTest {
             val given = add()
             one.sync(given)
             val before = one.cursor
-            // Makes the last thing a request writes fail: two changes of one request have the same time of arrival. The copies have been written by then.
+            // Makes the last thing a request writes fail: two changes of one request have the same time of arrival.
+            // The copies have been written by then.
             server.jdbcTemplate.update("DELETE FROM portfolio_change")
             server.jdbcTemplate.execute("CREATE UNIQUE INDEX test_failure ON portfolio_change (received_at)")
             val got = add()
             val trade = listOf(remove(given.copyId), got)
             try {
                 // Sent directly: the contract has no 500, and the client would say so.
-                assertThat(
-                    post(one.client, "/portfolio/sync", Answer.mapper.writeValueAsString(mapOf("changes" to trade))),
-                ).isEqualTo(500)
+                val status =
+                    post(one.client, "/portfolio/sync", Answer.mapper.writeValueAsString(mapOf("changes" to trade)))
+                assertThat(status).isEqualTo(500)
             } finally {
                 server.jdbcTemplate.execute("DROP INDEX test_failure")
             }

@@ -81,9 +81,7 @@ class ProviderSignInTest {
         return server.anonymous().get(
             "/auth/oidc/home/callback?$text",
             *(
-                if (cookie ==
-                    null
-                ) {
+                if (cookie == null) {
                     emptyArray()
                 } else {
                     arrayOf("Cookie" to cookie)
@@ -134,16 +132,16 @@ class ProviderSignInTest {
 
         assertThat(first.status).isEqualTo(200)
         assertThat(first["user"].get("id").asString()).isEqualTo(mira.id)
-        assertThat(
+        val providerId =
             Client(server, first["key"].asString())
                 .get("/me")["identities"]
                 .single()
                 .get("provider")
-                .asString(),
-        ).isEqualTo("home")
-        assertThat(
-            provider.received.last()["authorization"],
-        ).describedAs("the server signs in at the provider with its secret").startsWith("Basic ")
+                .asString()
+        assertThat(providerId).isEqualTo("home")
+        assertThat(provider.received.last()["authorization"])
+            .describedAs("the server signs in at the provider with its secret")
+            .startsWith("Basic ")
 
         provider.claims = mapOf("sub" to "person-1", "email" to "moved@example.org", "email_verified" to true)
         assertThat(finishSignIn(fetchCode())["user"].get("id").asString()).isEqualTo(mira.id)
@@ -160,14 +158,10 @@ class ProviderSignInTest {
         @Test
         fun `is listed for the app`() {
             val providers = server.anonymous().get("/server")["providers"]
-            assertThat(
-                providers.toList().map {
-                    it.get("id").asString() to it.get("name").asString()
-                },
-            ).containsExactly("home" to "Home")
-            assertThat(
-                server.anonymous().get("/auth/oidc/other/start?challenge=${Keys.hash("x")}&state=$state").status,
-            ).isEqualTo(404)
+            assertThat(providers.toList().map { it.get("id").asString() to it.get("name").asString() })
+                .containsExactly("home" to "Home")
+            assertThat(server.anonymous().get("/auth/oidc/other/start?challenge=${Keys.hash("x")}&state=$state").status)
+                .isEqualTo(404)
         }
 
         @Test
@@ -176,9 +170,9 @@ class ProviderSignInTest {
             for (verified in listOf(false, null, "true")) {
                 provider.claims =
                     mapOf("sub" to "person-1", "email" to "mira@example.org", "email_verified" to verified)
-                assertThat(
-                    finishSignIn(fetchCode())["code"].asString(),
-                ).describedAs("verified: $verified").isEqualTo("no_user")
+                assertThat(finishSignIn(fetchCode())["code"].asString())
+                    .describedAs("verified: $verified")
+                    .isEqualTo("no_user")
             }
         }
 
@@ -230,18 +224,14 @@ class ProviderSignInTest {
                     assertThat(provider.received.last()["authorization"])
                         .describedAs("no secret, only PKCE")
                         .isEmpty()
-                    assertThat(
+                    val answer =
                         open
                             .anonymous()
                             .post(
                                 "/auth/sign-up",
-                                mapOf(
-                                    "username" to "MIRA",
-                                    "password" to "seven green teapots",
-                                    "device" to "x",
-                                ),
-                            ).status,
-                    ).isEqualTo(409)
+                                mapOf("username" to "MIRA", "password" to "seven green teapots", "device" to "x"),
+                            ).status
+                    assertThat(answer).isEqualTo(409)
                 } finally {
                     server = before
                 }
@@ -259,28 +249,20 @@ class ProviderSignInTest {
             val added =
                 mira.post(
                     "/me/identities",
-                    mapOf(
-                        "code" to fetchCode(),
-                        "verifier" to verifier,
-                        "password" to "seven green teapots",
-                    ),
+                    mapOf("code" to fetchCode(), "verifier" to verifier, "password" to "seven green teapots"),
                 )
 
             assertThat(added["identities"].size()).isEqualTo(1)
             assertThat(finishSignIn(fetchCode())["user"].get("username").asString()).isEqualTo("mira")
 
             val other = server.signedIn("other")
-            assertThat(
+            val answer =
                 other
                     .post(
                         "/me/identities",
-                        mapOf(
-                            "code" to fetchCode(),
-                            "verifier" to verifier,
-                            "password" to "seven green teapots",
-                        ),
-                    ).status,
-            ).isEqualTo(409)
+                        mapOf("code" to fetchCode(), "verifier" to verifier, "password" to "seven green teapots"),
+                    ).status
+            assertThat(answer).isEqualTo(409)
 
             val identity = added["identities"].single().get("id").asString()
             assertThat(other.delete("/me/identities/$identity").status).isEqualTo(404)
@@ -313,11 +295,7 @@ class ProviderSignInTest {
                 only
                     .post(
                         "/me/identities",
-                        mapOf(
-                            "code" to fetchCode(),
-                            "verifier" to verifier,
-                            "password" to "seven green teapots",
-                        ),
+                        mapOf("code" to fetchCode(), "verifier" to verifier, "password" to "seven green teapots"),
                     )["identities"]
                     .single()
                     .get("id")
@@ -373,9 +351,11 @@ class ProviderSignInTest {
         fun `tells the app when the person changed their mind`() {
             val begun = begin()
             val state = provider.approve(begun.authorize)["state"]!!
-            assertThat(
-                readAppAnswer(returnFromProvider(mapOf("state" to state, "error" to "access_denied"), begun.cookie)),
-            ).containsEntry("error", "cancelled").doesNotContainKey("code")
+            val answer =
+                readAppAnswer(returnFromProvider(mapOf("state" to state, "error" to "access_denied"), begun.cookie))
+            assertThat(answer)
+                .containsEntry("error", "cancelled")
+                .doesNotContainKey("code")
         }
 
         @Test
@@ -399,9 +379,10 @@ class ProviderSignInTest {
                 provider.changed = {}
                 make()
                 val begun = begin()
-                assertThat(
-                    readAppAnswer(returnFromProvider(provider.approve(begun.authorize), begun.cookie)),
-                ).describedAs(what).containsEntry("error", "failed").doesNotContainKey("code")
+                assertThat(readAppAnswer(returnFromProvider(provider.approve(begun.authorize), begun.cookie)))
+                    .describedAs(what)
+                    .containsEntry("error", "failed")
+                    .doesNotContainKey("code")
             }
         }
 
@@ -417,21 +398,18 @@ class ProviderSignInTest {
 
         @Test
         fun `the way back can't be chosen by the request`() {
-            assertThat(
-                server.anonymous().get("/auth/oidc/home/start?challenge=short&state=$state").status,
-            ).isEqualTo(400)
-            assertThat(
-                server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash("x")}&state=x").status,
-            ).isEqualTo(400)
+            assertThat(server.anonymous().get("/auth/oidc/home/start?challenge=short&state=$state").status)
+                .isEqualTo(400)
+            assertThat(server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash("x")}&state=x").status)
+                .isEqualTo(400)
 
             val challenge = Keys.hash("x")
             val browser =
                 server.anonymous().get(
                     "/auth/oidc/home/start?challenge=$challenge&state=$state&redirect_uri=https://evil.example.org",
                 )
-            assertThat(
-                FakeProvider.parse(browser.headers.firstValue("Location").get())["redirect_uri"],
-            ).isEqualTo("http://localhost:1/api/v1/auth/oidc/home/callback")
+            assertThat(FakeProvider.parse(browser.headers.firstValue("Location").get())["redirect_uri"])
+                .isEqualTo("http://localhost:1/api/v1/auth/oidc/home/callback")
         }
     }
 }

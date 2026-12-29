@@ -24,6 +24,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension
 import java.sql.Connection
 import java.time.Duration
 import java.time.Instant
+import java.util.Date
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -126,24 +127,14 @@ class MembershipCheckTest {
     }
 
     private fun signIn(at: Server = server): Answer =
-        at.anonymous().post(
-            "/auth/oidc/finish",
-            fetchCode(at) + ("device" to "iPhone"),
-        )
+        at.anonymous().post("/auth/oidc/finish", fetchCode(at) + ("device" to "iPhone"))
 
     private fun Answer.toClient(at: Server = server) = Client(at, get("key").asString())
 
     private fun Client.isIn() = get("/me").status == 200
 
     private fun signInWithPassword(login: String): Answer =
-        server.anonymous().post(
-            "/auth/sign-in",
-            mapOf(
-                "login" to login,
-                "password" to password,
-                "device" to "iPad",
-            ),
-        )
+        server.anonymous().post("/auth/sign-in", mapOf("login" to login, "password" to password, "device" to "iPad"))
 
     /** Until the server has asked what it had to. */
     private fun waitUntilSettled(at: Server = server) = waitUntil { !at.bean<MembershipCheckService>().isBusy }
@@ -210,7 +201,7 @@ class MembershipCheckTest {
                     provider.changed =
                         { it.issuer("http://localhost:2") }
                 },
-                { provider.changed = { it.expirationTime(java.util.Date(0)) } },
+                { provider.changed = { it.expirationTime(Date(0)) } },
                 {
                     provider.changed =
                         { it.claim("groups", null) }
@@ -263,13 +254,13 @@ class MembershipCheckTest {
                 phone = phone.post("/auth/renew").toClient()
             }
             assertThat(provider.again).hasSize(10).doesNotHaveDuplicates()
-            assertThat(
+            val expiresAt =
                 phone
                     .get("/me/sessions")["sessions"]
                     .single()
                     .get("expiresAt")
-                    .asLong(),
-            ).isEqualTo(server.clock.millis() + Duration.ofDays(30).toMillis())
+                    .asLong()
+            assertThat(expiresAt).isEqualTo(server.clock.millis() + Duration.ofDays(30).toMillis())
 
             server.clock.forward(Duration.ofDays(31))
             assertThat(phone.isIn()).isFalse()
@@ -350,11 +341,7 @@ class MembershipCheckTest {
                 tablet.useTheApp()
                 // The phone's token is over, as when it wasn't used for longer than that lives.
                 if (turnedOff) {
-                    describePerson(
-                        "mira",
-                        "users",
-                        more = mapOf("disabled" to true),
-                    )
+                    describePerson("mira", "users", more = mapOf("disabled" to true))
                 } else {
                     provider.tokens.remove(token)
                 }
@@ -520,15 +507,12 @@ class MembershipCheckTest {
             waitUntil { provider.again.size == 1 }
             val jdbc = own.jdbcTemplate
             val before =
-                jdbc.queryForObject(
-                    "SELECT refresh_token FROM session WHERE device = 'iPhone'",
-                    String::class.java,
-                )
+                jdbc.queryForObject("SELECT refresh_token FROM session WHERE device = 'iPhone'", String::class.java)
             own.bean<MembershipCheckService>().stop()
 
-            assertThat(
-                jdbc.queryForObject("SELECT refresh_token FROM session WHERE device = 'iPhone'", String::class.java),
-            ).isNotEqualTo(before)
+            val after =
+                jdbc.queryForObject("SELECT refresh_token FROM session WHERE device = 'iPhone'", String::class.java)
+            assertThat(after).isNotEqualTo(before)
 
             own.close()
         }
@@ -579,10 +563,8 @@ class MembershipCheckTest {
             val code = fetchCode()
             val inAttempt =
                 server.jdbcTemplate
-                    .queryForList(
-                        "SELECT refresh_token FROM oidc_attempt",
-                        String::class.java,
-                    ).single()!!
+                    .queryForList("SELECT refresh_token FROM oidc_attempt", String::class.java)
+                    .single()!!
             val state = server.jdbcTemplate.queryForObject("SELECT state_hash FROM oidc_attempt", String::class.java)!!
             val token = String(SealedTokens.open(inAttempt, SealedTokens.deriveKey(code.getValue("code")), state)!!)
 
@@ -607,9 +589,7 @@ class MembershipCheckTest {
             }
             // Neither the checksum in the database nor another session's key opens it.
             val session =
-                server.jdbcTemplate.queryForMap(
-                    "SELECT id, key_hash, token_key FROM session WHERE device = 'iPhone'",
-                )
+                server.jdbcTemplate.queryForMap("SELECT id, key_hash, token_key FROM session WHERE device = 'iPhone'")
             val (id, hash, sealed) = listOf("id", "key_hash", "token_key").map { session[it] as String }
 
             assertThat(SealedTokens.open(sealed, SealedTokens.deriveKey(hash), id)).isNull()
@@ -702,22 +682,8 @@ class MembershipCheckTest {
             ) {
                 assertThat(countTokens()).isNotZero()
                 val page = "/backoffice/users/$id"
-                assertThat(
-                    browser
-                        .submit(
-                            browser.get(
-                                if (action ==
-                                    "delete"
-                                ) {
-                                    "$page/delete"
-                                } else {
-                                    page
-                                },
-                            ),
-                            "$page/$action",
-                            *fields,
-                        ).status,
-                ).isEqualTo(303)
+                val form = browser.get(if (action == "delete") "$page/delete" else page)
+                assertThat(browser.submit(form, "$page/$action", *fields).status).isEqualTo(303)
                 assertThat(countTokens()).describedAs(action).isZero()
             }
             val id = signIn()["user"].get("id").asString()
@@ -748,9 +714,8 @@ class MembershipCheckTest {
             val code = fetchCode()
 
             assertThat(provider.revoked).hasSize(1)
-            assertThat(
-                server.anonymous().post("/auth/oidc/finish", code + ("device" to "x"))["code"].asString(),
-            ).isEqualTo("not_in_group")
+            assertThat(server.anonymous().post("/auth/oidc/finish", code + ("device" to "x"))["code"].asString())
+                .isEqualTo("not_in_group")
 
             server.createUser("bo", email = "bo@example.org", password = password)
             describePerson("bo", "users")
@@ -771,12 +736,12 @@ class MembershipCheckTest {
                 half.clock.forward(Duration.ofDays(100))
                 assertThat(phone.useTheApp(half)).isTrue()
                 assertThat(provider.again).isEmpty()
-                assertThat(
+                val refreshTokens =
                     half.jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM session WHERE refresh_token IS NOT NULL",
                         Long::class.java,
-                    ),
-                ).isZero()
+                    )
+                assertThat(refreshTokens).isZero()
             }
             Browser(server).signIn(provider)
 
@@ -809,9 +774,9 @@ class MembershipCheckTest {
             assertThat(phone.put("/me/password", mapOf("new" to password)).status).isEqualTo(204)
             assertThat(signInWithPassword("mira")["code"].asString()).isEqualTo("use_provider")
             assertThat(phone.post("/auth/sign-out").status).isEqualTo(204)
-            assertThat(
-                signInWithPassword("mira")["code"].asString(),
-            ).describedAs("also when no session is left").isEqualTo("use_provider")
+            assertThat(signInWithPassword("mira")["code"].asString())
+                .describedAs("also when no session is left")
+                .isEqualTo("use_provider")
         }
 
         @Test

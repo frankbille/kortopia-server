@@ -25,11 +25,8 @@ class AccountTest {
     private fun canSignIn(password: String) =
         server
             .anonymous()
-            .post(
-                "/auth/sign-in",
-                mapOf("login" to "mira", "password" to password, "device" to "x"),
-            ).status ==
-            200
+            .post("/auth/sign-in", mapOf("login" to "mira", "password" to password, "device" to "x"))
+            .status == 200
 
     @Nested
     inner class Passwords {
@@ -39,13 +36,11 @@ class AccountTest {
             val phone = server.signedIn("mira")
             val tablet = server.signedIn("mira")
 
-            assertThat(
-                phone.put("/me/password", mapOf("current" to "wrong one", "new" to "eight blue kettles")).status,
-            ).isEqualTo(403)
+            assertThat(phone.put("/me/password", mapOf("current" to "wrong one", "new" to "eight blue kettles")).status)
+                .isEqualTo(403)
             assertThat(phone.put("/me/password", mapOf("new" to "eight blue kettles")).status).isEqualTo(403)
-            assertThat(
-                phone.put("/me/password", mapOf("current" to password, "new" to "eight blue kettles")).status,
-            ).isEqualTo(204)
+            assertThat(phone.put("/me/password", mapOf("current" to password, "new" to "eight blue kettles")).status)
+                .isEqualTo(204)
             assertThat(phone.get("/me").status).isEqualTo(200)
             assertThat(tablet.get("/me").status).isEqualTo(401)
             assertThat(canSignIn("eight blue kettles")).isTrue()
@@ -79,14 +74,14 @@ class AccountTest {
                 "P@ssw0rd!!",
                 "ababababab",
             )) {
-                assertThat(
-                    me.put("/me/password", mapOf("current" to password, "new" to guess)).status,
-                ).describedAs(guess).isEqualTo(400)
+                assertThat(me.put("/me/password", mapOf("current" to password, "new" to guess)).status)
+                    .describedAs(guess)
+                    .isEqualTo(400)
             }
 
-            assertThat(
-                me.put("/me/password", mapOf("current" to password, "new" to "short"), wrong = true)["code"].asString(),
-            ).isEqualTo("bad_password")
+            val refused =
+                me.put("/me/password", mapOf("current" to password, "new" to "short"), wrong = true)["code"].asString()
+            assertThat(refused).isEqualTo("bad_password")
         }
 
         @Test
@@ -161,20 +156,17 @@ class AccountTest {
             server.clock.forward(Duration.ofMinutes(11))
 
             assertThat(me.post("/me/delete", emptyMap<String, String>())["code"].asString()).isEqualTo("sign_in_again")
-            assertThat(
-                me.put("/me/password", mapOf("new" to "eight blue kettles"))["code"].asString(),
-            ).isEqualTo("sign_in_again")
-            assertThat(
-                server.signedIn("nopassword").put("/me/password", mapOf("new" to "eight blue kettles")).status,
-            ).isEqualTo(204)
+            assertThat(me.put("/me/password", mapOf("new" to "eight blue kettles"))["code"].asString())
+                .isEqualTo("sign_in_again")
+            assertThat(server.signedIn("nopassword").put("/me/password", mapOf("new" to "eight blue kettles")).status)
+                .isEqualTo(204)
         }
 
         @Test
         fun `the only administrator can't disappear`() {
             val admin = server.admin()
-            assertThat(
-                admin.post("/me/delete", mapOf("password" to Server.PASSWORD))["code"].asString(),
-            ).isEqualTo("last_administrator")
+            assertThat(admin.post("/me/delete", mapOf("password" to Server.PASSWORD))["code"].asString())
+                .isEqualTo("last_administrator")
             assertThat(admin.get("/me").status).isEqualTo(200)
         }
     }

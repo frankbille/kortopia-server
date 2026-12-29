@@ -78,9 +78,7 @@ class CardControllerTest {
 
             val phone =
                 CatalogPhone(user).fetch(2) { page ->
-                    if (page ==
-                        1
-                    ) {
+                    if (page == 1) {
                         sync.cards(
                             card("en/mh-1", "en/mh", "name" to "Gravelit"),
                             card("en/mh-8", "en/mh"),
@@ -178,9 +176,8 @@ class CardControllerTest {
                 set("ja/mid", "releaseDate" to "2010-05-05"),
             )
 
-            assertThat(
-                user.get("/sets").json.ids("sets"),
-            ).containsExactly("en/newa", "en/newb", "ja/mid", "en/old", "en/none")
+            assertThat(user.get("/sets").json.ids("sets"))
+                .containsExactly("en/newa", "en/newb", "ja/mid", "en/old", "en/none")
             assertThat(user.get("/sets?language=ja").json.ids("sets")).containsExactly("ja/mid")
         }
 
@@ -190,17 +187,12 @@ class CardControllerTest {
             sync.cards(
                 card("en/mh-c", "en/mh", "position" to 1),
                 card("en/mh-b", "en/mh", "position" to 2),
-                card(
-                    "en/mh-a",
-                    "en/mh",
-                    "position" to 2,
-                ),
+                card("en/mh-a", "en/mh", "position" to 2),
                 card("en/mh-z", "en/mh"),
             )
 
-            assertThat(
-                user.get("/sets/en/mh").json.ids("cards"),
-            ).containsExactly("en/mh-z", "en/mh-c", "en/mh-a", "en/mh-b")
+            assertThat(user.get("/sets/en/mh").json.ids("cards"))
+                .containsExactly("en/mh-z", "en/mh-c", "en/mh-a", "en/mh-b")
         }
 
         @Test
@@ -216,12 +208,10 @@ class CardControllerTest {
 
             assertThat(answer.json.ids("cards")).containsExactlyInAnyOrder("en/mh-1", "ja/mh-3")
             assertThat(user.post("/cards/lookup", mapOf("ids" to emptyList<String>())).json.ids("cards")).isEmpty()
-            assertThat(
-                user.post("/cards/lookup", mapOf("ids" to listOf("nonsense")), wrong = true).status,
-            ).isEqualTo(400)
-            assertThat(
-                user.post("/cards/lookup", mapOf("ids" to List(1001) { "en/mh-$it" }), wrong = true).status,
-            ).isEqualTo(400)
+            assertThat(user.post("/cards/lookup", mapOf("ids" to listOf("nonsense")), wrong = true).status)
+                .isEqualTo(400)
+            assertThat(user.post("/cards/lookup", mapOf("ids" to List(1001) { "en/mh-$it" }), wrong = true).status)
+                .isEqualTo(400)
         }
 
         @Test

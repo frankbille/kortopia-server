@@ -113,13 +113,8 @@ class FakeProvider(
             val form = parse(String(it.requestBody.readAllBytes()))
             if (form["grant_type"] == "refresh_token") return@createContext again(it, form.getValue("refresh_token"))
             received += form + mapOf("authorization" to (it.requestHeaders.getFirst("Authorization") ?: ""))
-            if (form["code"] != CODE ||
-                Keys.hash(form["code_verifier"] ?: "") != challenge
-            ) {
-                return@createContext it.json(
-                    mapOf("error" to "invalid_grant"),
-                    400,
-                )
+            if (form["code"] != CODE || Keys.hash(form["code_verifier"] ?: "") != challenge) {
+                return@createContext it.json(mapOf("error" to "invalid_grant"), 400)
             }
             it.json(answer(claims, nonce))
         }
@@ -144,16 +139,13 @@ class FakeProvider(
                 .issuer(issuer)
                 .audience(CLIENT)
                 .issueTime(Date(now))
-                .expirationTime(
-                    Date(now + 300_000),
-                ).claim("nonce", nonce)
+                .expirationTime(Date(now + 300_000))
+                .claim("nonce", nonce)
         claims.forEach(token::claim)
         changed(token)
         // Only when it was asked for at the sign-in, and always when it is refreshed.
         val refresh =
-            if (refreshes &&
-                (nonce == null || "offline_access" in scopes)
-            ) {
+            if (refreshes && (nonce == null || "offline_access" in scopes)) {
                 mapOf("refresh_token" to "refresh-${UUID.randomUUID()}".also { tokens[it] = claims["sub"].toString() })
             } else {
                 emptyMap()
@@ -207,9 +199,8 @@ class FakeProvider(
         key: RSAKey,
     ): String =
         SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID("one").build(), claims)
-            .apply {
-                sign(RSASSASigner(key))
-            }.serialize()
+            .apply { sign(RSASSASigner(key)) }
+            .serialize()
 
     fun unsigned(claims: JWTClaimsSet): String = PlainJWT(claims).serialize()
 

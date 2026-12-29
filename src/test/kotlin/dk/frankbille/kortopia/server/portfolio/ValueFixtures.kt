@@ -6,12 +6,15 @@ import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.price
 import dk.frankbille.kortopia.server.fixture.prices
+import dk.frankbille.kortopia.server.fixture.set
 import dk.frankbille.kortopia.server.fixture.sets
+import dk.frankbille.kortopia.server.portfolio.value.PortfolioValueService
 import org.assertj.core.api.Assertions.assertThat
 import tools.jackson.databind.JsonNode
 import java.time.Instant
 
-// For the tests of the value of each day. Everything is made up. Today is 2030-06-15, and most tests stay in that month.
+// For the tests of the value of each day. Everything is made up. Today is 2030-06-15, and most
+// tests stay in that month.
 
 fun june(day: Int) = "2030-06-%02d".format(day)
 
@@ -118,17 +121,14 @@ fun Server.news(
 /** Marks every portfolio to be worked out from the beginning of time. */
 fun Server.recalculate() {
     jdbcTemplate.update("UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1")
-    bean<dk.frankbille.kortopia.server.portfolio.value.PortfolioValueService>().wake()
+    bean<PortfolioValueService>().wake()
     settled()
 }
 
 /** Three cards, and the one who delivers. */
 fun Server.withCards(): Client =
     sync().also {
-        it.sets(
-            dk.frankbille.kortopia.server.fixture
-                .set("en/moss"),
-        )
+        it.sets(set("en/moss"))
         it.cards(card("en/moss-1"), card("en/moss-2"), card("en/moss-3"))
     }
 
