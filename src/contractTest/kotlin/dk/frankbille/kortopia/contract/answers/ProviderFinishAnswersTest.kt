@@ -86,7 +86,11 @@ class ProviderFinishAnswersTest {
 
             val answer = server.anonymous().post(
                 "/auth/oidc/finish",
-                mapOf("code" to code, "verifier" to "another-verifier-that-the-app-never-made", "device" to "Kode's phone"),
+                mapOf(
+                    "code" to code,
+                    "verifier" to "another-verifier-that-the-app-never-made",
+                    "device" to "Kode's phone",
+                ),
             )
 
             kept.compare("provider/finish-bad-code", answer)

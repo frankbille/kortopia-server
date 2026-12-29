@@ -55,7 +55,7 @@ class StoppingTest {
 
         @Test
         fun `a delivery that never comes to an end isn't saved at all`() {
-            // Today the server waits half a minute for it, so Docker kills the server first. Nothing is saved either way.
+            // Today the server waits half a minute for it, so Docker kills it first. Nothing is saved either way.
             val delivery = HalfSent("stalled", running())
 
             val exitCode = server.process.stop()

@@ -14,8 +14,8 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /**
- * What the server does by itself, one minute after it has started: it throws away what is old, and asks the bank for exchange rates. Old
- * rows are put in before that minute has passed.
+ * What the server does by itself, one minute after it has started: it throws away what is old, and asks the bank
+ * for exchange rates. Old rows are put in before that minute has passed.
  */
 class HousekeepingTest {
 

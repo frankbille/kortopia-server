@@ -47,7 +47,8 @@ class HealthTest {
         // The server waits half a minute for a connection, so both are asked at the same time.
         val (health, me) = try {
             Executors.newVirtualThreadPerTaskExecutor().use { threads ->
-                val healthLater = CompletableFuture.supplyAsync({ server.anonymous().getAt("/actuator/health") }, threads)
+                val askForHealth = { server.anonymous().getAt("/actuator/health") }
+                val healthLater = CompletableFuture.supplyAsync(askForHealth, threads)
                 val meLater = CompletableFuture.supplyAsync({ phone.get("/me") }, threads)
                 healthLater.join() to meLater.join()
             }

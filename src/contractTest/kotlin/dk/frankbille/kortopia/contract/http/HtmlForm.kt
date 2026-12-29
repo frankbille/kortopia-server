@@ -2,7 +2,7 @@ package dk.frankbille.kortopia.contract.http
 
 import java.net.URLEncoder
 
-/** A form on a page of the backoffice, as a browser reads it: where it is sent, and the fields that the page filled in. */
+/** A form on a page of the backoffice, as a browser reads it: its address, and the fields that the page filled in. */
 class HtmlForm(
     val action: String,
     val fields: Map<String, String>,
@@ -39,7 +39,8 @@ class HtmlForm(
             page: Answer,
             action: String,
         ): HtmlForm {
-            val form = FORM.findAll(page.expect(200).text).firstOrNull { attribute(it.groupValues[1], "action") == action }
+            val form = FORM.findAll(page.expect(200).text)
+                .firstOrNull { attribute(it.groupValues[1], "action") == action }
                 ?: error("There is no form for $action on ${page.request}:\n${page.text}")
             val fields = INPUT.findAll(form.groupValues[2])
                 .map { it.groupValues[1] }
