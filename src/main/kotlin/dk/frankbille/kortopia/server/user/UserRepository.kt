@@ -40,6 +40,18 @@ interface UserRepository : JpaRepository<User, String> {
     @Query("UPDATE User user SET user.portfolioRevision = user.portfolioRevision WHERE user.id = :id")
     fun lock(id: String): Int
 
+    /** The number of the last change to the user's portfolio, or null when there is no such user. */
+    @Query("SELECT user.portfolioRevision FROM User user WHERE user.id = :id")
+    fun findPortfolioRevision(id: String): Long?
+
+    /** Only while the row is locked. */
+    @Modifying
+    @Query("UPDATE User user SET user.portfolioRevision = :revision WHERE user.id = :id")
+    fun updatePortfolioRevision(
+        id: String,
+        revision: Long,
+    )
+
     /** The same, but 0 when the user was turned off, got another password or was deleted since they were looked up. */
     @Modifying
     @Query(

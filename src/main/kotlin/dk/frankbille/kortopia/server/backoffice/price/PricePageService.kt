@@ -17,7 +17,7 @@ import dk.frankbille.kortopia.server.backoffice.PriceTotalsService
 import dk.frankbille.kortopia.server.backoffice.QueryParameter
 import dk.frankbille.kortopia.server.backoffice.Reach
 import dk.frankbille.kortopia.server.backoffice.sum
-import dk.frankbille.kortopia.server.portfolio.dayOf
+import dk.frankbille.kortopia.server.portfolio.value.dayOf
 import dk.frankbille.kortopia.server.pricestatistics.JumpRule
 import dk.frankbille.kortopia.server.pricestatistics.PriceDayWorkRepository
 import org.springframework.data.domain.Limit

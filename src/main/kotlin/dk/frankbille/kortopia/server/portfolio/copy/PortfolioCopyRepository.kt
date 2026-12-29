@@ -1,13 +1,20 @@
 package dk.frankbille.kortopia.server.portfolio.copy
 
+import org.springframework.data.domain.Limit
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository
 
-/** **Every question is limited to one user's copies.** */
+/**
+ * **Every question is limited to one user's copies.** Ids are made by phones, so two users may have the same, and nobody
+ * must be able to tell.
+ */
 interface PortfolioCopyRepository : Repository<PortfolioCopy, PortfolioCopyId> {
 
     /** How many copies the user has now. */
     fun countByUserIdAndRemovedAtIsNull(userId: String): Long
+
+    /** Removed ones count too: they are kept, and must not be a way to fill the disk. */
+    fun countByUserId(userId: String): Long
 
     /** How many different cards the user has now. */
     @Query(
@@ -23,4 +30,80 @@ interface PortfolioCopyRepository : Repository<PortfolioCopy, PortfolioCopyId> {
 
     @Query("SELECT MAX(portfolioCopy.removedAt) FROM PortfolioCopy portfolioCopy WHERE portfolioCopy.userId = :userId")
     fun findLastRemovedAt(userId: String): Long?
+
+    /**
+     * The first after a position that had changed by [lastRevision].
+     *
+     * @param isFromTheStart a phone that has nothing needn't hear of what is removed
+     */
+    @Query(
+        """
+        SELECT new dk.frankbille.kortopia.server.portfolio.copy.StoredCopy(
+            portfolioCopy.id, portfolioCopy.card, portfolioCopy.version, portfolioCopy.condition,
+            portfolioCopy.addedAt, portfolioCopy.removedAt, portfolioCopy.revision
+        )
+        FROM PortfolioCopy portfolioCopy
+        WHERE portfolioCopy.userId = :userId
+            AND portfolioCopy.revision >= :revision AND portfolioCopy.revision <= :lastRevision
+            AND (portfolioCopy.revision > :revision OR portfolioCopy.id > :afterId)
+            AND (:isFromTheStart = FALSE OR portfolioCopy.removedAt IS NULL)
+        ORDER BY portfolioCopy.revision, portfolioCopy.id
+        """,
+    )
+    fun findChanges(
+        userId: String,
+        revision: Long,
+        afterId: String,
+        lastRevision: Long,
+        isFromTheStart: Boolean,
+        limit: Limit,
+    ): List<StoredCopy>
+
+    @Query(
+        """
+        SELECT new dk.frankbille.kortopia.server.portfolio.copy.StoredCopyState(
+            portfolioCopy.id, portfolioCopy.version, portfolioCopy.condition, portfolioCopy.removedAt
+        )
+        FROM PortfolioCopy portfolioCopy
+        WHERE portfolioCopy.userId = :userId AND portfolioCopy.id IN :ids
+        """,
+    )
+    fun findStates(
+        userId: String,
+        ids: Collection<String>,
+    ): List<StoredCopyState>
+
+    /** Those of [ids] that the user has a copy with. */
+    @Query(
+        """
+        SELECT portfolioCopy.id FROM PortfolioCopy portfolioCopy
+        WHERE portfolioCopy.userId = :userId AND portfolioCopy.id IN :ids
+        """,
+    )
+    fun findExistingIds(
+        userId: String,
+        ids: Collection<String>,
+    ): List<String>
+
+    /** When each copy became what it is: at its last change, or else when it was added. */
+    @Query(
+        """
+        SELECT new dk.frankbille.kortopia.server.portfolio.copy.CopyChangedAt(
+            portfolioCopy.id,
+            COALESCE(
+                (
+                    SELECT MAX(past.id.untilAt) FROM PortfolioCopyPast past
+                    WHERE past.id.userId = portfolioCopy.userId AND past.id.copyId = portfolioCopy.id
+                ),
+                portfolioCopy.addedAt
+            )
+        )
+        FROM PortfolioCopy portfolioCopy
+        WHERE portfolioCopy.userId = :userId AND portfolioCopy.id IN :ids
+        """,
+    )
+    fun findChangeTimes(
+        userId: String,
+        ids: Collection<String>,
+    ): List<CopyChangedAt>
 }

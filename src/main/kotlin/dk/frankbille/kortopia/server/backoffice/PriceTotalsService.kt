@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.portfolio.dayOf
+import dk.frankbille.kortopia.server.portfolio.value.dayOf
 import dk.frankbille.kortopia.server.price.PriceSourceRepository
 import dk.frankbille.kortopia.server.pricestatistics.PriceDayTotalRepository
 import org.springframework.stereotype.Service

@@ -1,8 +1,8 @@
 package dk.frankbille.kortopia.server.backoffice.user
 
-import dk.frankbille.kortopia.server.portfolio.Values
 import dk.frankbille.kortopia.server.portfolio.change.PortfolioChangeRepository
 import dk.frankbille.kortopia.server.portfolio.copy.PortfolioCopyRepository
+import dk.frankbille.kortopia.server.portfolio.value.PortfolioWorthService
 import dk.frankbille.kortopia.server.session.BackofficeSessionService
 import dk.frankbille.kortopia.server.session.MembershipService
 import dk.frankbille.kortopia.server.session.SessionService
@@ -24,7 +24,7 @@ class UserPageService(
     private val portfolioCopyRepository: PortfolioCopyRepository,
     private val portfolioChangeRepository: PortfolioChangeRepository,
     private val portfolioLanguageRepository: PortfolioLanguageRepository,
-    private val values: Values,
+    private val portfolioWorthService: PortfolioWorthService,
     private val properties: KortopiaProperties,
 ) {
 
@@ -77,7 +77,12 @@ class UserPageService(
                 portfolioCopyRepository.findLastRemovedAt(userId),
                 portfolioChangeRepository.findLastReceivedAt(userId),
             ).maxOrNull()
-        return PortfolioNumbers(copies, different, changedAt, ExactPortfolio(languages, values.now(userId)))
+        return PortfolioNumbers(
+            copies,
+            different,
+            changedAt,
+            ExactPortfolio(languages, portfolioWorthService.calculateValuesNow(userId)),
+        )
     }
 
     private fun describePeople(users: List<User>): List<PersonRow> {

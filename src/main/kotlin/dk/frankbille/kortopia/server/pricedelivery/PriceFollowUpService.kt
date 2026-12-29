@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.pricedelivery
 
-import dk.frankbille.kortopia.server.portfolio.Values
+import dk.frankbille.kortopia.server.portfolio.value.PortfolioValueMarkService
 import dk.frankbille.kortopia.server.price.PriceSource
 import dk.frankbille.kortopia.server.price.PriceSourceId
 import dk.frankbille.kortopia.server.price.PriceSourceRepository
@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional
 class PriceFollowUpService(
     private val priceSourceRepository: PriceSourceRepository,
     private val priceDayMarkService: PriceDayMarkService,
-    private val values: Values,
+    private val portfolioValueMarkService: PortfolioValueMarkService,
 ) {
 
     /** The first day without prices until now, if [priceDay] is newer than all before it. */
@@ -45,9 +45,9 @@ class PriceFollowUpService(
         priceDay: PriceDay,
     ) {
         if (firstNewDay != null) {
-            values.newDay(firstNewDay.toLong())
+            portfolioValueMarkService.markNewDay(firstNewDay)
         } else if (changedCardIds.isNotEmpty()) {
-            values.repriced(changedCardIds, priceDay.epochDay.toLong())
+            portfolioValueMarkService.markCards(changedCardIds, priceDay.epochDay)
         }
     }
 }

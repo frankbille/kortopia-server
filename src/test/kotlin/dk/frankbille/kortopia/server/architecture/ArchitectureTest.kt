@@ -28,6 +28,8 @@ private val CLASSES_WITH_SQL =
         "CardBatchRepository",
         "CardIndexBatchRepository",
         "CatalogStatisticsRepository",
+        "PortfolioCopyBatchRepository",
+        "PortfolioValueBatchRepository",
         "PriceBatchRepository",
         "PriceStatisticsRepository",
         "ServerStatusRepository",
@@ -35,11 +37,10 @@ private val CLASSES_WITH_SQL =
 
 /** Not rewritten yet. This list only gets shorter. */
 private val UNFINISHED =
-    listOf("catalog", "portfolio")
+    listOf("catalog")
         .map { "$SERVER.$it" }
         .toTypedArray()
-private val UNFINISHED_CLASSES =
-    setOf("Database", "LegacyKt", "ApiException", "Housekeeping")
+private val UNFINISHED_CLASSES = setOf("Database", "LegacyKt", "ApiException")
 
 /**
  * How the code is built. When one of these fails, the message says what to do instead and which class shows how. Change

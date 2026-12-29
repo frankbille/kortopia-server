@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.portfolio.ZONE
+import dk.frankbille.kortopia.server.portfolio.value.ZONE
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate

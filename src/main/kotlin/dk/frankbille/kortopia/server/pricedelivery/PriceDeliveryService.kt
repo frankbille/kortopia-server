@@ -5,7 +5,7 @@ import dk.frankbille.kortopia.server.delivery.DeliveryKind
 import dk.frankbille.kortopia.server.delivery.DeliveryResult
 import dk.frankbille.kortopia.server.delivery.DeliveryRules
 import dk.frankbille.kortopia.server.delivery.DeliveryService
-import dk.frankbille.kortopia.server.portfolio.Values
+import dk.frankbille.kortopia.server.portfolio.value.PortfolioValueService
 import dk.frankbille.kortopia.server.pricestatistics.PriceDayService
 import dk.frankbille.kortopia.server.synckey.Deliverer
 import org.springframework.stereotype.Service
@@ -18,7 +18,7 @@ class PriceDeliveryService(
     private val storedPriceService: StoredPriceService,
     private val priceFollowUpService: PriceFollowUpService,
     private val priceDayService: PriceDayService,
-    private val values: Values,
+    private val portfolioValueService: PortfolioValueService,
     private val clock: Clock,
 ) {
 
@@ -44,7 +44,7 @@ class PriceDeliveryService(
                 // Once more, now that everybody can see the prices: a card that was being added meanwhile wasn't in any
                 // portfolio before.
                 handler.markValues()
-                values.wake()
+                portfolioValueService.wake()
                 priceDayService.wake()
             }
             result

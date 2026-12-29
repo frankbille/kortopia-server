@@ -1,18 +1,18 @@
 package dk.frankbille.kortopia.server.portfolio.change
 
+import dk.frankbille.kortopia.server.database.AssignedIdEntity
+import jakarta.persistence.EmbeddedId
 import jakarta.persistence.Entity
-import jakarta.persistence.Id
-import jakarta.persistence.IdClass
 import jakarta.persistence.Table
 
-/** A change that has been taken in. Only read here: it is written in the package `portfolio`, with SQL. */
+/** A change that has been taken in, so that one sent twice does nothing the second time. */
 @Entity
 @Table(name = "portfolio_change")
-@IdClass(PortfolioChangeId::class)
 class PortfolioChange(
-    @Id
-    val userId: String,
-    @Id
-    val id: String,
+    @EmbeddedId
+    private val id: PortfolioChangeId,
     val receivedAt: Long,
-)
+) : AssignedIdEntity<PortfolioChangeId>() {
+
+    override fun getId(): PortfolioChangeId = id
+}

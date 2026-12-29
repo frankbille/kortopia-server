@@ -2,7 +2,7 @@ package dk.frankbille.kortopia.server.backoffice.overview
 
 import dk.frankbille.kortopia.server.backoffice.PriceTotalsService
 import dk.frankbille.kortopia.server.delivery.LastDeliveryRepository
-import dk.frankbille.kortopia.server.portfolio.dayOf
+import dk.frankbille.kortopia.server.portfolio.value.dayOf
 import dk.frankbille.kortopia.server.price.PriceSourceRepository
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import org.springframework.boot.info.BuildProperties

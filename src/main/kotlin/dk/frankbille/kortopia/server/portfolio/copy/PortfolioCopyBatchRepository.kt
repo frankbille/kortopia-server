@@ -1,0 +1,108 @@
+package dk.frankbille.kortopia.server.portfolio.copy
+
+import dk.frankbille.kortopia.server.feed.Change
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
+import org.springframework.stereotype.Repository
+import tools.jackson.databind.ObjectMapper
+import java.sql.Types
+
+/** In parts: an import can be small and still become very many rows. */
+private const val COPIES_AT_A_TIME = 1000
+
+/**
+ * Writes many copies at once, which JPA is slow at: an import can have 50,000. **Every statement is limited to one user's
+ * copies.** A [Change] is only asked for its number when there is a row to write.
+ */
+@Repository
+class PortfolioCopyBatchRepository(
+    private val jdbcTemplate: NamedParameterJdbcTemplate,
+    private val json: ObjectMapper,
+) {
+
+    fun insertCopies(
+        userId: String,
+        copies: List<NewCopy>,
+        change: Change,
+    ) = copies
+        .chunked(COPIES_AT_A_TIME)
+        .forEach { insertPart(userId, it, change) }
+
+    fun updateCopies(
+        userId: String,
+        copies: List<ChangedCopy>,
+        change: Change,
+    ) {
+        val rows =
+            copies.map { copy ->
+                MapSqlParameterSource()
+                    .addValue("userId", userId)
+                    .addValue("id", copy.id)
+                    .addState(copy.state)
+                    .addValue("revision", change.revision)
+            }
+        jdbcTemplate.batchUpdate(
+            """
+            UPDATE portfolio_copy
+            SET version = :version, condition = :condition, removed_at = :removedAt, rev = :revision
+            WHERE user_id = :userId AND id = :id
+            """,
+            rows.toTypedArray(),
+        )
+    }
+
+    /** Of two with the same time, only the first is kept. */
+    fun insertPast(
+        userId: String,
+        past: List<PastCopy>,
+    ) {
+        val rows =
+            past.map { copy ->
+                MapSqlParameterSource()
+                    .addValue("userId", userId)
+                    .addValue("copyId", copy.copyId)
+                    .addValue("untilAt", copy.untilAt)
+                    .addValue("version", copy.version)
+                    .addValue("condition", copy.condition)
+            }
+        jdbcTemplate.batchUpdate(
+            """
+            INSERT INTO portfolio_copy_past (user_id, copy_id, until_at, version, condition)
+            VALUES (:userId, :copyId, :untilAt, :version, :condition)
+            ON CONFLICT DO NOTHING
+            """,
+            rows.toTypedArray(),
+        )
+    }
+
+    private fun insertPart(
+        userId: String,
+        copies: List<NewCopy>,
+        change: Change,
+    ) {
+        val rows =
+            copies.map { copy ->
+                MapSqlParameterSource()
+                    .addValue("userId", userId)
+                    .addValue("id", copy.id)
+                    .addValue("cardId", copy.card.id)
+                    .addValue("card", json.writeValueAsString(copy.card))
+                    .addState(copy.state)
+                    .addValue("addedAt", copy.addedAt)
+                    .addValue("revision", change.revision)
+            }
+        jdbcTemplate.batchUpdate(
+            """
+            INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, added_at, removed_at, rev)
+            VALUES (:userId, :id, :cardId, :card, :version, :condition, :addedAt, :removedAt, :revision)
+            """,
+            rows.toTypedArray(),
+        )
+    }
+
+    /** With the type, so that the driver needn't ask the database what kind of nothing an empty time is. */
+    private fun MapSqlParameterSource.addState(state: CopyState) =
+        addValue("version", state.version)
+            .addValue("condition", state.condition)
+            .addValue("removedAt", state.removedAt, Types.BIGINT)
+}

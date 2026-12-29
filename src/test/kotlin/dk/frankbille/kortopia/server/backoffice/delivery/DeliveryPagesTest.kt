@@ -2,7 +2,6 @@ package dk.frankbille.kortopia.server.backoffice.delivery
 
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
-import dk.frankbille.kortopia.server.Housekeeping
 import dk.frankbille.kortopia.server.backoffice.Backoffice
 import dk.frankbille.kortopia.server.backoffice.Page
 import dk.frankbille.kortopia.server.fixture.card
@@ -15,6 +14,7 @@ import dk.frankbille.kortopia.server.fixture.prices
 import dk.frankbille.kortopia.server.fixture.removed
 import dk.frankbille.kortopia.server.fixture.set
 import dk.frankbille.kortopia.server.fixture.sets
+import dk.frankbille.kortopia.server.housekeeping.HousekeepingService
 import dk.frankbille.kortopia.server.synckey.SyncKeyRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -385,7 +385,7 @@ class DeliveryPagesTest {
             sync.sets(set("en/moss1"))
             later(Duration.ofDays(364))
 
-            server.bean<Housekeeping>().run()
+            server.bean<HousekeepingService>().run()
 
             assertThat(count("delivery")).isEqualTo(1)
             assertThat(count("delivery_refused")).isZero()
@@ -402,7 +402,7 @@ class DeliveryPagesTest {
                 (1..10_003).map { arrayOf<Any>("d$it", now - 20_000 + it, now) },
             )
 
-            server.bean<Housekeeping>().run()
+            server.bean<HousekeepingService>().run()
 
             assertThat(count("delivery")).isEqualTo(10_000)
             assertThat(
