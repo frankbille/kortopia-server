@@ -125,6 +125,7 @@ class SetsAndCards(
     private val deliveries: Deliveries,
     private val json: ObjectMapper,
     private val clock: Clock,
+    private val index: CardIndex,
 ) {
     fun deliverSets(request: HttpServletRequest, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
         request, "sets", "cards", strict, allowRemovals,
@@ -308,6 +309,7 @@ class SetsAndCards(
                 "details = excluded.details, removed = excluded.removed, rev = excluded.rev, updated_at = excluded.updated_at",
             writes,
         )
+        index.write(writes.associate { it[0] as String to it[4] as String })
         db.jdbc.batchUpdate("UPDATE card SET removed = ?, rev = ?, updated_at = ? WHERE id = ?", removals)
     }
 }

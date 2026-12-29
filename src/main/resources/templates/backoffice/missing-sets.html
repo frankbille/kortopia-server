@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${list.title}, ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/missing-cards :: head}"></header>
+  <p th:if="${sets.isEmpty()}">None.</p>
+  <div class="table" th:unless="${sets.isEmpty()}" tabindex="0">
+    <table>
+      <thead><tr><th>Set</th><th class="number">Released</th><th class="number">Cards</th><th class="number">Printed size</th><th class="number">Last changed</th></tr></thead>
+      <tbody>
+        <tr th:each="one : ${sets}">
+          <td class="name"><a th:href="${one.set.address}" th:text="${one.set.name}">Moss Hollow</a> <span class="more" th:text="${format.language(one.set.language)}">English</span></td>
+          <td class="number" th:text="${one.set.released == null ? '–' : one.set.released}">2030-06-14</td>
+          <td class="number" th:text="${format.number(one.counts.cards)}">0</td>
+          <td class="number" th:text="${one.set.official == null ? '–' : format.number(one.set.official)}">102</td>
+          <td class="number" th:text="${format.dayOf(one.set.changed)}">15 June 2030</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+</main>
+</body>
+</html>

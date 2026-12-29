@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server
 
+import dk.frankbille.kortopia.server.catalog.CardIndex
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.portfolio.Values
 import dk.frankbille.kortopia.server.users.Attempts
@@ -15,7 +16,7 @@ import java.time.Duration
 @Component
 class Housekeeping(
     private val sessions: Sessions, private val providers: Providers, private val attempts: Attempts, private val values: Values, private val db: Database,
-    private val clock: Clock, private val backoffice: BackofficeSessions,
+    private val clock: Clock, private val backoffice: BackofficeSessions, private val index: CardIndex,
 ) {
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1H")
     fun run() {
@@ -26,5 +27,6 @@ class Housekeeping(
         // A change that is sent again after this long can still not double a card: the copy's own id is known.
         db.jdbc.update("DELETE FROM portfolio_change WHERE received_at < ?", clock.millis() - Duration.ofDays(400).toMillis())
         values.wake()
+        if (!index.isReady) index.check()
     }
 }

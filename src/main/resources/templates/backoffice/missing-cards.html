@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${list.title}, ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/missing-cards :: head}"></header>
+  <p th:if="${cards.isEmpty()}">None.</p>
+  <div class="table" th:unless="${cards.isEmpty()}" tabindex="0">
+    <table class="cards">
+      <thead>
+        <tr>
+          <th>Number</th><th>Name</th><th>Set</th>
+          <th th:if="${lastPriced != null}">Last had a price</th><th th:if="${lastPriced != null}">Linked to</th>
+          <th class="number" th:text="${list.name() == 'REMOVED' ? 'Removed' : 'Last changed'}">Last changed</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr th:each="card : ${cards}">
+          <td th:text="${card.number}">004</td>
+          <td class="name"><a th:href="${card.address}" th:text="${card.name}">Pebblit</a></td>
+          <td class="name"><a th:href="${card.setAddress}" th:text="${card.setName}">Moss Hollow</a> <span class="more" th:text="${format.language(card.language)}">English</span></td>
+          <td th:if="${lastPriced != null}" th:text="${lastPriced.containsKey(card.id) ? format.day(lastPriced.get(card.id)) : 'Never'}">Never</td>
+          <td th:if="${lastPriced != null}" th:text="${card.references.isEmpty() ? 'Nothing' : card.references.get(0).text}">cardmarket 123456</td>
+          <td class="number" th:text="${format.dayOf(card.changed)}">15 June 2030</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+</main>
+<!--/* Also for the lists of sets. */-->
+<header th:fragment="head" class="head">
+  <nav class="path" aria-label="Where this is"><a th:href="${to.MISSING}">Missing</a></nav>
+  <h1 th:text="${list.title}">Cards without a picture</h1>
+  <th:block th:if="${shows != null}"><nav th:replace="~{backoffice/parts :: choices('Which of them', ${shows})}"></nav></th:block>
+  <nav th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav>
+  <p th:text="${explanation}">Cards without a picture.</p>
+  <p class="note" th:unless="${nowhere.isEmpty()}">Not listed, as no card there has one: <th:block th:each="one, at : ${nowhere}"><a th:href="${one.address}" th:text="'all ' + ${format.count(one.count, 'set')} + ' in ' + ${one.title}">all 12 sets in Danish</a><th:block th:unless="${at.last}">, </th:block></th:block>.</p>
+  <p th:if="${paging.total > 0}"><a class="button" th:href="${file}" th:text="'Download all ' + ${format.number(paging.total)} + ' as CSV'">Download as CSV</a></p>
+</header>
+</body>
+</html>

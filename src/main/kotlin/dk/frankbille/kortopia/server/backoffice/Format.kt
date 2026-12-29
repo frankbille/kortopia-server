@@ -38,8 +38,26 @@ object Format {
         return String.format(Locale.ENGLISH, "%,.1f %s", size, listOf("KB", "MB", "GB", "TB")[unit])
     }
 
+    /** Whole percent, rounded down: 100% is only said when nothing is missing. */
+    fun share(part: Long, whole: Long): String = when {
+        whole <= 0 -> ""
+        part <= 0 -> "0%"
+        part * 100 < whole -> "under 1%"
+        else -> "${minOf(part, whole) * 100 / whole}%"
+    }
+
+    /** An amount in hundredths. */
+    fun amount(hundredths: Long, currency: String): String = String.format(Locale.ENGLISH, "%,d.%02d %s", hundredths / 100, hundredths % 100, currency)
+
+    /** `ja` is Japanese. A language that Java doesn't know is shown as it is. */
+    fun language(tag: String): String = Locale.forLanguageTag(tag).getDisplayName(Locale.ENGLISH).ifEmpty { tag }
+
     /** A day as the number of days since 1970. */
-    fun day(day: Long): String = dayText.format(LocalDate.ofEpochDay(day))
+    fun day(day: Long): String = day(LocalDate.ofEpochDay(day))
+
+    fun day(day: LocalDate): String = dayText.format(day)
+
+    fun dayOf(millis: Long): String = day(LocalDate.ofInstant(Instant.ofEpochMilli(millis), ZONE))
 
     fun time(millis: Long): String = timeText.format(Instant.ofEpochMilli(millis))
 

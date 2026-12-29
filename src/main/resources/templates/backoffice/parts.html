@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* What the pages about cards share. */-->
+
+<form th:fragment="search(q, language)" class="search" method="get" action="/backoffice/cards" role="search">
+  <input type="search" name="q" th:value="${q}" maxlength="100" aria-label="Name, number or id" placeholder="Name, number or id">
+  <select name="language" aria-label="Language" th:if="${languages != null}">
+    <option value="">All languages</option>
+    <option th:each="one : ${languages}" th:value="${one}" th:text="${format.language(one)}" th:selected="${one == language}">English</option>
+  </select>
+  <input type="hidden" name="language" th:if="${languages == null}" th:value="${language}">
+  <button type="submit">Search</button>
+</form>
+
+<p th:fragment="preparing" class="note" th:if="${preparing}">The server has just started and is still looking through the cards. For a moment, the search and the printed numbers don't have them all.</p>
+
+<nav th:fragment="choices(label, choices)" class="choices" th:attr="aria-label=${label}">
+  <a th:each="choice : ${choices}" th:href="${choice.address}" th:attr="aria-current=${choice.here ? 'true' : null}"><span th:text="${choice.title}">All</span> <span class="count" th:if="${choice.count != null}" th:text="${format.number(choice.count)}">12</span></a>
+</nav>
+
+<!--/* Languages, series or sets, with what there is of them. */-->
+<div th:fragment="groups(groups, sorting, first, released, withSets)" class="table" tabindex="0">
+  <table class="groups">
+    <thead>
+      <tr>
+        <th th:each="column : ${sorting.columns}" th:classappend="${column.number} ? 'number'" th:attr="aria-sort=${column.order}"><a th:href="${column.address}" th:text="${column.title == 'Name' ? first : (column.title == 'Released' ? released : column.title)}">Name</a></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr th:each="group : ${groups}">
+        <td class="name"><a th:href="${group.address}" th:text="${group.name}">Moss Hollow</a> <span class="more" th:if="${group.note != null}" th:text="${group.note}">moss1</span></td>
+        <td class="number" th:text="${group.released == null ? '–' : group.released}">2030-06-14</td>
+        <td class="number"><span th:text="${format.number(group.counts.cards)}">112</span> <span class="more" th:if="${withSets}" th:text="${format.count(group.counts.sets, 'set')}">1 set</span></td>
+        <td class="number" th:replace="~{backoffice/parts :: part(${group.counts.found}, ${group.counts.printed}, true)}">98 of 102</td>
+        <td class="number" th:replace="~{backoffice/parts :: part(${group.counts.pictures}, ${group.counts.cards}, false)}">100</td>
+        <td class="number" th:replace="~{backoffice/parts :: part(${group.counts.prices}, ${group.counts.cards}, false)}">100</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<table><tr>
+<td th:fragment="part(part, whole, of)" class="number" th:classappend="${whole > 0 and part >= whole} ? 'all'">
+  <th:block th:if="${whole > 0}"><strong th:text="${format.share(part, whole)}">96%</strong> <span class="more" th:text="${format.number(part)} + (${of} ? ' of ' + ${format.number(whole)} : '')">98 of 102</span></th:block>
+  <th:block th:unless="${whole > 0}">–</th:block>
+</td>
+</tr></table>
+
+<!--/* The versions of a card and what they cost. */-->
+<ul th:fragment="versions(card)" class="versions">
+  <li th:each="version : ${card.versions}"><span th:text="${version.version}">normal</span>
+    <span class="prices"><th:block th:each="price : ${version.prices}" th:if="${price.text != null}"><span th:text="${price.text}">1.20 EUR</span> <span class="more" th:if="${price.stopped}" th:text="'from ' + ${format.day(price.day)}">from 3 June 2030</span></th:block><span class="more" th:if="${version.priceless}">No price</span></span>
+  </li>
+</ul>
+
+<!--/* The cards of a set, or those that were found. */-->
+<div th:fragment="cards(cards, withSet)" class="table" tabindex="0">
+  <table class="cards">
+    <thead>
+      <tr><th>Picture</th><th>Number</th><th>Name</th><th>Versions and prices</th></tr>
+    </thead>
+    <tbody>
+      <tr th:each="card : ${cards}">
+        <td class="picture"><a th:href="${card.address}" tabindex="-1" aria-hidden="true"><img th:if="${card.picture != null}" th:src="${card.picture}" alt="" width="60" height="84" loading="lazy"><span class="nothing" th:if="${card.picture == null}">None</span></a></td>
+        <td th:text="${card.number}">004</td>
+        <td class="name"><a th:href="${card.address}" th:text="${card.name}">Pebblit</a> <strong class="gone" th:if="${card.removed}">Removed</strong>
+          <span class="more" th:if="${withSet}" th:text="${card.setName} + ' · ' + ${format.language(card.language)}">Moss Hollow · English</span></td>
+        <td><ul th:replace="~{backoffice/parts :: versions(${card})}"></ul></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

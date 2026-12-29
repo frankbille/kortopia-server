@@ -10,6 +10,7 @@ import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.web.notFound
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import org.springframework.stereotype.Component
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
@@ -18,8 +19,33 @@ import tools.jackson.databind.ObjectMapper
 
 data class ImageLine(val card: String, val size: String, val sha256: String, val derived: Boolean)
 
+/** Sends a picture to somebody who may see it: whoever calls this has made sure of that. */
+@Component
+internal class ImageSender(private val db: Database, private val store: ImageStore) {
+    /** @param v the version in the address, and [scope] who may keep the answer: `public` or `private` */
+    fun send(card: String, size: String, v: String?, scope: String, removedToo: Boolean, request: HttpServletRequest, response: HttpServletResponse) {
+        val (sha256, contentType, bytes) = db.jdbc.query(
+            "SELECT i.sha256, i.content_type, i.bytes FROM card_image i JOIN card c ON c.id = i.card_id WHERE i.card_id = ? AND i.size = ?" +
+                if (removedToo) "" else " AND c.removed = FALSE",
+            { rs, _ -> Triple(rs.getString(1), rs.getString(2), rs.getLong(3)) },
+            card, size.takeIf { it == "small" || it == "large" }.orEmpty(),
+        ).firstOrNull() ?: throw noPicture()
+        // The address with the current version never gets another picture.
+        val caching = if (v == imageVersion(sha256)) "$scope, max-age=31536000, immutable" else "$scope, no-cache"
+        if (alreadyHas(request, response, "\"$sha256\"", caching)) return
+        val file = store.open(sha256) ?: throw noPicture()
+        file.use {
+            response.contentType = contentType
+            response.setContentLengthLong(bytes)
+            it.transferTo(response.outputStream)
+        }
+    }
+
+    private fun noPicture() = notFound("There is no such picture")
+}
+
 @RestController
-internal class ImagesApi(private val db: Database, private val store: ImageStore, private val json: ObjectMapper, settings: Settings) {
+internal class ImagesApi(private val db: Database, private val store: ImageStore, private val json: ObjectMapper, private val images: ImageSender, settings: Settings) {
     private val scope = if (settings.publicCatalog) "public" else "private"
 
     @GetMapping("/api/v1/images/{language}/{card}/{size}")
@@ -31,21 +57,7 @@ internal class ImagesApi(private val db: Database, private val store: ImageStore
         request: HttpServletRequest,
         response: HttpServletResponse,
     ) {
-        val (sha256, contentType, bytes) = db.jdbc.query(
-            "SELECT i.sha256, i.content_type, i.bytes FROM card_image i JOIN card c ON c.id = i.card_id " +
-                "WHERE i.card_id = ? AND i.size = ? AND c.removed = FALSE",
-            { rs, _ -> Triple(rs.getString(1), rs.getString(2), rs.getLong(3)) },
-            id(language, card, "picture"), size.takeIf { it == "small" || it == "large" }.orEmpty(),
-        ).firstOrNull() ?: throw noPicture()
-        // The address with the current version never gets another picture.
-        val caching = if (v == imageVersion(sha256)) "$scope, max-age=31536000, immutable" else "$scope, no-cache"
-        if (alreadyHas(request, response, "\"$sha256\"", caching)) return
-        val file = store.open(sha256) ?: throw noPicture()
-        file.use {
-            response.contentType = contentType
-            response.setContentLengthLong(bytes)
-            it.transferTo(response.outputStream)
-        }
+        images.send(id(language, card, "picture"), size, v, scope, removedToo = false, request, response)
     }
 
     @GetMapping("/api/v1/ingest/images")
@@ -65,6 +77,4 @@ internal class ImagesApi(private val db: Database, private val store: ImageStore
             size = last.size
         } while (page.size == 5000)
     }
-
-    private fun noPicture() = notFound("There is no such picture")
 }
