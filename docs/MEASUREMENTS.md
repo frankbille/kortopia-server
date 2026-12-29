@@ -63,13 +63,33 @@ What it means:
 
 ## The backoffice
 
-| Page | The first time | Median of 30 |
-|---|---|---|
-| Overview, PostgreSQL | 179 ms | 23 ms |
-| Overview, SQLite | 256 ms | 46 ms |
+| Page | PostgreSQL | SQLite | The first time, PostgreSQL | Sent, compressed |
+|---|---|---|---|---|
+| Overview | 53 ms | 61 ms | 89 ms | 1 KB |
+| Cards: all languages | 116 ms | 88 ms | 125 ms | 1 KB |
+| A language | 89 ms | 70 ms | 150 ms | 8 KB |
+| A language, least complete first | 83 ms | 65 ms | 88 ms | 7 KB |
+| A set | 8 ms | 6 ms | 58 ms | 3 KB |
+| A card | 4 ms | 3 ms | 31 ms | 1 KB |
+| Search for part of a name that thousands of cards have | 132 ms | 107 ms | 148 ms | 4 KB |
+| Search that finds nothing | 127 ms | 102 ms | 127 ms | 864 B |
+| Missing | 120 ms | 88 ms | 133 ms | 1 KB |
+| Cards without a picture | 119 ms | 89 ms | 188 ms | 2 KB |
+| Cards without a price | 194 ms | 128 ms | 200 ms | 3 KB |
+| All 15,000 cards without a price, the last page | 178 ms | 132 ms | 180 ms | 2 KB |
+| Sets where no card has a price | 110 ms | 82 ms | 113 ms | 888 B |
+| Sets without cards | 110 ms | 82 ms | 113 ms | 1 KB |
+| Removed cards | 126 ms | 94 ms | 131 ms | 2 KB |
+| All 15,000 cards without a price as CSV | 803 ms | 548 ms | | 1,425 KB |
 
-29 December 2026. PostgreSQL with `scripts/measure.py`, as at the top. SQLite with more in it, 45,000 cards with pictures and 16.1 million rows of prices, and the program started directly on the same Mac with the memory setting of the image.
-So the two can't be compared. `scripts/measure.py` has a list to add new pages to. The server used 307 MB after everything, as before the backoffice.
+29 December 2026, the median of 30, with `scripts/measure.py` as at the top and more in the database: 47,000 cards in three languages, 475 sets, 14.6 million rows of prices, and pictures for 29,000 cards (only what the database knows of them).
+`scripts/measure.py` has a list to add new pages to.
+
+- **What costs is counting through all cards and their latest prices**, not the history of prices. A set or a card doesn't need that.
+- A price that is empty now is looked up in the history. With 5,000 cards that got an empty price every day for a year and never had one, which the program that fetches prices doesn't send, that part of the counting took 0.2 instead of 0.05 second.
+- The app doesn't notice on PostgreSQL: a sync still takes 2 to 3 ms while four people ask for pages all the time. **On SQLite it does**: 0.2 second instead of 2 ms, as the counting then uses the server's own two processors.
+- The first start with `card_index` took no longer than others. It was filled with 47,000 cards 1.1 seconds after the server began to answer. At later starts it takes about a second to compare them.
+- The server used 316 MB after all pages, and 317 MB before them.
 
 ## Asking the provider while the app is in use
 

@@ -191,6 +191,7 @@ pre { overflow-x: auto; padding: 1rem; background: var(--surface); border: 1px s
   .list .more { display: block; margin: 0; }
   table { font-size: .9rem; }
   th, td { padding: .5rem; white-space: normal; }
+  .less { display: none; }
   .card { grid-template-columns: minmax(0, 1fr); }
   .shown { max-width: 14rem; }
   .cards .picture { width: 3.5rem; }
