@@ -124,23 +124,6 @@ class ImageDeliveryAnswersTest {
     @Nested
     inner class KeptByTheCard {
 
-        private fun imagesOf(card: String): JsonNode =
-            phone.get("/cards/$card").expect(200).json.get("images")
-
-        private fun imagesInChanges(
-            cursor: String,
-            card: String,
-        ): JsonNode =
-            phone.get("/changes/cards?cursor=$cursor").expect(200).json.get("cards")
-                .single { it.get("id").asString() == card }
-                .get("images")
-
-        private fun line(
-            card: String,
-            name: String,
-        ): Map<String, Any> =
-            mapOf("id" to card, "set" to "en/moss1", "name" to name, "number" to "1")
-
         @Test
         fun `a changed card has the same pictures`() {
             val card = newCards("renamed", 1).single()
@@ -201,6 +184,23 @@ class ImageDeliveryAnswersTest {
             val version = images.get("large").asString()
             assertThat(phone.get("/images/$card/large?v=$version").expect(200).body).isEqualTo(old)
         }
+
+        private fun imagesOf(card: String): JsonNode =
+            phone.get("/cards/$card").expect(200).json.get("images")
+
+        private fun imagesInChanges(
+            cursor: String,
+            card: String,
+        ): JsonNode =
+            phone.get("/changes/cards?cursor=$cursor").expect(200).json.get("cards")
+                .single { it.get("id").asString() == card }
+                .get("images")
+
+        private fun line(
+            card: String,
+            name: String,
+        ): Map<String, Any> =
+            mapOf("id" to card, "set" to "en/moss1", "name" to name, "number" to "1")
     }
 
     @Nested
