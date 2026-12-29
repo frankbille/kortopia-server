@@ -3,7 +3,7 @@
 <body>
 <main>
   <nav class="path" aria-label="Where this is"><a th:href="${to.KEYS}">Sync keys</a></nav>
-  <h1 th:text="'Withdraw ' + ${key.name} + '?'">Withdraw nightly sync?</h1>
+  <h1 th:text="'Withdraw the key “' + ${key.name} + '”?'">Withdraw the key “nightly sync”?</h1>
   <div class="notice">
     <h2><span class="icon" aria-hidden="true">!</span> This can't be undone</h2>
     <p>The program that uses this key can deliver nothing more, until it gets a new one. What it has delivered stays.</p>

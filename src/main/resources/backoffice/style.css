@@ -250,7 +250,7 @@ td form { margin: 0; }
 }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .facts { margin-top: 1rem; }
-.tiles dd.words { font-size: 1.1rem; line-height: 2.1rem; }
+.tiles dd.words { font-size: 1.1rem; line-height: 1.4; padding-top: .3rem; }
 .pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; margin-top: 1rem; }
 .key { display: block; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); font-size: 1.1rem; overflow-wrap: anywhere; user-select: all; }
 .ok + *, .notice + .list { margin-top: 1rem; }

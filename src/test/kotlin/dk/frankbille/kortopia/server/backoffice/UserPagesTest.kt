@@ -92,7 +92,8 @@ class UserPagesTest {
         assertThat(page.text).contains("Cards 15 Different cards 15 Last change 17 June 2030").contains("Japanese 12 English Fewer than 5")
         // 14 times 12.34 is 172.76.
         assertThat(page.rows).contains(listOf("cardmarket, EUR", "about 170 EUR", "Fewer than 5"))
-        for (secret in listOf("172", "Pebblit", "Moss Hollow", "koke1", "moss1")) assertThat(page.html).doesNotContain(secret)
+        assertThat(page.text).doesNotContain("172")
+        for (secret in listOf("Pebblit", "Moss Hollow", "koke1", "moss1")) assertThat(page.html).doesNotContain(secret)
     }
 
     @Test

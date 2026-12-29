@@ -4,6 +4,7 @@ import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.db.Feeds
 import dk.frankbille.kortopia.server.users.Deliverer
+import dk.frankbille.kortopia.server.web.remembered
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
@@ -212,7 +213,7 @@ private val strictJson: JsonMapper = JsonMapper.builder()
 fun <T : Any> ObjectNode.into(type: Class<T>): T = try {
     strictJson.treeToValue(this, type)
 } catch (e: UnrecognizedPropertyException) {
-    throw Refuse("invalid", "There is no field called '${e.propertyName.take(40)}'")
+    throw Refuse("invalid", "There is no field called '${remembered(e.propertyName, 40)}'")
 } catch (e: DatabindException) {
     val field = e.path.firstOrNull()?.propertyName
     throw Refuse("invalid", if (field == null) "The line doesn't follow the contract" else "'$field' doesn't have the right kind of value")

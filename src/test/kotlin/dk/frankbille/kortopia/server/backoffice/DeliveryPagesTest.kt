@@ -306,7 +306,7 @@ class DeliveryPagesTest {
     }
 
     @Test
-    fun `nothing secret is remembered of refused lines, and the answer is as before`() {
+    fun `nothing secret is remembered of refused lines, and the delivery gets its answer`() {
         val key = sync.key!!
         val email = "mira@example.org"
         fun field(name: String) = """{"id":"en/moss1-900","$name":1}"""
@@ -327,7 +327,7 @@ class DeliveryPagesTest {
         for (answer in listOf(notSaved, saved)) {
             assertThat(answer["refusedCount"].asInt()).isEqualTo(bad.size)
             assertThat(answer["refused"][0]["id"].asString()).isEqualTo("en/$key")
-            assertThat(answer["refused"][3]["detail"].asString()).isEqualTo("There is no field called '$email'")
+            assertThat(answer["refused"][3]["detail"].asString()).isEqualTo("There is no field called '(an email)'")
         }
         val kept = server.db.jdbc.queryForList("SELECT * FROM delivery") + server.db.jdbc.queryForList("SELECT * FROM delivery_refused")
         val texts = kept.flatMap { it.values }.filterIsInstance<String>()

@@ -6,7 +6,7 @@
   <p class="ok" role="status" th:if="${done != null}" th:text="${done}">The user is deleted.</p>
   <div class="table" tabindex="0">
     <table>
-      <thead><tr><th>Name</th><th>Is</th><th>Last active</th><th class="number">Devices</th></tr></thead>
+      <thead><tr><th>Name</th><th>Role</th><th>Last active</th><th class="number">Devices</th></tr></thead>
       <tbody>
         <tr th:each="person : ${people}">
           <td class="title"><a th:href="${to.user(person.id)}" th:text="${person.name}">mira</a> <strong class="gone" th:if="${person.disabled}">Turned off</strong></td>

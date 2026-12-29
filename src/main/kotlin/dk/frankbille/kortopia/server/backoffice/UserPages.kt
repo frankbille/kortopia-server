@@ -69,7 +69,7 @@ class UserPages(
     fun one(@PathVariable id: String, @RequestParam done: String?, @AuthenticationPrincipal me: Administrator, model: Model): String {
         val user = about(id, me, model)
         val identities = users.identities(id).map { it.provider }.distinct().map { settings.providers[it]?.name?.ifBlank { null } ?: it }
-        model.addAttribute("ways", (listOfNotNull("a password".takeIf { user.passwordHash != null }) + identities).joinToString(" or ").ifEmpty { "Nothing yet" })
+        model.addAttribute("ways", (listOfNotNull("a password".takeIf { user.passwordHash != null }) + identities).joinToString(" or ").ifEmpty { "nothing yet" }.replaceFirstChar(Char::uppercase))
         model.addAttribute("createdAt", user.createdAt)
         model.addAttribute("devices", sessions.usable(id).map { Device(it.id, remembered(it.device, 100), it.signedInAt, it.lastUsedAt) })
         model.addAttribute("done", Said.of(done))

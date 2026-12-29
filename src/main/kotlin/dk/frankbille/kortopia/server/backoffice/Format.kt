@@ -67,7 +67,7 @@ object Format {
         millis < 1000 -> "$millis ms"
         millis < 59_950 -> String.format(Locale.ENGLISH, "%.1f seconds", millis / 1000.0)
         millis < 3_570_000 -> count((millis + 30_000) / 60_000, "minute")
-        else -> "${count(millis / 3_600_000, "hour")} ${count(millis / 60_000 % 60, "minute")}"
+        else -> ((millis + 30_000) / 60_000).let { "${count(it / 60, "hour")} ${count(it % 60, "minute")}" }
     }
 
     /** With a sign, for a change. */

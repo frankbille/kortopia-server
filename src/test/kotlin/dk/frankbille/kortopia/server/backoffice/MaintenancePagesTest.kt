@@ -45,7 +45,7 @@ class MaintenancePagesTest {
 
         val id = server.db.jdbc.queryForObject("SELECT id FROM sync_key", String::class.java)!!
         val ask = browser.get("$keys/$id/withdraw")
-        assertThat(ask.text).contains("Withdraw nightly sync?").contains("This can't be undone")
+        assertThat(ask.text).contains("Withdraw the key “nightly sync”?").contains("This can't be undone")
         assertThat(browser.submit(ask, "$keys/$id/withdraw").location).isEqualTo("$keys?done=withdrawn")
         assertThat(browser.submit(ask, "$keys/$id/withdraw").status).isEqualTo(404)
         assertThat(browser.get(keys).text).contains("There are no keys")
