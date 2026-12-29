@@ -340,15 +340,15 @@ try:
     days, seconds, size, cursor = all_values(admin, cursor)
     report("Daily sync: the value, when nothing changed", seconds, size, f"{len(days):,} days")
     deliver("The same day again", path + day(0), prices())
-    old = [call("POST", path + day(-DAYS - 1 - n), prices(), sync) for n in range(1, 6)]
-    assert all(answer["refusedCount"] == 0 and answer["added"] for answer, *_ in old), old
-    report("Import of 5 old days, one after the other", sum(seconds for _, seconds, *_ in old) / 5, old[0][3], "each, on average")
     changed = all_changes("prices", admin, first_prices[3])
     report("Daily sync: prices", changed[1], changed[2], f"{changed[0]:,} changed")
     nothing = all_changes("cards", admin, first_cards[3])
     report("Daily sync: cards, when nothing changed", nothing[1], nothing[2])
     _, seconds, size, _ = call("POST", "/portfolio/sync", {"changes": [], "cursor": mine["cursor"]}, admin)
     report("Daily sync: portfolio, when nothing changed", seconds, size)
+    old = [call("POST", path + day(-DAYS - 1 - n), prices(), sync) for n in range(1, 6)]
+    assert all(answer["refusedCount"] == 0 and answer["added"] for answer, *_ in old), old
+    report("Import of 5 old days, one after the other", sum(seconds for _, seconds, *_ in old) / 5, old[0][3], "each, on average")
     times = sorted(call("GET", f"/sets/en/gen{n}", key=admin)[1:3] for n in range(100))
     report("A full set of 100 cards (median of 100)", times[50][0], times[50][1])
     times = sorted(call("GET", f"/cards/en/gen{n}-001/prices/history", key=admin)[1:3] for n in range(100))
