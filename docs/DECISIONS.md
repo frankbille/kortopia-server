@@ -14,6 +14,7 @@ in the same pull request.
 | Images | A folder on a volume | Simple, and easy to back up. The code has one small place to change for S3 later |
 | Old prices | One row per card, version, source and day | About 1 GB a year, and 2 GB with all languages and two sources. Simple beats clever |
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
+| Exchange rates | The server fetches the European Central Bank's, once a day | Free and without a key, and a server has them without another program |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
 | Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
 
@@ -172,6 +173,44 @@ A row is small, because card, version, source and currency are in a list of thei
 - **A database for time series, or dividing the table up**: more to look after, and not needed for this size. Days older than some years can be
   thinned to one a week later, if it is ever needed.
 - **Cardmarket's averages for 1, 7 and 30 days aren't stored.** They can be worked out from the days, and they change every day.
+
+## Exchange rates
+
+Looked up on 29 December 2026. The rates are the [euro reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) of the European Central Bank.
+
+**The server fetches them itself.** The other way was that kortopia-sync delivers them, as it does with prices.
+
+| | The server fetches (chosen) | kortopia-sync delivers |
+|---|---|---|
+| Who has rates | Every server | Only one with a sync |
+| When | When the bank has published, in the afternoon | The sync runs at 7 in the morning, so it would need one more job |
+| What has to be built | One small package | An address for delivering, checks on both sides, and a change in two repos that have to agree |
+| What talks to the internet | The server, to one address that is written in the code | Only the sync, as today |
+
+The last line is what speaks for the sync, and the reason for it to be a setting. What a source's data means otherwise belongs in the sync. But that is about which price belongs to which card, which takes many rules that change.
+Here there is one file with a number for each currency. If it should move some day, `RateFetcher` is the only part to replace.
+
+**What the bank allows, and when it publishes**
+
+- "Users of this website may make free use of the information obtained directly from it", if it is accurate and the bank is named as the source ([terms](https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html)).
+  If it is ever sold, buyers must be told that it is free there. So the answers say `source`, and the app has to show it.
+- The rates are "for information purposes only", and using them for transactions is "strongly discouraged". Showing what a card is worth is information.
+- No key and no account. The pages say nothing about how often one may ask, except that `robots.txt` has 5 seconds between two requests. We ask about once a day.
+- New rates come "at around 16:00 CET every working day", except when the banks' payment system is closed: 1 January, Good Friday, Easter Monday, 1 May, 25 and 26 December. The files since 2010 fit that on every day.
+- A rate can be corrected until the next working day's is published, and "under no circumstances" after that ([framework, section 6](https://www.ecb.europa.eu/stats/pdf/exchange/Frameworkfortheeuroforeignexchangereferencerates.en.pdf)).
+
+**What is chosen**
+
+- **It is on unless turned off** (`KORTOPIA_EXCHANGE_RATES`). It sends nothing but an ordinary request, so the bank sees the server's IP address, and that it is a Java program.
+- **Always the file with 90 days** (68 KB), not the one with only the newest (1.5 KB). It fills holes and brings corrections without any code for it, and a new server has some months at once.
+- **All currencies in the file are kept.** They come along anyway, and the app may offer more than three.
+- **More than 10% in a day is strange, and so is a missing currency.** Such a day isn't refused for good, as both happen: 13 currencies have ended since 1999, and some have fallen that much, such as the Turkish lira. It waits for the next
+  day to say the same, and until then the last rates stay. Without kroner or dollars a day is never used. Tried on all 7,166 days since 1999: 4 were left out, and on 32 evenings the rates were a day behind. The krone never moved more than 0.2% in a day.
+- **They are read like prices**: signed in, or by everybody with `KORTOPIA_PUBLIC_CATALOG`.
+- **An address of its own for each day's rates**, without a cursor. Only the newest day can change, so "from the newest I have" is enough to ask for.
+
+Turned down: **the server converting prices** (they would no longer be what the source said, and the app couldn't change currency offline).
+Other sources weren't looked into, as this one has what is needed.
 
 ## The portfolio
 

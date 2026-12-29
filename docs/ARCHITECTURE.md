@@ -6,6 +6,7 @@ Kotlin, Spring Boot and plain SQL. One program, one database (PostgreSQL, or SQL
 kortopia-sync (another repo) --- sync key ---> /ingest   \
                                                            >  database + pictures
 the app ---------------- a person's key ---> everything else /
+the European Central Bank <--- once a day --- exchange rates
 ```
 
 | Package (`dk.frankbille.kortopia.server`) | What is in it |
@@ -14,6 +15,7 @@ the app ---------------- a person's key ---> everything else /
 | `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
 | `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
 | `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
+| `rates` | Exchange rates: `RateFetcher` gets them, `judge` says which to believe, `RatesApi` gives them out |
 | `db` | The connection, and `Feeds`: how changes get their numbers |
 | `web` | Errors, limits on size, the log of requests, caching |
 | the package itself | `Settings`, `Passwords`, `Housekeeping` |
@@ -57,6 +59,18 @@ itself needs to search by has a column. The order of fields in the text must sta
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
 
+## Exchange rates
+
+`exchange_rate` has a row for each day, with the rates as the app gets them. Why it is like this is in [DECISIONS.md](DECISIONS.md#exchange-rates).
+
+- **`RateFetcher` looks at the clock every 10 minutes, and asks only when a new day should be there**: after 16:15 in Frankfurt on a day the banks are open. If it isn't, it asks again after 1, 2, 4, 8 and then every 12 hours. So it is
+  mostly one request a day, and none on a weekend.
+- **The file has the last 90 days.** So the days when the server was off are filled in, and a day that the bank corrected comes again. After more than 90 days off, some days stay empty.
+- **`judge` is where strange answers stop.** The bank never changes a day once the next one is out. So only the newest day we have can be replaced, and a file that disagrees about an older one isn't used.
+  A day where a currency is missing, or a rate has moved more than 10%, waits until the next day says the same.
+- The rates touch nothing else. No price, value or portfolio is changed by them, and nobody waits for them.
+- `source` and `base` are the same for all rows, so they are in the code (`RatesApi`) and not in the table.
+
 ## Room for what is coming
 
 - **Japanese and Chinese cards**: the language is in every id and row, and sets and cards have `names` for other languages. Nothing is known about any source; references are only stored.
@@ -92,7 +106,7 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 | `scripts/measure.py postgres ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data, or with `sqlite` |
 
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
-written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`).
+written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`). **No test uses the internet**: fetching exchange rates is turned off for all of them in `src/test/resources/config`, and those that are about it have a source of their own (`FakeBank`).
 
 GitHub (`.github/workflows/build.yml`) runs all tests on both databases, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
 images that were tried are then published. Pull requests do everything but publish.
@@ -111,5 +125,7 @@ the next one starts, so they can't overtake each other, and an old run that is s
 - **Settings as environment variables**: a dash becomes an underscore, except in what comes after a provider's name, which has none: `KORTOPIA_OIDC_MAIN_CLIENTID`.
 - A card id can have a `%` in it, so `%25` in an address is allowed. An id must never be part of a file's name.
 - A migration that has been released is never edited. Add a new one, with SQL for both databases.
+- **Two pull requests that are open at the same time need different numbers for their migrations**, and may be merged in any order. So Flyway also runs one with a lower number than the last (`out-of-order`), and a migration
+  may only need those that are on `main` already.
 - Kotlin's version follows Spring Boot's.
 - Spring Boot's own user with a password in the log is turned off in `Application`. Keep it so.
