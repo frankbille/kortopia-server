@@ -7,14 +7,14 @@ import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.provider.FakeProvider
 import dk.frankbille.kortopia.server.user.UserService
 import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
-import java.time.Duration
-import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
+import java.time.Duration
+import java.time.Instant
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class BackofficeSignInTest {
@@ -24,10 +24,15 @@ class BackofficeSignInTest {
     @BeforeAll
     fun start() {
         provider = FakeProvider()
-        server = Server(
-            "--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=${provider.issuer}", "--kortopia.oidc.home.client-id=${FakeProvider.CLIENT}",
-            "--kortopia.oidc.home.name=Home", "--kortopia.oidc.home.users-group=users", "--kortopia.oidc.home.admins-group=admins",
-        )
+        server =
+            Server(
+                "--kortopia.public-url=http://localhost:1",
+                "--kortopia.oidc.home.issuer=${provider.issuer}",
+                "--kortopia.oidc.home.client-id=${FakeProvider.CLIENT}",
+                "--kortopia.oidc.home.name=Home",
+                "--kortopia.oidc.home.users-group=users",
+                "--kortopia.oidc.home.admins-group=admins",
+            )
     }
 
     @AfterAll
@@ -84,7 +89,9 @@ class BackofficeSignInTest {
             groups(*names)
             val browser = Browser(server)
             val back = browser.signIn(provider)
-            assertThat(back.location).describedAs(names.joinToString()).isEqualTo("/backoffice/sign-in?problem=not-administrator")
+            assertThat(
+                back.location,
+            ).describedAs(names.joinToString()).isEqualTo("/backoffice/sign-in?problem=not-administrator")
             assertThat(browser.cookies).isEmpty()
             assertThat(browser.get(back.location!!).text).contains("You don't have access to the backoffice")
         }
@@ -94,7 +101,9 @@ class BackofficeSignInTest {
     fun `without a word about groups nobody gets in`() {
         for (claim in listOf(null, 7, mapOf("admins" to true))) {
             provider.claims = mapOf("sub" to "person-1", "groups" to claim)
-            assertThat(Browser(server).signIn(provider).location).describedAs("$claim").isEqualTo("/backoffice/sign-in?problem=no-groups")
+            assertThat(
+                Browser(server).signIn(provider).location,
+            ).describedAs("$claim").isEqualTo("/backoffice/sign-in?problem=no-groups")
         }
     }
 
@@ -129,7 +138,11 @@ class BackofficeSignInTest {
         val browser = signedIn()
         val users = server.bean<UserService>()
         val mira = server.createUser("mira")
-        server.db.jdbc.update("INSERT INTO identity (id, user_id, issuer, subject, provider, created_at) VALUES ('i', ?, ?, 'person-1', 'home', 0)", mira.id, provider.issuer)
+        server.db.jdbc.update(
+            "INSERT INTO identity (id, user_id, issuer, subject, provider, created_at) VALUES ('i', ?, ?, 'person-1', 'home', 0)",
+            mira.id,
+            provider.issuer,
+        )
         assertThat(browser.isIn()).isTrue()
         server.changeUser(mira.id, ChangeUserInput(disabled = true))
         assertThat(browser.isIn()).isFalse()
@@ -138,7 +151,13 @@ class BackofficeSignInTest {
     @Test
     fun `the app's key doesn't open the backoffice, and the backoffice's key is no use for the API`() {
         val backoffice = signedIn().cookies.getValue("kortopia-backoffice")
-        for (key in listOf(server.admin().key!!, server.sync().key!!, Keys.create(Keys.BACKOFFICE_PREFIX), "", "x".repeat(5000))) {
+        for (key in listOf(
+            server.admin().key!!,
+            server.sync().key!!,
+            Keys.create(Keys.BACKOFFICE_PREFIX),
+            "",
+            "x".repeat(5000),
+        )) {
             val browser = Browser(server)
             assertThat(browser.get("/backoffice", "Authorization" to "Bearer $key").status).isEqualTo(303)
             browser.cookies["kortopia-backoffice"] = key
@@ -147,7 +166,9 @@ class BackofficeSignInTest {
         assertThat(Browser(server).get("/backoffice", "Authorization" to "Bearer $backoffice").status).isEqualTo(303)
         for (path in listOf("/me", "/admin/users", "/sets", "/ingest/cards", "/changes/cards")) {
             assertThat(Client(server, backoffice).get(path).status).describedAs(path).isEqualTo(401)
-            assertThat(server.anonymous().get(path, "Cookie" to "kortopia-backoffice=$backoffice").status).describedAs(path).isEqualTo(401)
+            assertThat(
+                server.anonymous().get(path, "Cookie" to "kortopia-backoffice=$backoffice").status,
+            ).describedAs(path).isEqualTo(401)
         }
     }
 
@@ -168,12 +189,18 @@ class BackofficeSignInTest {
     @Test
     fun `another site can't begin a sign-in`() {
         for (site in listOf("cross-site", "same-site")) {
-            assertThat(Browser(server).get("/backoffice/sign-in/home", "Sec-Fetch-Site" to site).location).isEqualTo("/backoffice/sign-in")
+            assertThat(
+                Browser(server).get("/backoffice/sign-in/home", "Sec-Fetch-Site" to site).location,
+            ).isEqualTo("/backoffice/sign-in")
         }
         assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM oidc_attempt", Int::class.java)).isZero()
         // The app's own way in can be opened from everywhere, but it has a limit of its own.
-        repeat(61) { server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash("x")}&state=${"s".repeat(16)}") }
-        assertThat(Browser(server).get("/backoffice/sign-in/home", "Sec-Fetch-Site" to "same-origin").location).startsWith(provider.issuer)
+        repeat(
+            61,
+        ) { server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash("x")}&state=${"s".repeat(16)}") }
+        assertThat(
+            Browser(server).get("/backoffice/sign-in/home", "Sec-Fetch-Site" to "same-origin").location,
+        ).startsWith(provider.issuer)
     }
 
     @Test
@@ -198,42 +225,76 @@ class BackofficeSignInTest {
     fun `what was begun for the app can't be finished as the backoffice, nor the other way`() {
         groups("users", "admins")
         // Begun for the app. The browser has cookies from both, and tries the app's as the backoffice's.
-        val start = server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash("v".repeat(43))}&state=${"s".repeat(16)}")
-        val cookie = start.headers.firstValue("Set-Cookie").get().substringBefore(';').substringAfter('=')
+        val start =
+            server.anonymous().get(
+                "/auth/oidc/home/start?challenge=${Keys.hash("v".repeat(43))}&state=${"s".repeat(16)}",
+            )
+        val cookie =
+            start.headers
+                .firstValue("Set-Cookie")
+                .get()
+                .substringBefore(';')
+                .substringAfter('=')
         val answer = provider.approve(start.headers.firstValue("Location").get())
         val swapped = Browser(server).also { it.cookies["kortopia-backoffice-sign-in"] = cookie }
         assertThat(swapped.back(answer).location).isEqualTo("/backoffice/sign-in?problem=again")
-        val right = Browser(server).also { it.cookies["kortopia-sign-in"] = cookie; it.cookies["kortopia-backoffice-sign-in"] = cookie }
+        val right =
+            Browser(server).also {
+                it.cookies["kortopia-sign-in"] = cookie
+                it.cookies["kortopia-backoffice-sign-in"] =
+                    cookie
+            }
         assertThat(right.back(answer).location).startsWith("dk.frankbille.kortopia:/signed-in?code=")
         assertThat(right.cookies).doesNotContainKey("kortopia-backoffice")
 
         // Begun for the backoffice.
         val browser = Browser(server)
         val forBackoffice = provider.approve(browser.get("/backoffice/sign-in/home").location!!)
-        val asApp = Browser(server).also { it.cookies["kortopia-sign-in"] = browser.cookies.getValue("kortopia-backoffice-sign-in") }
+        val asApp =
+            Browser(server).also {
+                it.cookies["kortopia-sign-in"] =
+                    browser.cookies.getValue("kortopia-backoffice-sign-in")
+            }
         assertThat(asApp.back(forBackoffice).status).isEqualTo(400)
         val state = forBackoffice.getValue("state")
-        for (code in listOf(state, FakeProvider.CODE, "")) assertThat(finish(code, "v".repeat(43)).status).isEqualTo(400)
+        for (code in listOf(
+            state,
+            FakeProvider.CODE,
+            "",
+        )) {
+            assertThat(finish(code, "v".repeat(43)).status).isEqualTo(400)
+        }
         assertThat(browser.back(forBackoffice).location).isEqualTo("/backoffice")
     }
 
-    private fun finish(code: String, verifier: String): Answer =
-        server.anonymous().post("/auth/oidc/finish", mapOf("code" to code, "verifier" to verifier, "device" to "iPhone"))
+    private fun finish(
+        code: String,
+        verifier: String,
+    ): Answer =
+        server.anonymous().post(
+            "/auth/oidc/finish",
+            mapOf("code" to code, "verifier" to verifier, "device" to "iPhone"),
+        )
 
     @Test
     fun `the way on is never chosen by the address`() {
         val evil = "https://evil.example.org"
         val browser = Browser(server)
         val start = browser.get("/backoffice/sign-in/home?next=$evil&redirect_uri=$evil&return=$evil")
-        assertThat(FakeProvider.parse(start.location!!.substringAfter('?'))["redirect_uri"]).isEqualTo("http://localhost:1/api/v1/auth/oidc/home/callback")
-        assertThat(browser.back(provider.approve(start.location!!) + mapOf("next" to evil, "redirect" to evil)).location).isEqualTo("/backoffice")
+        assertThat(
+            FakeProvider.parse(start.location!!.substringAfter('?'))["redirect_uri"],
+        ).isEqualTo("http://localhost:1/api/v1/auth/oidc/home/callback")
+        assertThat(
+            browser.back(provider.approve(start.location!!) + mapOf("next" to evil, "redirect" to evil)).location,
+        ).isEqualTo("/backoffice")
         val page = Browser(server).get("/backoffice/sign-in?problem=%3Cb%3E$evil&next=$evil")
         assertThat(page.html).doesNotContain("evil").doesNotContain("<b>")
     }
 
     @Test
     fun `a name from the provider is only text`() {
-        provider.claims = mapOf("sub" to "person-1", "groups" to listOf("admins"), "preferred_username" to "<b>\${7*7}</b>")
+        provider.claims =
+            mapOf("sub" to "person-1", "groups" to listOf("admins"), "preferred_username" to "<b>\${7*7}</b>")
         assertThat(signedIn().get("/backoffice").html).contains("&lt;b&gt;\${7*7}&lt;/b&gt;")
     }
 
@@ -241,13 +302,17 @@ class BackofficeSignInTest {
     fun `cancelling and mistakes lead back to the sign-in page`() {
         val browser = Browser(server)
         val state = provider.approve(browser.get("/backoffice/sign-in/home").location!!).getValue("state")
-        assertThat(browser.back(mapOf("state" to state, "error" to "access_denied")).location).isEqualTo("/backoffice/sign-in?problem=cancelled")
+        assertThat(
+            browser.back(mapOf("state" to state, "error" to "access_denied")).location,
+        ).isEqualTo("/backoffice/sign-in?problem=cancelled")
         provider.changed = { it.audience("another-app") }
         assertThat(Browser(server).signIn(provider).location).isEqualTo("/backoffice/sign-in?problem=failed")
         provider.changed = {}
         val other = Browser(server)
         val answer = provider.approve(other.get("/backoffice/sign-in/home").location!!)
-        assertThat(other.back(answer + ("iss" to "https://evil.example.org")).location).isEqualTo("/backoffice/sign-in?problem=failed")
+        assertThat(
+            other.back(answer + ("iss" to "https://evil.example.org")).location,
+        ).isEqualTo("/backoffice/sign-in?problem=failed")
     }
 
     @Test
@@ -263,23 +328,36 @@ class BackofficeSignInTest {
     @Test
     fun `keys are only stored as checksums`() {
         val key = signedIn().cookies.getValue("kortopia-backoffice")
-        val stored = server.db.jdbc.queryForList("SELECT * FROM backoffice_session").toString()
-        assertThat(stored).doesNotContain(key).doesNotContain(key.removePrefix(Keys.BACKOFFICE_PREFIX)).contains(Keys.hash(key))
+        val stored =
+            server.db.jdbc
+                .queryForList("SELECT * FROM backoffice_session")
+                .toString()
+        assertThat(
+            stored,
+        ).doesNotContain(key).doesNotContain(key.removePrefix(Keys.BACKOFFICE_PREFIX)).contains(Keys.hash(key))
     }
 
     @Test
     fun `over https the cookies can't be set or read by another site on the domain`() {
         Server(
-            "--kortopia.public-url=https://cards.example.org", "--kortopia.oidc.home.issuer=${provider.issuer}", "--kortopia.oidc.home.client-id=${FakeProvider.CLIENT}",
+            "--kortopia.public-url=https://cards.example.org",
+            "--kortopia.oidc.home.issuer=${provider.issuer}",
+            "--kortopia.oidc.home.client-id=${FakeProvider.CLIENT}",
             "--kortopia.oidc.home.admins-group=admins",
         ).use { secure ->
             secure.clock.now = Instant.now()
             val browser = Browser(secure)
             val start = browser.get("/backoffice/sign-in/home")
-            assertThat(start.headers.firstValue("Set-Cookie").get()).startsWith("__Host-").contains("; Secure").contains("Path=/;").doesNotContain("Domain")
+            assertThat(
+                start.headers.firstValue("Set-Cookie").get(),
+            ).startsWith("__Host-").contains("; Secure").contains("Path=/;").doesNotContain("Domain")
             val back = browser.back(provider.approve(start.location!!))
             assertThat(back.location).isEqualTo("/backoffice")
-            assertThat(back.headers.allValues("Set-Cookie")).anyMatch { it.startsWith("__Host-kortopia-backoffice=kpb_") && "; Secure" in it && "Domain" !in it }
+            assertThat(back.headers.allValues("Set-Cookie")).anyMatch {
+                it.startsWith("__Host-kortopia-backoffice=kpb_") &&
+                    "; Secure" in it &&
+                    "Domain" !in it
+            }
             assertThat(browser.get("/backoffice").status).isEqualTo(200)
         }
     }
@@ -287,7 +365,12 @@ class BackofficeSignInTest {
     @Test
     fun `without a group for administrators there is no backoffice`() {
         val plain = Server.shared.also { it.reset() }
-        for (address in listOf("/backoffice", "/backoffice/sign-in", "/backoffice/sign-in/home", "/backoffice/style.css")) {
+        for (address in listOf(
+            "/backoffice",
+            "/backoffice/sign-in",
+            "/backoffice/sign-in/home",
+            "/backoffice/style.css",
+        )) {
             val answer = Browser(plain).get(address, "Authorization" to "Bearer ${plain.admin().key}")
             assertThat(answer.status).describedAs(address).isEqualTo(403)
             assertThat(answer.html).contains("not_allowed")

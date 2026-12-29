@@ -24,16 +24,16 @@ import dk.frankbille.kortopia.server.portfolio.recalculate
 import dk.frankbille.kortopia.server.portfolio.restore
 import dk.frankbille.kortopia.server.portfolio.time
 import dk.frankbille.kortopia.server.portfolio.withCards
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.TreeMap
 import java.util.concurrent.Executors
 import kotlin.random.Random
-import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.Test
 
 /** What the numbers of a day are. Today is 2030-06-15. */
 class PortfolioHistoryServiceTest {
@@ -55,9 +55,15 @@ class PortfolioHistoryServiceTest {
 
     private fun days() = news().june
 
-    private fun deliver(day: Int, vararg lines: Any) = sync.prices(june(day), *lines)
+    private fun deliver(
+        day: Int,
+        vararg lines: Any,
+    ) = sync.prices(june(day), *lines)
 
-    private fun one(amount: Long?, low: Long? = null) = price("en/moss-1", amount, low = low)
+    private fun one(
+        amount: Long?,
+        low: Long? = null,
+    ) = price("en/moss-1", amount, low = low)
 
     private fun two(amount: Long?) = price("en/moss-2", amount)
 
@@ -70,7 +76,13 @@ class PortfolioHistoryServiceTest {
             deliver(12, one(150), two(30))
             deliver(13, one(150), two(30))
             deliver(14, one(170), two(40))
-            phone.does(have(at(11)), have(at(11), card = 1), have(at(13), card = 2), have(at(14), card = 2), have(at(11), card = 3))
+            phone.does(
+                have(at(11)),
+                have(at(11), card = 1),
+                have(at(13), card = 2),
+                have(at(14), card = 2),
+                have(at(11), card = 3),
+            )
 
             assertThat(days()).containsExactlyInAnyOrderEntriesOf(
                 mapOf(
@@ -109,7 +121,12 @@ class PortfolioHistoryServiceTest {
             deliver(14, one(120))
 
             val corrected = news(cursor)
-            assertThat(corrected.june).containsExactlyInAnyOrderEntriesOf(mapOf(14 to Day(120, fromPrices = 20), 15 to Day(100, fromPrices = -20)))
+            assertThat(corrected.june).containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    14 to Day(120, fromPrices = 20),
+                    15 to Day(100, fromPrices = -20),
+                ),
+            )
             cursor = corrected.cursor
 
             deliver(14, one(120))
@@ -156,7 +173,10 @@ class PortfolioHistoryServiceTest {
 
             assertThat(days()).containsExactlyInAnyOrderEntriesOf(
                 mapOf(
-                    10 to first(100), 11 to Day(100, older = 1), 12 to Day(100, older = 1), 13 to Day(100, older = 1),
+                    10 to first(100),
+                    11 to Day(100, older = 1),
+                    12 to Day(100, older = 1),
+                    13 to Day(100, older = 1),
                     14 to Day(150, fromPrices = 50),
                 ),
             )
@@ -254,7 +274,9 @@ class PortfolioHistoryServiceTest {
 
             phone.does(have(at(12), card = 1))
 
-            assertThat(days()).containsExactlyInAnyOrderEntriesOf(mapOf(12 to first(100), 13 to Day(100), 14 to Day(100)))
+            assertThat(
+                days(),
+            ).containsExactlyInAnyOrderEntriesOf(mapOf(12 to first(100), 13 to Day(100), 14 to Day(100)))
         }
 
         @Test
@@ -269,7 +291,13 @@ class PortfolioHistoryServiceTest {
 
             phone.does(restore(add.copyId))
 
-            assertThat(days()).containsExactlyInAnyOrderEntriesOf(mapOf(12 to first(200, 2), 13 to Day(200, 2), 14 to Day(200, 2)))
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    12 to first(200, 2),
+                    13 to Day(200, 2),
+                    14 to Day(200, 2),
+                ),
+            )
         }
 
         @Test
@@ -278,7 +306,12 @@ class PortfolioHistoryServiceTest {
 
             phone.does(have(time("2030-06-14T21:59:59Z")), have(time("2030-06-14T22:00:00Z")))
 
-            assertThat(days()).containsExactlyInAnyOrderEntriesOf(mapOf(14 to first(100), 15 to Day(200, 2, fromCards = 100)))
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    14 to first(100),
+                    15 to Day(200, 2, fromCards = 100),
+                ),
+            )
         }
 
         @Test
@@ -288,7 +321,10 @@ class PortfolioHistoryServiceTest {
             phone.does(have(time("2030-01-10T22:59:59Z")), have(time("2030-01-10T23:00:00Z")))
 
             assertThat(news().byName).containsExactlyInAnyOrderEntriesOf(
-                mapOf("cardmarket EUR 2030-01-10" to first(100), "cardmarket EUR 2030-01-11" to Day(200, 2, fromCards = 100)),
+                mapOf(
+                    "cardmarket EUR 2030-01-10" to first(100),
+                    "cardmarket EUR 2030-01-11" to Day(200, 2, fromCards = 100),
+                ),
             )
         }
 
@@ -332,19 +368,35 @@ class PortfolioHistoryServiceTest {
         fun `an imported portfolio counts from when its cards were added`() {
             sync.daily(10, 11, 12, 13)
 
-            val answer = phone.client.post("/portfolio/import", mapOf("entries" to listOf(entry(quantity = 3) + ("addedAt" to at(11)))))
+            val answer =
+                phone.client.post(
+                    "/portfolio/import",
+                    mapOf("entries" to listOf(entry(quantity = 3) + ("addedAt" to at(11)))),
+                )
             assertThat(answer["added"].asInt()).isEqualTo(3)
 
-            assertThat(days()).containsExactlyInAnyOrderEntriesOf(mapOf(11 to first(300, 3), 12 to Day(300, 3), 13 to Day(300, 3)))
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    11 to first(300, 3),
+                    12 to Day(300, 3),
+                    13 to Day(300, 3),
+                ),
+            )
         }
     }
 
     @Nested
     inner class ChangedCopies {
 
-        private fun versions(vararg days: Int) = days.forEach {
-            sync.prices(june(it), price("en/moss-1", 100), price("en/moss-1", 300, version = "reverse"), price("en/moss-1", 700, version = "holo"))
-        }
+        private fun versions(vararg days: Int) =
+            days.forEach {
+                sync.prices(
+                    june(it),
+                    price("en/moss-1", 100),
+                    price("en/moss-1", 300, version = "reverse"),
+                    price("en/moss-1", 700, version = "holo"),
+                )
+            }
 
         private fun values() = days().toSortedMap().values.map { it.value }
 
@@ -379,8 +431,14 @@ class PortfolioHistoryServiceTest {
             val back = have(at(12))
             phone.does(there, back)
 
-            phone.does(altered(there.copyId, at(13, "08:00:00"), version = "reverse"), altered(back.copyId, at(13, "08:00:00"), version = "reverse"))
-            phone.does(altered(there.copyId, at(13, "09:00:00"), version = "holo"), altered(back.copyId, at(13, "09:00:00"), version = "normal"))
+            phone.does(
+                altered(there.copyId, at(13, "08:00:00"), version = "reverse"),
+                altered(back.copyId, at(13, "08:00:00"), version = "reverse"),
+            )
+            phone.does(
+                altered(there.copyId, at(13, "09:00:00"), version = "holo"),
+                altered(back.copyId, at(13, "09:00:00"), version = "normal"),
+            )
 
             assertThat(values()).containsExactly(200, 800, 800)
         }
@@ -390,7 +448,11 @@ class PortfolioHistoryServiceTest {
             versions(10, 11, 12, 13, 14)
             val add = have(at(10))
 
-            phone.does(add, altered(add.copyId, at(11), version = "reverse"), altered(add.copyId, at(13), version = "holo"))
+            phone.does(
+                add,
+                altered(add.copyId, at(11), version = "reverse"),
+                altered(add.copyId, at(13), version = "holo"),
+            )
 
             assertThat(values()).containsExactly(100, 300, 300, 700, 700)
         }
@@ -460,30 +522,50 @@ class PortfolioHistoryServiceTest {
             assertThat(days()[13]).isEqualTo(Day(150, fromPrices = 50))
         }
 
-        private fun past() = server.db.jdbc.query("SELECT copy_id, until_at, version, condition FROM portfolio_copy_past ORDER BY until_at") { rs, _ ->
-            listOf(rs.getString(1), rs.getLong(2), rs.getString(3), rs.getString(4))
-        }
+        private fun past() =
+            server.db.jdbc.query(
+                "SELECT copy_id, until_at, version, condition FROM portfolio_copy_past ORDER BY until_at",
+            ) { rs, _ ->
+                listOf(rs.getString(1), rs.getLong(2), rs.getString(3), rs.getString(4))
+            }
     }
 
     @Nested
     inner class AgainstACalculationOfItsOwn {
 
-        private fun phone(user: String = "anna", device: String = "one") = Phone(server.signedIn(user, device))
+        private fun phone(
+            user: String = "anna",
+            device: String = "one",
+        ) = Phone(server.signedIn(user, device))
 
-        private fun news(phone: Phone, cursor: String? = null, limit: Int? = null) = server.news(phone.client, cursor, limit)
+        private fun news(
+            phone: Phone,
+            cursor: String? = null,
+            limit: Int? = null,
+        ) = server.news(phone.client, cursor, limit)
 
         // Against a calculation of its own --------------------------------------------------------------------------------
 
-        private fun day(time: Long): LocalDate = Instant.ofEpochMilli(time).atZone(ZoneId.of("Europe/Berlin")).toLocalDate()
+        private fun day(time: Long): LocalDate =
+            Instant.ofEpochMilli(time).atZone(ZoneId.of("Europe/Berlin")).toLocalDate()
 
         /** One day after the other, as simple as it can be said. */
-        private fun calculate(model: Model, from: LocalDate): Map<LocalDate, Day> {
-            fun held(on: LocalDate): Map<Pair<Int, String>, Int> = model.copies
-                .filter { copy -> day(copy.addedAt) <= on && copy.removedAt.let { it == null || day(it) > on } }
-                .groupingBy { copy -> copy.card to (copy.before.firstOrNull { day(it.first) > on }?.second ?: copy.version) }
-                .eachCount()
+        private fun calculate(
+            model: Model,
+            from: LocalDate,
+        ): Map<LocalDate, Day> {
+            fun held(on: LocalDate): Map<Pair<Int, String>, Int> =
+                model.copies
+                    .filter { copy -> day(copy.addedAt) <= on && copy.removedAt.let { it == null || day(it) > on } }
+                    .groupingBy { copy ->
+                        copy.card to
+                            (copy.before.firstOrNull { day(it.first) > on }?.second ?: copy.version)
+                    }.eachCount()
 
-            fun amount(key: Pair<Int, String>, on: LocalDate): Long? = model.prices[key]?.floorEntry(on)?.value
+            fun amount(
+                key: Pair<Int, String>,
+                on: LocalDate,
+            ): Long? = model.prices[key]?.floorEntry(on)?.value
 
             val newest = model.newest ?: return emptyMap()
             return generateSequence(from) { it.plusDays(1) }.takeWhile { it <= newest }.associateWith { on ->
@@ -509,7 +591,11 @@ class PortfolioHistoryServiceTest {
             }
         }
 
-        private fun compare(model: Model, days: Map<String, Day>, step: Int) {
+        private fun compare(
+            model: Model,
+            days: Map<String, Day>,
+            step: Int,
+        ) {
             val given = days.mapKeys { LocalDate.parse(it.key.substringAfterLast(' ')) }.toSortedMap()
             // Far enough back to have every day there is.
             val all = calculate(model, LocalDate.parse("2030-05-01"))
@@ -520,8 +606,21 @@ class PortfolioHistoryServiceTest {
             }
             // The server may begin earlier: a day that was given out stays.
             val begin = given.firstKey()
-            if (firstPriced != null) assertThat(begin).describedAs("step $step: first day").isBeforeOrEqualTo(firstPriced)
-            val expected = all.filterKeys { it >= begin }.mapValues { (on, it) -> if (on == begin) it.copy(fromPrices = null, fromCards = null) else it }
+            if (firstPriced !=
+                null
+            ) {
+                assertThat(begin).describedAs("step $step: first day").isBeforeOrEqualTo(firstPriced)
+            }
+            val expected =
+                all.filterKeys { it >= begin }.mapValues { (on, it) ->
+                    if (on ==
+                        begin
+                    ) {
+                        it.copy(fromPrices = null, fromCards = null)
+                    } else {
+                        it
+                    }
+                }
             assertThat(given).describedAs("step $step").containsExactlyInAnyOrderEntriesOf(expected)
         }
 
@@ -541,20 +640,40 @@ class PortfolioHistoryServiceTest {
 
             fun deliver(step: Int) {
                 val frontier = minOf(tomorrow, start.plusDays(step / 12L))
-                val on = if (random.nextInt(3) == 0) frontier else start.plusDays(random.nextLong(0, frontier.toEpochDay() - start.toEpochDay() + 1))
-                val series = listOf(1 to "normal", 1 to "reverse", 2 to "normal", 2 to "reverse").shuffled(random).take(random.nextInt(1, 5))
-                val lines = series.map { (card, version) ->
-                    val old = model.prices[card to version]?.get(on)
-                    val amount = when (random.nextInt(10)) {
-                        0 -> null
-                        1, 2 -> old
-                        else -> random.nextLong(0, 1000)
+                val on =
+                    if (random.nextInt(3) ==
+                        0
+                    ) {
+                        frontier
+                    } else {
+                        start.plusDays(random.nextLong(0, frontier.toEpochDay() - start.toEpochDay() + 1))
                     }
-                    model.prices.getOrPut(card to version) { TreeMap() }[on] = amount
-                    // Now and then only the lowest offer.
-                    val low = random.nextInt(8) == 0
-                    price("en/moss-$card", amount.takeUnless { low }, version = version, low = amount.takeIf { low })
-                }
+                val series =
+                    listOf(
+                        1 to "normal",
+                        1 to "reverse",
+                        2 to "normal",
+                        2 to "reverse",
+                    ).shuffled(random).take(random.nextInt(1, 5))
+                val lines =
+                    series.map { (card, version) ->
+                        val old = model.prices[card to version]?.get(on)
+                        val amount =
+                            when (random.nextInt(10)) {
+                                0 -> null
+                                1, 2 -> old
+                                else -> random.nextLong(0, 1000)
+                            }
+                        model.prices.getOrPut(card to version) { TreeMap() }[on] = amount
+                        // Now and then only the lowest offer.
+                        val low = random.nextInt(8) == 0
+                        price(
+                            "en/moss-$card",
+                            amount.takeUnless { low },
+                            version = version,
+                            low = amount.takeIf { low },
+                        )
+                    }
                 model.newest = maxOf(on, model.newest ?: on)
                 sync.prices(on.toString(), *lines.toTypedArray())
             }
@@ -569,15 +688,18 @@ class PortfolioHistoryServiceTest {
                         model.copies += added
                         anna.does(have(at, card = added.card, version = added.version, copy = added.id))
                     }
+
                     kind < 6 -> {
                         val at = moment()
                         if (copy!!.removedAt == null) copy.removedAt = minOf(at, now)
                         anna.does(gone(copy.id, at))
                     }
+
                     kind < 7 -> {
                         copy!!.removedAt = null
                         anna.does(restore(copy.id))
                     }
+
                     else -> {
                         val at = if (random.nextInt(4) == 0) null else moment()
                         val version = versions.random(random)
@@ -622,25 +744,38 @@ class PortfolioHistoryServiceTest {
             sync.daily(1)
             val pool = Executors.newFixedThreadPool(writers + 1)
             try {
-                val writing = List(writers) { number ->
-                    val phone = phone(device = "writer$number")
-                    pool.submit {
-                        val random = Random(number)
-                        repeat(rounds) {
-                            val day = random.nextInt(2, 14)
-                            val kept = have(at(day), card = random.nextInt(1, 3))
-                            val removed = have(at(day), card = random.nextInt(1, 3))
-                            phone.does(kept, removed)
-                            phone.does(gone(removed.copyId, at(day + 1)), altered(kept.copyId, at(day + 1), version = "reverse"))
+                val writing =
+                    List(writers) { number ->
+                        val phone = phone(device = "writer$number")
+                        pool.submit {
+                            val random = Random(number)
+                            repeat(rounds) {
+                                val day = random.nextInt(2, 14)
+                                val kept = have(at(day), card = random.nextInt(1, 3))
+                                val removed = have(at(day), card = random.nextInt(1, 3))
+                                phone.does(kept, removed)
+                                phone.does(
+                                    gone(removed.copyId, at(day + 1)),
+                                    altered(kept.copyId, at(day + 1), version = "reverse"),
+                                )
+                            }
                         }
                     }
-                }
-                val delivering = pool.submit {
-                    for (day in (2..15) + (2..15).reversed()) {
-                        sync.prices(june(day), price("en/moss-1", 100L + day), price("en/moss-1", 300, version = "reverse"), price("en/moss-2", 10L * day))
-                        sync.prices(june(day), price("en/moss-2", 10L * day + 1))
+                val delivering =
+                    pool.submit {
+                        for (day in (2..15) + (2..15).reversed()) {
+                            sync.prices(
+                                june(day),
+                                price("en/moss-1", 100L + day),
+                                price("en/moss-1", 300, version = "reverse"),
+                                price(
+                                    "en/moss-2",
+                                    10L * day,
+                                ),
+                            )
+                            sync.prices(june(day), price("en/moss-2", 10L * day + 1))
+                        }
                     }
-                }
                 (writing + delivering).forEach { it.get() }
             } finally {
                 pool.shutdownNow()
@@ -658,7 +793,12 @@ class PortfolioHistoryServiceTest {
     }
 
     /** What happened to a copy. [before] has the version it had until a time. */
-    private class Copy(val id: String, val card: Int, val addedAt: Long, var version: String) {
+    private class Copy(
+        val id: String,
+        val card: Int,
+        val addedAt: Long,
+        var version: String,
+    ) {
         var removedAt: Long? = null
         val before = ArrayList<Pair<Long, String>>()
     }

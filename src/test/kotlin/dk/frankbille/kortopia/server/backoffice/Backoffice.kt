@@ -34,8 +34,12 @@ object Backoffice {
 
     val server by lazy {
         Server(
-            "--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=${provider.issuer}", "--kortopia.oidc.home.client-id=${FakeProvider.CLIENT}",
-            "--kortopia.oidc.home.name=Home", "--kortopia.oidc.home.users-group=users", "--kortopia.oidc.home.admins-group=admins",
+            "--kortopia.public-url=http://localhost:1",
+            "--kortopia.oidc.home.issuer=${provider.issuer}",
+            "--kortopia.oidc.home.client-id=${FakeProvider.CLIENT}",
+            "--kortopia.oidc.home.name=Home",
+            "--kortopia.oidc.home.users-group=users",
+            "--kortopia.oidc.home.admins-group=admins",
         )
     }
 
@@ -45,17 +49,47 @@ object Backoffice {
     }
 
     /** Who signs in at the provider from now on. */
-    fun person(subject: String, name: String, vararg groups: String) {
+    fun person(
+        subject: String,
+        name: String,
+        vararg groups: String,
+    ) {
         provider.claims = mapOf("sub" to subject, "preferred_username" to name, "groups" to groups.toList())
     }
 
     /** Signs the person in to the app, through the provider. Null if they aren't let in. */
     fun signInToTheApp(): Client? {
         val verifier = "v".repeat(43)
-        val start = server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash(verifier)}&state=${"s".repeat(16)}")
-        val browser = Browser(server).also { it.cookies["kortopia-sign-in"] = start.headers.firstValue("Set-Cookie").get().substringBefore(';').substringAfter('=') }
-        val code = browser.back(provider.approve(start.headers.firstValue("Location").get())).location!!.substringAfter("code=", "").substringBefore('&')
-        val answer = server.anonymous().post("/auth/oidc/finish", mapOf("code" to code, "verifier" to verifier, "device" to "iPhone"), wrong = code.isEmpty())
+        val start =
+            server.anonymous().get(
+                "/auth/oidc/home/start?challenge=${Keys.hash(verifier)}&state=${"s".repeat(16)}",
+            )
+        val browser =
+            Browser(server).also {
+                it.cookies["kortopia-sign-in"] =
+                    start.headers
+                        .firstValue("Set-Cookie")
+                        .get()
+                        .substringBefore(';')
+                        .substringAfter('=')
+            }
+        val code =
+            browser
+                .back(
+                    provider.approve(start.headers.firstValue("Location").get()),
+                ).location!!
+                .substringAfter("code=", "")
+                .substringBefore('&')
+        val answer =
+            server.anonymous().post(
+                "/auth/oidc/finish",
+                mapOf(
+                    "code" to code,
+                    "verifier" to verifier,
+                    "device" to "iPhone",
+                ),
+                wrong = code.isEmpty(),
+            )
         return if (answer.status == 200) Client(server, answer["key"].asString()) else null
     }
 

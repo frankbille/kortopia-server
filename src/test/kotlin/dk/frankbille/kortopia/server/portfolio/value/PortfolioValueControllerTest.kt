@@ -20,11 +20,11 @@ import dk.frankbille.kortopia.server.portfolio.name
 import dk.frankbille.kortopia.server.portfolio.news
 import dk.frankbille.kortopia.server.portfolio.toDay
 import dk.frankbille.kortopia.server.portfolio.withCards
-import java.util.Base64
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.util.Base64
 
 /** The cursor of `GET /portfolio/values`, and who sees whose days. */
 class PortfolioValueControllerTest {
@@ -39,11 +39,21 @@ class PortfolioValueControllerTest {
         sync = server.withCards()
     }
 
-    private fun phone(user: String = "anna", device: String = "one") = Phone(server.signedIn(user, device))
+    private fun phone(
+        user: String = "anna",
+        device: String = "one",
+    ) = Phone(server.signedIn(user, device))
 
-    private fun news(phone: Phone, cursor: String? = null, limit: Int? = null) = server.news(phone.client, cursor, limit)
+    private fun news(
+        phone: Phone,
+        cursor: String? = null,
+        limit: Int? = null,
+    ) = server.news(phone.client, cursor, limit)
 
-    private fun status(client: Client, query: String = "") = client.get("/portfolio/values?$query").status
+    private fun status(
+        client: Client,
+        query: String = "",
+    ) = client.get("/portfolio/values?$query").status
 
     @Nested
     inner class Pages {
@@ -87,7 +97,9 @@ class PortfolioValueControllerTest {
 
             sync.daily(10, market = 70)
 
-            val seen = page["days"].associate { it.name() to it.toDay() } + news(anna, page["cursor"].asString(), limit = 2).byName
+            val seen =
+                page["days"].associate { it.name() to it.toDay() } +
+                    news(anna, page["cursor"].asString(), limit = 2).byName
             assertThat(seen).isEqualTo(news(anna).byName)
         }
 
@@ -99,8 +111,18 @@ class PortfolioValueControllerTest {
             val cursor = news(anna).cursor
 
             val parts = String(Base64.getUrlDecoder().decode(cursor)).split('.', limit = 4)
-            val wrongKey = Base64.getUrlEncoder().withoutPadding().encodeToString("${parts.take(3).joinToString(".")}.x.y".toByteArray())
-            for (query in listOf("cursor=nonsense", "cursor=%21%21", "cursor=$wrongKey", "limit=0", "limit=10001", "limit=-1")) {
+            val wrongKey =
+                Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    "${parts.take(3).joinToString(".")}.x.y".toByteArray(),
+                )
+            for (query in listOf(
+                "cursor=nonsense",
+                "cursor=%21%21",
+                "cursor=$wrongKey",
+                "limit=0",
+                "limit=10001",
+                "limit=-1",
+            )) {
                 assertThat(status(anna.client, query)).describedAs(query).isEqualTo(400)
             }
             assertThat(status(anna.client, "limit=10000")).isEqualTo(200)
@@ -164,9 +186,10 @@ class PortfolioValueControllerTest {
             assertThat(status(sync)).isEqualTo(403)
         }
 
-        private fun rows() = listOf("portfolio_value", "portfolio_copy_past", "portfolio_value_work").map {
-            server.db.jdbc.queryForObject("SELECT COUNT(*) FROM $it", Int::class.java)
-        }
+        private fun rows() =
+            listOf("portfolio_value", "portfolio_copy_past", "portfolio_value_work").map {
+                server.db.jdbc.queryForObject("SELECT COUNT(*) FROM $it", Int::class.java)
+            }
 
         @Test
         fun `deleting a user removes every row about their days`() {

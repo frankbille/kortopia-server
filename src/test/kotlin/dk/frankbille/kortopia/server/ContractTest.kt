@@ -7,12 +7,19 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class ContractTest {
     @Test
     fun `the server has exactly the addresses that are written down`() {
-        val mappings = Server.shared.context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping::class.java)
-        val served = mappings.handlerMethods.keys.flatMap { info ->
-            info.pathPatternsCondition!!.patternValues.filter { it.startsWith("/api/v1") }.flatMap { path ->
-                info.methodsCondition.methods.map { Contract.Operation(it.name, path.removePrefix("/api/v1")) }
-            }
-        }.toSet()
+        val mappings =
+            Server.shared.context.getBean(
+                "requestMappingHandlerMapping",
+                RequestMappingHandlerMapping::class.java,
+            )
+        val served =
+            mappings.handlerMethods.keys
+                .flatMap { info ->
+                    info.pathPatternsCondition!!.patternValues.filter { it.startsWith("/api/v1") }.flatMap { path ->
+                        info.methodsCondition.methods.map { Contract.Operation(it.name, path.removePrefix("/api/v1")) }
+                    }
+                }.toSet()
+
         assertThat(served).isEqualTo(Contract.operations)
     }
 
