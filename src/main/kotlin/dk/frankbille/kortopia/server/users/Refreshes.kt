@@ -3,6 +3,7 @@ package dk.frankbille.kortopia.server.users
 import dk.frankbille.kortopia.server.db.Database
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
+import org.springframework.dao.DataAccessException
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
@@ -55,8 +56,12 @@ class Refreshes(
 
     /** What ends the session it is done in. The provider is told afterwards. */
     fun <T> leaving(who: SignedIn, key: String, work: () -> T): T {
-        val open = open(who.sessionId, key)
-        return work().also { if (open != null) giveBack(open.provider, open.token) }
+        val (open, done) = db.write {
+            jdbc.update("UPDATE session SET device = device WHERE id = ?", who.sessionId) // so that no other token is saved in the meantime
+            open(who.sessionId, key) to work()
+        }
+        if (open != null) giveBack(open.provider, open.token)
+        return done
     }
 
     /** A token that isn't needed. */
@@ -119,14 +124,28 @@ class Refreshes(
         val now = clock.millis()
         val sealed = answer.next?.let { SealedTokens.seal(it.value.toByteArray(), open.key, open.session) } ?: open.sealed
         val confirmed = if (answer.inUsersGroup == true) now else open.confirmedAt
-        val saved = jdbc.update(
-            "UPDATE session SET refresh_token = ?, confirmed_at = ?, ask_at = ? WHERE id = ? AND refresh_token = ?",
-            sealed, confirmed, now + EVERY.toMillis(), open.session, open.sealed,
-        )
+        val saved = insist {
+            jdbc.update(
+                "UPDATE session SET refresh_token = ?, confirmed_at = ?, ask_at = ? WHERE id = ? AND refresh_token = ?",
+                sealed, confirmed, now + EVERY.toMillis(), open.session, open.sealed,
+            )
+        }
         if (answer.inAdminsGroup == false) backoffice.endAll(open.issuer, open.subject)
         if (answer.inUsersGroup == false) endEverywhere(open)
         // Also when they signed out while we asked: then nobody else knows of the new one.
         if (saved == 0 || answer.inUsersGroup == false) providers.revoke(open.provider, answer.next ?: open.token)
+    }
+
+    /** The old token is used up, so without this the person would be out. The database can be busy with a big delivery, or start again. */
+    private fun insist(save: () -> Int): Int {
+        val end = System.nanoTime() + INSIST.toNanos()
+        while (true) {
+            try {
+                return save()
+            } catch (failure: DataAccessException) {
+                if (System.nanoTime() > end || stopping.await(1, TimeUnit.SECONDS)) throw failure
+            }
+        }
     }
 
     private fun end(open: Open, everywhere: Boolean) {
@@ -137,7 +156,8 @@ class Refreshes(
             return
         }
         db.write {
-            endThis(open, open.sealed)
+            // They have signed out while we asked, and that is why it says no.
+            if (!endThis(open, open.sealed)) return@write
             // It can be about the token, or about the person. What has no token of its own ends too, unless they have signed in there since the last good answer.
             jdbc.update("UPDATE identity SET confirmed_at = NULL WHERE id = ? AND confirmed_at <= ?", open.identity, open.confirmedAt)
             // And the others are asked about the next time they are used, unless that is going on.
@@ -152,12 +172,12 @@ class Refreshes(
         endThis(open, null)
     }
 
-    /** An administrator with a password stays signed in, as no group decides about them. There is just nothing to ask with any more. */
-    private fun endThis(open: Open, sealed: String?) {
+    /** An administrator with a password stays signed in, as no group decides about them. There is just nothing to ask with any more. False if it was gone. */
+    private fun endThis(open: Open, sealed: String?): Boolean {
         val which = "id = ? AND refresh_token = COALESCE(?, refresh_token)"
         val exempt = "EXISTS (SELECT 1 FROM app_user u WHERE u.id = session.user_id AND ${Membership.EXEMPT})"
-        jdbc.update("UPDATE session SET ${Sessions.WITHOUT_TOKEN} WHERE $which AND $exempt", open.session, sealed)
-        jdbc.update("DELETE FROM session WHERE $which", open.session, sealed)
+        return jdbc.update("UPDATE session SET ${Sessions.WITHOUT_TOKEN} WHERE $which AND $exempt", open.session, sealed) +
+            jdbc.update("DELETE FROM session WHERE $which", open.session, sealed) > 0
     }
 
     private fun later(open: Open) {
@@ -191,6 +211,7 @@ class Refreshes(
         /** So soon is somebody out who uses the app. */
         val EVERY: Duration = Duration.ofHours(1)
         private val LEASE: Duration = Duration.ofMinutes(5)
+        private val INSIST: Duration = Duration.ofMinutes(3)
         private const val MOST_AT_ONCE = 50
     }
 }

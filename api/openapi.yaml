@@ -11,6 +11,7 @@ info:
     - Amounts are whole numbers in hundredths of the currency: 1250 with `EUR` is €12.50. Currencies are never mixed or converted.
     - A card or set id is language + "/" + the source's id: `en/ex1-001`. In an address the part after the slash has to be percent-encoded.
     - Errors are `application/problem+json` with a `code` that doesn't change, and a `detail` for people.
+    - Any address that is given a key can answer 503 with the code `unavailable`, when the server can't reach its database. Try again later: nobody is signed out.
 servers:
   - url: /api/v1
 security:
@@ -50,8 +51,7 @@ paths:
       description: |
         The answer is the same whether the user doesn't exist, is disabled or the password is wrong.
 
-        `use_provider` (403): the password is right, but a group at a provider decides whether this user may use the server, and it is too long since it said so. Sign in
-        with the provider instead.
+        `use_provider` (403): the password is right, but a group at a provider decides whether this user may use the server. Sign in with the provider instead.
       security: []
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SignIn" } } } }
       responses:
@@ -144,7 +144,8 @@ paths:
 
         `not_in_group` (403): a group at the provider decides who may use the server, and the person isn't in it. Whoever is in it gets a user the first time.
 
-        The session then has to be begun again now and then, however often it is renewed: `expiresAt` says when. Signing in on one device counts for all of them.
+        The server then asks the provider again while the app is in use, and the session ends when it says no. `expiresAt` moves along when the app is used. With a provider
+        that can't be asked, the session has to be begun again at `expiresAt`, however often it is renewed, and signing in on one device counts for all of them.
       security: []
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProviderCodeSignIn" } } } }
       responses:

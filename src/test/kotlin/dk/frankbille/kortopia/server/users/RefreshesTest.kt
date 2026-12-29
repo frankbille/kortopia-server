@@ -16,11 +16,13 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
+import java.sql.Connection
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.sql.DataSource
 
 /** While the app is in use, the provider is asked whether the person may go on. */
 @ExtendWith(OutputCaptureExtension::class)
@@ -57,6 +59,7 @@ class RefreshesTest {
         provider.apply {
             says = null
             grace = false
+            beforeLooking = {}
             beforeAnswering = { true }
             signer = { sign(it, key) }
             changed = {}
@@ -71,12 +74,14 @@ class RefreshesTest {
         ) + more
     }
 
-    private fun code(at: Server = server): Map<String, String> {
-        val start = at.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash(verifier)}&state=${"s".repeat(16)}")
+    /** @param change what the person's own browser does with the address it is sent to */
+    private fun code(at: Server = server, id: String = "home", by: FakeProvider = provider, change: (String) -> String = { it }): Map<String, String> {
+        val start = at.anonymous().get("/auth/oidc/$id/start?challenge=${Keys.hash(verifier)}&state=${"s".repeat(16)}")
         val cookie = start.headers.firstValue("Set-Cookie").get().substringBefore(';')
-        val back = provider.approve(start.headers.firstValue("Location").get())
-        val app = at.anonymous().get("/auth/oidc/home/callback?state=${back["state"]}&code=${back["code"]}", "Cookie" to cookie)
-        return mapOf("code" to FakeProvider.parse(app.headers.firstValue("Location").get().substringAfter('?')).getValue("code"), "verifier" to verifier)
+        val back = by.approve(change(start.headers.firstValue("Location").get()))
+        val app = at.anonymous().get("/auth/oidc/$id/callback?state=${back["state"]}&code=${back["code"]}", "Cookie" to cookie)
+        val answer = FakeProvider.parse(app.headers.firstValue("Location").get().substringAfter('?'))
+        return mapOf("code" to (answer["code"] ?: answer.getValue("error")), "verifier" to verifier)
     }
 
     private fun signIn(at: Server = server): Answer = at.anonymous().post("/auth/oidc/finish", code(at) + ("device" to "iPhone"))
@@ -384,11 +389,9 @@ class RefreshesTest {
         phone.isIn()
         until { provider.again.isNotEmpty() }
         assertThat(phone.post("/auth/sign-out").status).isEqualTo(204)
-        val before = provider.tokens.keys.toSet()
         wait.countDown()
         settled()
-        val next = (provider.tokens.keys - before).single()
-        until { next in provider.revoked }
+        until { (provider.revoked - provider.again.toSet()).size == 1 }
         assertThat(phone.isIn()).isFalse()
     }
 
@@ -518,5 +521,93 @@ class RefreshesTest {
         own.bean<Refreshes>().stop()
         assertThat(jdbc.queryForObject("SELECT refresh_token FROM session WHERE device = 'iPhone'", String::class.java)).isNotEqualTo(before)
         own.close()
+    }
+
+    @Test
+    fun `taking the scope out of the address in one's own browser doesn't get around being asked`() {
+        val without: (String) -> String = { it.replace("+offline_access", "").replace("%20offline_access", "") }
+        person("bo", "users")
+        signIn()
+        person("mira", "users")
+        assertThat(code(change = without)["code"]).isEqualTo("failed")
+        assertThat(provider.scopes).doesNotContain("offline_access")
+        assertThat(signIn().status).isEqualTo(200)
+    }
+
+    @Test
+    fun `a provider without a group is no way around the one that decides`() {
+        FakeProvider().use { other ->
+            server(
+                "--kortopia.oidc.home.users-group=users", "--kortopia.oidc.other.issuer=${other.issuer}", "--kortopia.oidc.other.client-id=${FakeProvider.CLIENT}",
+            ).use { both ->
+                both.clock.now = Instant.now()
+                person("mira", "users")
+                val phone = signIn(both).client(both)
+                other.claims = mapOf("sub" to "mira-elsewhere")
+                assertThat(phone.post("/me/identities", code(both, "other", other)).status).isEqualTo(200)
+                val elsewhere = both.anonymous().post("/auth/oidc/finish", code(both, "other", other) + ("device" to "iPad"))
+                assertThat(elsewhere["code"].asString()).isEqualTo("use_provider")
+                assertThat(signIn(both).status).isEqualTo(200)
+            }
+        }
+    }
+
+    @Test
+    fun `signing out on the phone while it is asked about doesn't throw the tablet out`() {
+        server.bean<Users>().create("mira", null, password, administrator = false, emailTrusted = false)
+        val tablet = withPassword("mira").client()
+        val phone = withPassword("mira").client()
+        person("mira", "users")
+        assertThat(phone.post("/me/identities", code() + ("password" to password)).status).isEqualTo(200)
+        server.clock.forward(hour)
+        // The provider hears of the signing out first, and so it says no to the question.
+        provider.beforeLooking = { until { provider.revoked.isNotEmpty() } }
+        assertThat(phone.post("/auth/sign-out").status).isEqualTo(204)
+        settled()
+        assertThat(phone.isIn()).isFalse()
+        assertThat(tablet.isIn()).isTrue()
+    }
+
+    @Test
+    fun `trouble with the database isn't told as being signed out`() {
+        person("mira", "users")
+        val phone = signIn().client()
+        val taken = ArrayList<Connection>()
+        val answer = try {
+            val source = server.bean<DataSource>()
+            repeat(if (Server.POSTGRES) 10 else 6) { taken += source.connection }
+            phone.get("/me")
+        } finally {
+            taken.forEach(Connection::close)
+        }
+        assertThat(answer.status).isEqualTo(503)
+        assertThat(answer["code"].asString()).isEqualTo("unavailable")
+        assertThat(phone.isIn()).isTrue()
+    }
+
+    @Test
+    fun `everything at the same time uses no token twice, and all are out together`() {
+        person("mira", "users")
+        val keys = (1..4).map { signIn().client() }.toMutableList()
+        repeat(10) { round ->
+            server.clock.forward(hour)
+            provider.beforeAnswering = { Thread.sleep(round % 5 * 3L); true }
+            val renewed = keys.map { old ->
+                val renewing = CompletableFuture.supplyAsync { old.post("/auth/renew") }
+                val using = (1..2).map { CompletableFuture.supplyAsync { old.isIn() } }
+                renewing to using
+            }.map { (renewing, using) -> using.forEach { it.get() }; renewing.get().client() }
+            settled()
+            keys.clear()
+            keys += renewed
+            keys.forEach { assertThat(it.isIn()).describedAs("round $round").isTrue() }
+            settled()
+        }
+        assertThat(provider.twice).isEmpty()
+        assertThat(provider.again.size).isGreaterThanOrEqualTo(40)
+        person("mira", "chess")
+        server.clock.forward(hour)
+        keys.first().use()
+        keys.forEach { assertThat(it.isIn()).isFalse() }
     }
 }

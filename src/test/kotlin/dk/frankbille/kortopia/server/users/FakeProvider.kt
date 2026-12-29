@@ -58,6 +58,9 @@ class FakeProvider(private val refreshes: Boolean = false) : AutoCloseable {
     /** Takes a used token again, as Pocket ID does for a minute. */
     var grace = false
 
+    /** Is run before a refresh token is looked up. */
+    var beforeLooking: () -> Unit = {}
+
     /** Is run before it answers, as to be slow. Afterwards it sends nothing if this is false. */
     var beforeAnswering: () -> Boolean = { true }
     var userInfo: Map<String, Any?>? = null
@@ -90,7 +93,9 @@ class FakeProvider(private val refreshes: Boolean = false) : AutoCloseable {
             it.json(answer(claims, nonce))
         }
         http.createContext("/revoke") {
-            revoked += parse(String(it.requestBody.readAllBytes())).getValue("token")
+            val token = parse(String(it.requestBody.readAllBytes())).getValue("token")
+            tokens.remove(token)
+            revoked += token
             it.json(emptyMap<String, String>())
         }
         http.executor = Executors.newVirtualThreadPerTaskExecutor()
@@ -102,13 +107,15 @@ class FakeProvider(private val refreshes: Boolean = false) : AutoCloseable {
         val token = JWTClaimsSet.Builder().issuer(issuer).audience(CLIENT).issueTime(Date(now)).expirationTime(Date(now + 300_000)).claim("nonce", nonce)
         claims.forEach(token::claim)
         changed(token)
-        val refresh = if (refreshes) mapOf("refresh_token" to "refresh-${UUID.randomUUID()}".also { tokens[it] = claims["sub"].toString() }) else emptyMap()
+        // Only when it was asked for at the sign-in, and always when it is refreshed.
+        val refresh = if (refreshes && (nonce == null || "offline_access" in scopes)) mapOf("refresh_token" to "refresh-${UUID.randomUUID()}".also { tokens[it] = claims["sub"].toString() }) else emptyMap()
         return mapOf("access_token" to "at", "token_type" to "Bearer", "expires_in" to 300, "id_token" to signer(token.build())) + refresh
     }
 
     private fun again(exchange: HttpExchange, token: String) {
         again += token
         says?.let { (status, body) -> return exchange.json(body, status) }
+        beforeLooking()
         if (token in used) twice += token
         val person = (if (grace) tokens[token] else tokens.remove(token))?.let(people::get)
         used += token

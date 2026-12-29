@@ -11,6 +11,7 @@ import org.springframework.boot.web.server.WebServerFactoryCustomizer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.annotation.Order
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
@@ -98,7 +99,7 @@ class Security {
                 referrerPolicy { }
                 cacheControl { disable() } // the answers say so themselves, see CacheRules
             }
-            addFilterBefore<AnonymousAuthenticationFilter>(KeyFilter(sessions, refreshes, keys))
+            addFilterBefore<AnonymousAuthenticationFilter>(KeyFilter(sessions, refreshes, keys, json))
             exceptionHandling {
                 authenticationEntryPoint = { _, response, _ ->
                     response.setHeader("WWW-Authenticate", "Bearer")
@@ -138,15 +139,16 @@ class Security {
     }
 
     /** Not a bean: Spring Boot would also run it outside the rules above. */
-    private class KeyFilter(private val sessions: Sessions, private val refreshes: Refreshes, private val keys: SyncKeys) : OncePerRequestFilter() {
+    private class KeyFilter(private val sessions: Sessions, private val refreshes: Refreshes, private val keys: SyncKeys, private val json: ObjectMapper) : OncePerRequestFilter() {
         override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
             val key = request.key()
-            when {
-                key == null || key.length > 100 -> null
-                key.startsWith(Keys.SESSION) -> sessions.find(key)?.also { refreshes.inUse(it, key) }?.let { it to if (it.administrator) arrayOf(USER, ADMINISTRATOR) else arrayOf(USER) }
-                key.startsWith(Keys.SYNC) && keys.isKnown(key) -> "sync" to arrayOf(SYNC)
-                else -> null
-            }?.let { (who, may) ->
+            val found = try {
+                who(key)
+            } catch (_: DataAccessException) {
+                // Not a 401: the app would think that it is signed out.
+                return response.problem(json, HttpStatus.SERVICE_UNAVAILABLE, "unavailable", "The database can't be reached right now")
+            }
+            found?.let { (who, may) ->
                 SecurityContextHolder.setContext(
                     SecurityContextHolder.createEmptyContext().apply {
                         authentication = PreAuthenticatedAuthenticationToken(who, null, AuthorityUtils.createAuthorityList(*may))
@@ -155,6 +157,14 @@ class Security {
             }
             chain.doFilter(request, response) // cleared by Spring Security's own filter afterwards
         }
+
+        private fun who(key: String?): Pair<Any, Array<String>>? =
+            when {
+                key == null || key.length > 100 -> null
+                key.startsWith(Keys.SESSION) -> sessions.find(key)?.also { refreshes.inUse(it, key) }?.let { it to if (it.administrator) arrayOf(USER, ADMINISTRATOR) else arrayOf(USER) }
+                key.startsWith(Keys.SYNC) && keys.isKnown(key) -> "sync" to arrayOf(SYNC)
+                else -> null
+            }
     }
 
     private class CookieFilter(private val sessions: BackofficeSessions, private val cookies: BackofficeCookies) : OncePerRequestFilter() {

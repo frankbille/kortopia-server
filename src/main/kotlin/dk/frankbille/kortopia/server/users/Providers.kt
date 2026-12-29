@@ -172,7 +172,10 @@ class Providers(
             if (mayRefresh(id)) revoke(id, person.refresh)
             person.copy(refresh = null)
         }
-        if (person == null) {
+        // The address passed through the person's own browser, where they can take the scope out of it. Nobody could then be asked whether they may go on.
+        val without = person != null && person.inUsersGroup == true && person.refresh == null && mayRefresh(id) && membership.givesTokens(person.issuer)
+        if (without) log.warn("{} gave no refresh token this time, so somebody couldn't sign in. Does the client still have the scope '{}'?", id, OFFLINE)
+        if (person == null || without) {
             jdbc.update("DELETE FROM oidc_attempt WHERE state_hash = ?", stateHash)
             return app("error" to "failed", "state" to attempt.appState)
         }

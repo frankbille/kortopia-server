@@ -292,12 +292,22 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
 
 - **The names of the groups are settings, and so are the scope and the claim.** Pocket ID has `client_groups` since 3.1, with only the groups that may sign in to this client. `groups` has all of a person's groups, which are none
   of our business. Both come in the ID token and from the userinfo address; the server looks in the token first. No groups are saved, only what they meant.
-- **When somebody is taken out of the users' group, it takes up to 30 days** (`KORTOPIA_GROUP_DAYS`), and usually less: the groups are read whenever somebody comes back from the provider, and it counts at once for all their devices,
-  whether they came for the app or the backoffice. The limit is there for those who don't come back, and with Pocket ID nobody does who is out of both groups: it stops them itself. An administrator can turn a user off, which works at once.
-- **Why not faster**: the app has no provider on the phone and must work offline. Asking the provider in the background would need its refresh tokens in our database, permission for lasting access, and rules for when it is away. For a
-  family, signing in once a month is a small price. If it is too slow, lower the setting; if it is a nuisance, raise it.
-- **It counts for the user, not the session.** Signing in on one device is enough for all. And a password doesn't get around it: somebody in the group can set one, and would otherwise go on using it when they are out.
-  For the same reason nobody can take that provider off their user.
+- **Whoever uses the app stays signed in.** With each sign-in from the app, the server asks the provider for a refresh token (`offline_access`). While the app is in use it asks with it about once an hour, and gets the groups and the next token.
+  Somebody who doesn't use the app for as long as the token lives (30 days at Pocket ID) signs in again. The first version asked everybody to sign in again every 30 days. The owner didn't want that.
+- **Somebody who is taken out, or turned off at the provider, is out within about an hour of using the app.** The first request after the hour is still answered, as the app never waits for the provider. "Not in the group" ends all the person's
+  sessions. `invalid_grant` can also be about one token, so it ends that session, and the others are asked about when they are used next.
+- **Only a clear no ends anything.** No answer, an error at the provider or an answer that isn't signed for us and about the same person does nothing. The session then goes on until `KORTOPIA_GROUP_DAYS` days after the last good answer.
+- **The refresh token is locked with the session's key**, which only the phone has. So a database or a backup isn't enough to use it, and there is no master key to look after. The price: the server can't read the token when a session is ended from
+  elsewhere. It is deleted, so nobody has it, but the provider isn't told and lists the access until it runs out. It is told when somebody signs out on the phone itself.
+- **A lost answer can cost a sign-in.** The provider has then used the token up, and we don't have the next one. So the server tries again after 5 and 20 seconds; Pocket ID takes the same token for a minute.
+- **Going on without a refresh token isn't possible where there normally is one.** The address of the sign-in passes through the person's own browser, where the scope can be taken out of it. So when a provider has given anybody a token, a sign-in
+  without one is refused, and the log says so.
+- **What is left for somebody who is taken out**: a phone that isn't used isn't asked about, and the first requests after a pause are answered. So each device they are signed in on can get the news once more within `KORTOPIA_GROUP_DAYS` days, if the provider only says no
+  to its token (turned off). "Not in the group" ends them all at once, and so does turning the user off here.
+- **A provider without `offline_access` in its list of scopes** gets the first version's rule: sign in again after `KORTOPIA_GROUP_DAYS` days, and one device is enough for all. The same goes for sessions from before.
+- **A password doesn't get around the group.** Somebody in the group can set one, and would otherwise go on using it when they are out. Where the provider gives refresh tokens, a password can't begin a session at all for somebody it knows: there would be
+  nothing to ask with. Neither can another provider that has no group. For the same reason nobody can take that provider off their user.
+- Not used: Pocket ID can also tell a server when somebody signs out there (back-channel logout). It says nothing about groups, and leaves these tokens alone.
 - **The first time makes a user, unless there is one that may be theirs**, with the same email or name. Making another would give them an empty portfolio beside their own, and let somebody back in who was turned off. The server
   can't join them by itself, because a name proves nothing.
 - **Signing up with a password can't be on at the same time.** It would be a way around the group, so the server doesn't start with both.

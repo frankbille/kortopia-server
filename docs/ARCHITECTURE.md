@@ -102,6 +102,8 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.
 - Providers: the steps, and what protects each of them, are described at `Providers`.
 - Groups: `Providers.judge` says what they mean, and `Membership` how long that lasts. Every request with a person's key asks `Membership.condition`.
+- **`Refreshes` asks the provider again while the app is in use**, beside the request. A refresh token is good for one use, so `take` lets one ask at a time, and the next token is saved before the answer is believed. Nothing is held while the provider
+  is asked: no transaction and no connection. `SealedTokens` says how the token is locked. When a session gets another key, `next_token_key` has to follow `next_hash` in every statement.
 - **The backoffice has rules of its own in `Security.kt`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
   being written for it. What changes something is a `POST` from a form with `th:action`, which gets the token by itself; a `GET` never changes anything.
 
@@ -141,7 +143,7 @@ the next one starts, so they can't overtake each other, and an old run that is s
 - A migration that has been released is never edited. Add a new one, with SQL for both databases.
 - **Two pull requests that are open at the same time need different numbers for their migrations**, and may be merged in any order. So Flyway also runs one with a lower number than the last (`out-of-order`), and a migration
   may only need those that are on `main` already.
-  Going back is harder then: an image that has the higher number but not the lower one doesn't start (`Detected applied migration not resolved locally`). It does with
-  `SPRING_FLYWAY_IGNOREMIGRATIONPATTERNS=*:missing,*:future`. An image that has neither starts as it is.
+  But an image that has the higher number and not the lower one then doesn't start on that database (`Detected applied migration not resolved locally`), so going back is harder. If it can still be changed, give the one that comes last the highest number.
+  That is why there is no number 3.
 - Kotlin's version follows Spring Boot's.
 - Spring Boot's own user with a password in the log is turned off in `Application`. Keep it so.

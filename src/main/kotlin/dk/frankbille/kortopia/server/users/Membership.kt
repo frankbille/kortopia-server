@@ -49,13 +49,17 @@ class Membership(private val db: Database, private val clock: Clock, settings: S
     }
 
     /**
-     * May the user begin a session with a password? Not when the provider gives refresh tokens: a session without one would go on for days after they were
-     * taken out, and nobody would have asked.
+     * May the user begin a session with a password, or with a provider that has no group? Not when the one that decides gives refresh tokens: a session without
+     * one would go on for days after they were taken out, and nobody would have asked.
      */
-    fun allowsPassword(user: String): Boolean {
+    fun allowsOtherWays(user: String): Boolean {
         if ((until(user) ?: return true) <= clock.millis()) return false
         return db.jdbc.query("SELECT 1 FROM identity WHERE user_id = ? AND refreshes = ? AND issuer ${db.among}", { _, _ -> 1 }, user, true, db.list(issuers)).isEmpty()
     }
+
+    /** Has this provider given anybody a refresh token? */
+    fun givesTokens(issuer: String): Boolean =
+        db.jdbc.query("SELECT 1 FROM identity WHERE issuer = ? AND refreshes = ? LIMIT 1", { _, _ -> 1 }, issuer, true).isNotEmpty()
 
     /** For a question about `identity i`: is it from a provider whose group decides? With [issuer]. */
     val decided: String = if (issuers.isEmpty()) "FALSE" else "i.issuer ${db.among}"

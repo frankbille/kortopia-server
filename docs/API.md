@@ -151,8 +151,13 @@ With a provider (`GET /server` lists them):
 2. It ends at `dk.frankbille.kortopia:/signed-in?code=...&state=...`, or with `error=cancelled` or `error=failed`. Check that `state` is yours.
 3. `POST /auth/oidc/finish` with `code`, `verifier` and `device` within two minutes. The answer is as when signing in with a password. For a user who is signed in already, `POST /me/identities` with `code`, `verifier` and the user's `password` adds the provider to them instead.
 
-`403 not_in_group`: a group at the provider decides who may use this server, and they aren't in it. Where that is so, the session ends after some weeks however often it is renewed, see `expiresAt`. Then
-sign in with the provider again: it is the same user. A password can answer `403 use_provider` then, which means the same.
+`403 not_in_group`: a group at the provider decides who may use this server, and they aren't in it. Where that is so, the server asks the provider again while the app is in use, and the app has nothing to do for it.
+The session goes on for as long as it is used now and then. If the app isn't used for some weeks, or the person is taken out of the group, it ends with a `401` like any other. Then sign in with the provider again: it is the same user.
+`expiresAt` is when it ends if the app isn't used, and moves along when it is. So don't sign out because of it. A password, or another provider, can answer `403 use_provider`, which means that it takes the provider that decides.
+
+Don't renew the key and add a provider (`POST /me/identities`) at the same time: adding one ends a new key that hasn't been used yet, and the app would have to sign in again.
+
+`503 unavailable` can be the answer to anything: the server can't reach its database. Try again later. Only a `401` means signed out.
 
 `403 no_user`: the provider knows them, but there is no user here. An administrator makes one with the same email, or they sign in with a password and add the provider. If their account at the
 provider was made again, an administrator uses `DELETE /admin/users/{user}/identities`.

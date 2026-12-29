@@ -29,13 +29,14 @@ class Sessions(private val db: Database, private val clock: Clock, private val m
      * Null if the [user] got another password, was disabled or was deleted since they were looked up: checking a password takes a while,
      * and a session must not begin after an administrator has ended them all. Whoever comes last waits for the other at the update.
      *
-     * @param person who the provider said it is, just now. Without it, they came with a password, which isn't always enough: see [Membership]
+     * @param person who the provider said it is, just now. Without it, they came with a password. That isn't always enough, and neither is a provider without
+     * a group when another one decides: see [Membership]
      */
     fun begin(user: User, device: String, person: Person? = null): NewKey? {
         val key = Keys.new(Keys.SESSION)
         val now = clock.millis()
-        if (person == null && !membership.allowsPassword(user.id)) {
-            throw ApiException(HttpStatus.FORBIDDEN, "use_provider", "Sign in with the provider instead of the password")
+        if ((person == null || !membership.decides(person.issuer)) && !membership.allowsOtherWays(user.id)) {
+            throw ApiException(HttpStatus.FORBIDDEN, "use_provider", "Sign in with the provider that decides who may use this server")
         }
         val token = person?.refresh?.takeIf { membership.decides(person.issuer) }
         val id = UUID.randomUUID().toString()
