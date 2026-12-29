@@ -86,16 +86,21 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 - The GitHub repo is public. Never commit card data, prices, card images, passwords, tokens, keys, dumps of a database or personal data.
 - **Everything in tests, examples and measurements is invented**: "Pebblit" in "Moss Hollow". Never real Pokémon, sets or prices. Pictures are drawn by the tests.
 
+## Style
+
+`synckey` is the example for everything, and `backoffice/user` for a page: a package for each feature, controller → service → repository, JPA and not SQL, own classes for what is sent, full words, one class per file.
+Comments say why. More in "How the code is built" in `docs/ARCHITECTURE.md`.
+
+**The rules in the build decide** (`ArchitectureTest`, `SourceLayoutTest`, ktlint). When one fails, change the code as the message says. Never loosen a rule or add to its lists to get something through.
+`./gradlew ktlintFormat` does the layout.
+
 ## Testing
 
-`./gradlew test` needs Docker, and takes about half a minute. GitHub should be done within 10 minutes.
-
-`./gradlew contractTest` holds the API, the settings and the database still (`src/contractTest`). It starts the finished program and knows nothing of the code. GitHub runs it as well.
+`./gradlew test` needs Docker, and takes about half a minute. `./gradlew contractTest` holds the API, the settings and the database still, and knows nothing of the code. GitHub runs both, and should be done within 10 minutes.
 
 - **A change to `src/contractTest` or its kept answers is a change to the contract.** Say in the pull request what is different and why, and what it means for an app that is out.
-  `./gradlew writeKeptAnswers` writes the kept answers again: read every line that changed. Never do it only to make a test pass.
-- Test through HTTP, as the app does, with `Server` and `Client`. Every answer is then checked against the contract.
-- **Change `api/openapi.yaml` first.** The tests fail when the server and the contract differ.
+  `./gradlew writeKeptAnswers` writes them again: read every line that changed. Never do it only to make a test pass.
+- **Change `api/openapi.yaml` first.** Test through HTTP, as the app does, with `Server` and `Client`: every answer is then checked against the contract.
 - What has to do with who may see what needs a test that tries to do the forbidden thing.
 
 ## Text

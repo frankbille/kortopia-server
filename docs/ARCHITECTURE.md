@@ -1,6 +1,6 @@
 # Architecture
 
-Kotlin, Spring Boot and plain SQL. One program, one PostgreSQL database and one folder with pictures. Why it is like that is in [DECISIONS.md](DECISIONS.md).
+Kotlin, Spring Boot and Spring Data JPA. One program, one PostgreSQL database and one folder with pictures. Why it is like that is in [DECISIONS.md](DECISIONS.md).
 
 ```
 kortopia-sync (another repo) --- sync key ---> /ingest   \
@@ -34,6 +34,26 @@ the European Central Bank <--- once a day --- exchange rates
 | the package itself | `Housekeeping` |
 
 `api/openapi.yaml` is the contract. The migrations explain the tables.
+
+## How the code is built
+
+**`synckey` is the example**: small, and it has one of nearly each. A feature has a package, and each class a file.
+
+| The name ends in | What it does |
+|---|---|
+| `Controller` | Takes the request and gives the answer. It only knows services |
+| `Service` | The rules, and the transactions |
+| `Repository` | Asks the database. `…BatchRepository` and `…StatisticsRepository` are the ones with SQL |
+| `Input`, `Response` | What the API takes and gives. `…Page` and `…Row` are the same for the backoffice |
+| no ending | An entity (a row in the database), or a small class for values that go together |
+
+- **The build holds the rules**: `ArchitectureTest` (layers, names, SQL, entities, circles between packages), `SourceLayoutTest` and ktlint. When one fails, the message says what to do instead, and which class shows how.
+- **Each error has a code in `ErrorCode` and an exception with a name**, at the bottom of the file that throws it. `ExceptionHandlers` makes the answers. What is sent is checked with annotations on the `Input`.
+- **Take the lock first, then load.** An entity that was loaded before is from before what one waited for. `FeedService.write` takes the lock and opens the transaction.
+- **Slow work comes before the transaction**, such as hashing a password or asking a provider. Where a method has both, it uses `TransactionOperations` for the part that writes.
+- **Don't mix SQL or `@Modifying` queries with loaded entities of the same rows** in one transaction: the entities don't hear of it, and may write the old values back.
+- An entity whose id the program makes extends `AssignedIdEntity`. Otherwise JPA asks for the row before each `INSERT`.
+- **A delivery makes no entities of cards and prices.** It reads small classes (`SELECT new …`) and writes with SQL, or the memory would be full after some ten thousand.
 
 ## How sync works
 

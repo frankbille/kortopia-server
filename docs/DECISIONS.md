@@ -37,7 +37,8 @@ half year. Java 25 from Temurin is supported until at least September 2033.
 - **Go** is best on memory and start time by far. It would be right if the server had to run on a very small machine.
 - **Java's AOT cache** was tried. It isn't worth it, see [MEASUREMENTS.md](MEASUREMENTS.md).
 - **GraalVM native** starts in a tenth of a second, but builds slowly and breaks in its own ways.
-- Plain SQL through JDBC, no JPA: bulk updates are the heart of this server, and those have to be written in SQL anyway.
+- **Spring Data JPA for nearly everything, and SQL where very many rows are written or counted.** At first all of it was SQL, over 200 statements. Most of them read or
+  changed a few rows, and JPA does that with less code and fewer mistakes. See [Data](#data-jpa-and-where-it-isnt-used).
 
 Links: [Spring Boot versions](https://endoflife.date/spring-boot), [system requirements](https://docs.spring.io/spring-boot/system-requirements.html),
 [Temurin support](https://adoptium.net/support), [start and memory, measured by others](https://ankurm.com/spring-boot-jdk-aot-cache-jep-514-515-startup-benchmarks/),
@@ -110,6 +111,20 @@ made by the program. It works well, and changing it would mean rewriting everybo
 
 Links: [PostgreSQL versions](https://endoflife.date/postgresql), [MySQL insert or update](https://dev.mysql.com/doc/refman/9.7/en/insert-on-duplicate.html),
 [what Flyway supports](https://documentation.red-gate.com/fd/supported-databases-and-versions-143754067.html).
+
+### Data: JPA, and where it isn't used
+
+A repository has names like `findByIdAndIsRemovedFalse`, and a query in JPQL where a name isn't enough. A few classes have SQL, and `ArchitectureTest` has the list of them:
+writing up to 500,000 prices in one delivery, and adding up all prices of a day. JPA would have to make an object for each row, and there the database is many times faster.
+
+What JPA offers and isn't used, because each of them hides when the database is asked, or what it is asked:
+
+- **Relations between entities.** An entity has the id of the other one, and a query joins them. Then nothing is fetched by surprise, and nothing one by one.
+- **Ids made by the database, and a version column.** The program makes the ids, as from the start. What only one may win (using a code, renewing a key) is one `UPDATE` or `DELETE`
+  that has the old value in it, and says how many rows it met.
+- **Keeping the session open while an answer is written** (`open-in-view`), and **making tables from the classes** (`ddl-auto`). Flyway's migrations are the only thing that changes a table.
+- **Entities in answers.** What is sent has a class of its own, so a new column can't change the API.
+- **SQL in annotations** (`@NativeQuery`). SQL is only in the classes made for it, where it can be found.
 
 ## What the real sources look like
 
