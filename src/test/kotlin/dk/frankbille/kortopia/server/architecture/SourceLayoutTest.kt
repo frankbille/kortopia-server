@@ -52,7 +52,7 @@ class SourceLayoutTest {
             Regex(
                 "server/(Housekeeping|backoffice/(" +
                     "CardPages|CardPrices|Catalog|DeliveryPages|Missing|MissingPages|OverviewPage|" +
-                    "PriceChanges|PricePages|PriceTotals|ServerStatus|SignInPages" +
+                    "PriceChanges|PricePages|PriceTotals|ServerStatus" +
                     ")\\.kt|catalog/|database/Database.kt|portfolio/[A-Za-z]+\\.kt|web/Legacy)",
             )
 
