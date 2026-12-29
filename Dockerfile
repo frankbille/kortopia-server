@@ -16,9 +16,9 @@ LABEL org.opencontainers.image.source="https://github.com/frankbille/kortopia-se
 RUN addgroup -S -g 10001 kortopia && adduser -S -D -H -u 10001 -G kortopia kortopia && install -d -o kortopia -g kortopia /data /app
 WORKDIR /app
 COPY --from=build /app/dependencies/ /app/snapshot-dependencies/ /app/application/ ./
-# Small heap, and the collector that needs the least memory: together with the rest it stays below 512 MB.
+# Little room for data and for compiled code, and the collector that needs the least memory: it all fits in 512 MB.
 # Set the variable yourself to change it.
-ENV JDK_JAVA_OPTIONS="-Xmx224m -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED" \
+ENV JDK_JAVA_OPTIONS="-Xmx224m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:+UseCompactObjectHeaders -XX:+ExitOnOutOfMemoryError --enable-native-access=ALL-UNNAMED" \
     KORTOPIA_DATA_DIR=/data
 USER kortopia
 EXPOSE 8080
