@@ -29,7 +29,7 @@ class ImagePreparationService(
 
     fun prepare(files: List<DeliveredFile>): PreparedImages {
         val cardIds = files.mapNotNull { it.imageId?.cardId }.distinct()
-        val presentCardIds = cardRepository.findPresentIds(cardIds)
+        val presentCardIds = cardRepository.findPresentIds(cardIds.toTypedArray())
         val storedImages = cardImageRepository.findByIdCardIdIn(cardIds).associateBy { it.id }
         val images = mutableListOf<PreparedImage>()
         val thumbnails = HashMap<String, Thumbnail>()

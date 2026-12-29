@@ -117,7 +117,7 @@ class CardService(
 
     fun findCards(
         @Valid input: CardIdsInput,
-    ): List<CardContent> = cardRepository.findContent(input.ids.distinct())
+    ): List<CardContent> = cardRepository.findContent(input.ids.distinct().toTypedArray())
 
     /** The id of a set that is there. */
     fun requireSet(

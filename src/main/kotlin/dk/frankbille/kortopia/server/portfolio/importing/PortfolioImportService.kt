@@ -60,7 +60,7 @@ class PortfolioImportService(
                 val knownIds =
                     request.copies.keys
                         .chunked(IDS_AT_A_TIME)
-                        .flatMap { portfolioCopyRepository.findExistingIds(userId, it) }
+                        .flatMap { portfolioCopyRepository.findExistingIds(userId, it.toTypedArray()) }
                         .toHashSet()
                 val added = request.copies.values.filter { it.id !in knownIds }
                 if (added.isNotEmpty() && portfolioCopyRepository.countByUserId(userId) + added.size > MOST_COPIES) {

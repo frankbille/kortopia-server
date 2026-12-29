@@ -14,17 +14,18 @@ class StoredPriceService(
     private val priceBatchRepository: PriceBatchRepository,
 ) {
 
-    fun findPresentCardIds(cardIds: Collection<String>): Set<String> = cardRepository.findPresentIds(cardIds)
+    fun findPresentCardIds(cardIds: Collection<String>): Set<String> =
+        cardRepository.findPresentIds(cardIds.toTypedArray())
 
     fun findPrices(
         cardIds: Collection<String>,
         priceDay: PriceDay,
-    ): List<StoredPrice> = storedPriceRepository.findPrices(cardIds, priceDay.source, priceDay.currency)
+    ): List<StoredPrice> = storedPriceRepository.findPrices(cardIds.toTypedArray(), priceDay.source, priceDay.currency)
 
     fun findPoints(
         seriesIds: Collection<Int>,
         priceDay: PriceDay,
-    ): List<StoredPoint> = storedPriceRepository.findPoints(seriesIds, priceDay.epochDay)
+    ): List<StoredPoint> = storedPriceRepository.findPoints(seriesIds.toTypedArray(), priceDay.epochDay)
 
     fun findHighestSeriesId(): Int = storedPriceRepository.findHighestSeriesId()
 

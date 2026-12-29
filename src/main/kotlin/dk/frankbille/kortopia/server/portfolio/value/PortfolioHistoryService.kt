@@ -93,7 +93,7 @@ class PortfolioHistoryService(
                 .map { it.cardId }
                 .distinct()
         for (part in cardIds.chunked(CARDS_AT_A_TIME)) {
-            for (dated in seriesPriceRepository.findSeries(part)) {
+            for (dated in seriesPriceRepository.findSeries(part.toTypedArray())) {
                 val holding = holdings[CardVersion(dated.cardId, dated.version)] ?: continue
                 series += HeldSeries(dated.id, PriceOrigin(dated.source, dated.currency), holding)
                 dated.firstDay?.toLong()?.let { firstDay = minOf(firstDay ?: it, it) }
@@ -127,12 +127,12 @@ class PortfolioHistoryService(
     ): Map<Int, SeriesPrices> {
         val prices = series.associate { it.id to SeriesPrices(size) }
         val dayBefore = before.toInt()
-        for (point in seriesPriceRepository.findPricesOn(prices.keys, dayBefore)) {
+        for (point in seriesPriceRepository.findPricesOn(prices.keys.toTypedArray(), dayBefore)) {
             prices.getValue(point.seriesId).put(0, point.market, point.low)
         }
         val points =
             seriesPriceRepository.findPricesBetween(
-                seriesIds = prices.keys,
+                seriesIds = prices.keys.toTypedArray(),
                 dayBefore = dayBefore,
                 endDay = dayBefore + size,
                 mostDays = size,

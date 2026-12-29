@@ -22,10 +22,10 @@ interface SeriesPriceRepository : Repository<PriceSeries, Int> {
             )
         )
         FROM PriceSeries series
-        WHERE series.cardId IN :cardIds
+        WHERE anyOf(series.cardId, :cardIds)
         """,
     )
-    fun findSeries(cardIds: Collection<String>): List<DatedSeries>
+    fun findSeries(cardIds: Array<String>): List<DatedSeries>
 
     /** The price on [day], which can be from any time before that. */
     @Query(
@@ -46,11 +46,11 @@ interface SeriesPriceRepository : Repository<PriceSeries, Int> {
             )
         )
         FROM PriceSeries series
-        WHERE series.id IN :seriesIds
+        WHERE anyOf(series.id, :seriesIds)
         """,
     )
     fun findPricesOn(
-        seriesIds: Collection<Int>,
+        seriesIds: Array<Int>,
         day: Int,
     ): List<SeriesPoint>
 
@@ -71,11 +71,11 @@ interface SeriesPriceRepository : Repository<PriceSeries, Int> {
                 ORDER BY point.id.day
                 LIMIT :mostDays
             ) found
-        WHERE series.id IN :seriesIds
+        WHERE anyOf(series.id, :seriesIds)
         """,
     )
     fun findPricesBetween(
-        seriesIds: Collection<Int>,
+        seriesIds: Array<Int>,
         dayBefore: Int,
         endDay: Int,
         mostDays: Int,

@@ -101,7 +101,7 @@ class PortfolioChangeIntakeService(
             emptyMap()
         } else {
             portfolioCopyRepository
-                .findStates(userId, copyIds)
+                .findStates(userId, copyIds.toTypedArray())
                 .associate { it.id to CopyState(it.version, it.condition, it.removedAt) }
         }
 
@@ -118,7 +118,7 @@ class PortfolioChangeIntakeService(
             return emptyMap()
         }
         return portfolioCopyRepository
-            .findChangeTimes(userId, copyIds)
+            .findChangeTimes(userId, copyIds.toTypedArray())
             .associate { it.id to it.changedAt }
     }
 

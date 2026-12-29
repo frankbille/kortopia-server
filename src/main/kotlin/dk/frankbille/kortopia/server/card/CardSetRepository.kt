@@ -16,8 +16,8 @@ interface CardSetRepository : JpaRepository<CardSet, String> {
         limit: Limit,
     ): List<CardSet>
 
-    @Query("SELECT cardSet.id FROM CardSet cardSet WHERE cardSet.id IN :ids AND cardSet.isRemoved = FALSE")
-    fun findPresentIds(ids: Collection<String>): Set<String>
+    @Query("SELECT cardSet.id FROM CardSet cardSet WHERE anyOf(cardSet.id, :ids) AND cardSet.isRemoved = FALSE")
+    fun findPresentIds(ids: Array<String>): Set<String>
 
     /** The first after a position that had changed by [lastRevision]. */
     @Query(

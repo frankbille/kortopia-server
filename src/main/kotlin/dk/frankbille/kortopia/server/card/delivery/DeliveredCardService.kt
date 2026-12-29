@@ -32,9 +32,9 @@ class DeliveredCardService(
         change: Change,
         tally: DeliveryTally,
     ) {
-        val storedCards = storedCardRepository.findCards(lines.map { it.item.id }).associateBy { it.id }
+        val storedCards = storedCardRepository.findCards(lines.map { it.item.id }.toTypedArray()).associateBy { it.id }
         val setIds = lines.mapNotNull { it.item.content?.setId }.distinct()
-        val presentSetIds = cardSetRepository.findPresentIds(setIds)
+        val presentSetIds = cardSetRepository.findPresentIds(setIds.toTypedArray())
 
         val cardsToSave = LinkedHashMap<String, DeliveredCardContent>()
         val cardIdsToRemove = mutableListOf<String>()
@@ -93,7 +93,7 @@ class DeliveredCardService(
         change: Change,
     ) {
         if (cardIds.isNotEmpty()) {
-            cardRepository.remove(cardIds, change.revision, clock.millis())
+            cardRepository.remove(cardIds.toTypedArray(), change.revision, clock.millis())
         }
     }
 }

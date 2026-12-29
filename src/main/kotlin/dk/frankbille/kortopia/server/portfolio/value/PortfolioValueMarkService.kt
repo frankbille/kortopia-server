@@ -35,5 +35,5 @@ class PortfolioValueMarkService(
         day: Int,
     ) = cardIds
         .chunked(CARDS_AT_A_TIME)
-        .forEach { portfolioValueWorkRepository.markOwners(it, day) }
+        .forEach { portfolioValueWorkRepository.markOwners(it.toTypedArray(), day) }
 }

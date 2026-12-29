@@ -30,7 +30,7 @@ class DeliveredSetService(
         val ids = lines.map { it.item.id }
         val storedSets = cardSetRepository.findAllById(ids).associateBy { it.id }
         val isAnyRemoved = lines.any { it.item.body == null }
-        val setIdsWithCards = if (isAnyRemoved) cardRepository.findSetIdsWithCards(ids) else emptySet()
+        val setIdsWithCards = if (isAnyRemoved) cardRepository.findSetIdsWithCards(ids.toTypedArray()) else emptySet()
         for (line in lines) {
             val storedSet = storedSets[line.item.id]
             if (line.item.body == null) {

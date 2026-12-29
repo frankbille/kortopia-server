@@ -16,11 +16,11 @@ interface StoredPriceRepository : Repository<PriceSeries, Int> {
             series.id, series.cardId, series.version, series.day, series.market, series.low, series.revision
         )
         FROM PriceSeries series
-        WHERE series.cardId IN :cardIds AND series.source = :source AND series.currency = :currency
+        WHERE anyOf(series.cardId, :cardIds) AND series.source = :source AND series.currency = :currency
         """,
     )
     fun findPrices(
-        cardIds: Collection<String>,
+        cardIds: Array<String>,
         source: String,
         currency: String,
     ): List<StoredPrice>
@@ -31,11 +31,11 @@ interface StoredPriceRepository : Repository<PriceSeries, Int> {
             point.id.seriesId, point.market, point.low
         )
         FROM PricePoint point
-        WHERE point.id.seriesId IN :seriesIds AND point.id.day = :day
+        WHERE anyOf(point.id.seriesId, :seriesIds) AND point.id.day = :day
         """,
     )
     fun findPoints(
-        seriesIds: Collection<Int>,
+        seriesIds: Array<Int>,
         day: Int,
     ): List<StoredPoint>
 }

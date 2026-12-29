@@ -23,7 +23,7 @@ class PortfolioChangeService(
         if (ids.isEmpty()) {
             emptyList()
         } else {
-            portfolioChangeRepository.findReceivedIds(userId, ids)
+            portfolioChangeRepository.findReceivedIds(userId, ids.toTypedArray())
         }
 
     @Transactional(propagation = MANDATORY)

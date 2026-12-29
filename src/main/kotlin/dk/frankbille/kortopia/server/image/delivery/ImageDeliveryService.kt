@@ -84,7 +84,7 @@ class ImageDeliveryService(
         unsureFiles: MutableSet<String>,
     ) {
         val cardIds = preparedImages.images.map { it.id.cardId }.distinct()
-        val presentCardIds = cardRepository.findPresentIds(cardIds)
+        val presentCardIds = cardRepository.findPresentIds(cardIds.toTypedArray())
         val storedImages = cardImageRepository.findByIdCardIdIn(cardIds).associateBy { it.id }
         val changes = ImageChanges(imageStore, storedImages, unsureFiles)
         val (goodImages, orphans) = preparedImages.images.partition { it.id.cardId in presentCardIds }

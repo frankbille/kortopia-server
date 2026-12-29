@@ -30,11 +30,11 @@ interface PriceSeriesRepository : JpaRepository<PriceSeries, Int> {
         """
         SELECT series
         FROM Card card JOIN PriceSeries series ON series.cardId = card.id
-        WHERE card.id IN :cardIds AND card.isRemoved = FALSE
+        WHERE anyOf(card.id, :cardIds) AND card.isRemoved = FALSE
         ORDER BY series.cardId, series.version, series.source, series.currency
         """,
     )
-    fun findOfCards(cardIds: Collection<String>): List<PriceSeries>
+    fun findOfCards(cardIds: Array<String>): List<PriceSeries>
 
     @Query(
         """

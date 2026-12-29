@@ -13,8 +13,8 @@ interface StoredCardRepository : Repository<Card, String> {
             card.id, card.setId, card.position, card.body, card.details, card.isRemoved
         )
         FROM Card card
-        WHERE card.id IN :ids
+        WHERE anyOf(card.id, :ids)
         """,
     )
-    fun findCards(ids: Collection<String>): List<StoredCard>
+    fun findCards(ids: Array<String>): List<StoredCard>
 }

@@ -17,11 +17,11 @@ interface CardRepository : JpaRepository<Card, String> {
         limit: Limit,
     ): List<Card>
 
-    @Query("SELECT card.id FROM Card card WHERE card.id IN :ids AND card.isRemoved = FALSE")
-    fun findPresentIds(ids: Collection<String>): Set<String>
+    @Query("SELECT card.id FROM Card card WHERE anyOf(card.id, :ids) AND card.isRemoved = FALSE")
+    fun findPresentIds(ids: Array<String>): Set<String>
 
-    @Query("SELECT DISTINCT card.setId FROM Card card WHERE card.setId IN :setIds AND card.isRemoved = FALSE")
-    fun findSetIdsWithCards(setIds: Collection<String>): Set<String>
+    @Query("SELECT DISTINCT card.setId FROM Card card WHERE anyOf(card.setId, :setIds) AND card.isRemoved = FALSE")
+    fun findSetIdsWithCards(setIds: Array<String>): Set<String>
 
     /** The first after a position that had changed by [lastRevision]. */
     @Query(
@@ -73,21 +73,21 @@ interface CardRepository : JpaRepository<Card, String> {
         """
         SELECT new dk.frankbille.kortopia.server.card.CardContent(card.body, card.smallImage, card.largeImage)
         FROM Card card
-        WHERE card.id IN :ids AND card.isRemoved = FALSE
+        WHERE anyOf(card.id, :ids) AND card.isRemoved = FALSE
         """,
     )
-    fun findContent(ids: Collection<String>): List<CardContent>
+    fun findContent(ids: Array<String>): List<CardContent>
 
     @Modifying
     @Query(
         """
         UPDATE Card card
         SET card.isRemoved = TRUE, card.revision = :revision, card.updatedAt = :updatedAt
-        WHERE card.id IN :ids
+        WHERE anyOf(card.id, :ids)
         """,
     )
     fun remove(
-        ids: Collection<String>,
+        ids: Array<String>,
         revision: Long,
         updatedAt: Long,
     )

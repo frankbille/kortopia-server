@@ -39,12 +39,12 @@ interface PortfolioValueWorkRepository : Repository<PortfolioValueWork, String> 
         SET work.marks = work.marks + 1,
             work.fromDay = CASE WHEN work.fromDay < :day THEN work.fromDay ELSE :day END
         WHERE work.userId IN (
-            SELECT portfolioCopy.userId FROM PortfolioCopy portfolioCopy WHERE portfolioCopy.cardId IN :cardIds
+            SELECT portfolioCopy.userId FROM PortfolioCopy portfolioCopy WHERE anyOf(portfolioCopy.cardId, :cardIds)
         )
         """,
     )
     fun markOwners(
-        cardIds: Collection<String>,
+        cardIds: Array<String>,
         day: Int,
     )
 

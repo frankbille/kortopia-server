@@ -56,6 +56,8 @@ the European Central Bank <--- once a day --- exchange rates
 - **Don't mix SQL or `@Modifying` queries with loaded entities of the same rows** in one transaction: the entities don't hear of it, and may write the old values back.
 - An entity whose id the program makes extends `AssignedIdEntity`. Otherwise JPA asks for the row before each `INSERT`.
 - **A delivery makes no entities of cards and prices.** It reads small classes (`SELECT new …`) and writes with SQL, or the memory would be full after some ten thousand.
+- **Many ids go into a query with `anyOf(card.id, :ids)`** and not `IN`, which writes each of them into the statement: with thousands, that took longer than finding the rows. `AnyOfFunction` makes it. `IN` is fine for a few, such as languages.
+- A query in `@Query` is complete as it is written: Spring Data can't add a `Sort` to it (`PlainQueryEnhancerSelector` says why).
 
 ## How sync works
 
@@ -170,7 +172,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **Text from elsewhere that is kept or shown to administrators goes through `safeText`**: it takes out keys, emails and what can't be seen, and has a longest length.
 - Sessions and keys are random and stored as SHA-256. Passwords are Argon2id, at most two at a time because each takes 19 MB.
 - Limits on attempts are in memory (`AttemptLimitService`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
-- What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 256 MB for all its data, and
+- What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 224 MB for all its data, and
   stops if it runs out. Think of that when something new comes from outside.
 - What lasts needs the password again: a new password, a new way to sign in, deleting the user.
 - The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.

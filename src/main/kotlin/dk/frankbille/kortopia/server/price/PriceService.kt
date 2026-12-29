@@ -68,7 +68,7 @@ class PriceService(
 
     fun findPrices(
         @Valid input: CardIdsInput,
-    ): List<PriceSeries> = priceSeriesRepository.findOfCards(input.ids.distinct())
+    ): List<PriceSeries> = priceSeriesRepository.findOfCards(input.ids.distinct().toTypedArray())
 
     fun findPricesOfSet(
         language: String,
@@ -78,7 +78,7 @@ class PriceService(
     fun findPricesOfCard(
         language: String,
         part: String,
-    ): List<PriceSeries> = priceSeriesRepository.findOfCards(listOf(cardService.requireCard(language, part)))
+    ): List<PriceSeries> = priceSeriesRepository.findOfCards(arrayOf(cardService.requireCard(language, part)))
 
     /** A year back, unless something else is asked for. */
     fun findHistory(

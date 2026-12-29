@@ -104,7 +104,7 @@ class CardIndexService(
     /** Looks once more, now that nobody else can write cards. */
     private fun correct(cardIds: Set<String>): Int =
         feedService.write(FeedName.CARDS) {
-            val corrections = findCorrections(cardIndexRepository.findCards(cardIds))
+            val corrections = findCorrections(cardIndexRepository.findCards(cardIds.toTypedArray()))
             cardIndexBatchRepository.save(corrections)
             corrections.size
         }

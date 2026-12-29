@@ -18,12 +18,12 @@ interface PortfolioChangeRepository : JpaRepository<PortfolioChange, PortfolioCh
     @Query(
         """
         SELECT portfolioChange.id.id FROM PortfolioChange portfolioChange
-        WHERE portfolioChange.id.userId = :userId AND portfolioChange.id.id IN :ids
+        WHERE portfolioChange.id.userId = :userId AND anyOf(portfolioChange.id.id, :ids)
         """,
     )
     fun findReceivedIds(
         userId: String,
-        ids: Collection<String>,
+        ids: Array<String>,
     ): List<String>
 
     @Modifying

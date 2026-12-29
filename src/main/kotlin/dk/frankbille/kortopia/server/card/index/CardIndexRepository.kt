@@ -20,6 +20,6 @@ interface CardIndexRepository : JpaRepository<CardIndexEntry, String> {
         limit: Limit,
     ): List<CardWithEntry>
 
-    @Query("$CARD_WITH_ENTRY WHERE card.id IN :cardIds")
-    fun findCards(cardIds: Collection<String>): List<CardWithEntry>
+    @Query("$CARD_WITH_ENTRY WHERE anyOf(card.id, :cardIds)")
+    fun findCards(cardIds: Array<String>): List<CardWithEntry>
 }

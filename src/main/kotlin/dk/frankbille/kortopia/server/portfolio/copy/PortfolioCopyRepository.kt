@@ -65,24 +65,24 @@ interface PortfolioCopyRepository : Repository<PortfolioCopy, PortfolioCopyId> {
             portfolioCopy.id, portfolioCopy.version, portfolioCopy.condition, portfolioCopy.removedAt
         )
         FROM PortfolioCopy portfolioCopy
-        WHERE portfolioCopy.userId = :userId AND portfolioCopy.id IN :ids
+        WHERE portfolioCopy.userId = :userId AND anyOf(portfolioCopy.id, :ids)
         """,
     )
     fun findStates(
         userId: String,
-        ids: Collection<String>,
+        ids: Array<String>,
     ): List<StoredCopyState>
 
     /** Those of [ids] that the user has a copy with. */
     @Query(
         """
         SELECT portfolioCopy.id FROM PortfolioCopy portfolioCopy
-        WHERE portfolioCopy.userId = :userId AND portfolioCopy.id IN :ids
+        WHERE portfolioCopy.userId = :userId AND anyOf(portfolioCopy.id, :ids)
         """,
     )
     fun findExistingIds(
         userId: String,
-        ids: Collection<String>,
+        ids: Array<String>,
     ): List<String>
 
     /** When each copy became what it is: at its last change, or else when it was added. */
@@ -99,11 +99,11 @@ interface PortfolioCopyRepository : Repository<PortfolioCopy, PortfolioCopyId> {
             )
         )
         FROM PortfolioCopy portfolioCopy
-        WHERE portfolioCopy.userId = :userId AND portfolioCopy.id IN :ids
+        WHERE portfolioCopy.userId = :userId AND anyOf(portfolioCopy.id, :ids)
         """,
     )
     fun findChangeTimes(
         userId: String,
-        ids: Collection<String>,
+        ids: Array<String>,
     ): List<CopyChangedAt>
 }
