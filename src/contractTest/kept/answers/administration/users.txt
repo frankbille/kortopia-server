@@ -1,0 +1,58 @@
+GET /api/v1/admin/users
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "users": [
+    {
+      "id": "<an id>",
+      "username": "Asta",
+      "administrator": false,
+      "disabled": false,
+      "hasPassword": false,
+      "createdAt": <now>
+    },
+    {
+      "id": "<an id>",
+      "username": "bente",
+      "administrator": false,
+      "disabled": false,
+      "hasPassword": false,
+      "createdAt": <now>
+    },
+    {
+      "id": "<an id>",
+      "username": "keeper",
+      "administrator": true,
+      "disabled": false,
+      "hasPassword": true,
+      "createdAt": <now>
+    },
+    {
+      "id": "<an id>",
+      "username": "solveig",
+      "administrator": false,
+      "disabled": false,
+      "hasPassword": false,
+      "createdAt": <now>
+    },
+    {
+      "id": "<an id>",
+      "username": "Tyra",
+      "administrator": false,
+      "disabled": false,
+      "hasPassword": false,
+      "createdAt": <now>
+    },
+    {
+      "id": "<an id>",
+      "username": "Øjvind",
+      "administrator": false,
+      "disabled": false,
+      "hasPassword": false,
+      "createdAt": <now>
+    }
+  ]
+}

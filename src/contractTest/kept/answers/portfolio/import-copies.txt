@@ -1,0 +1,65 @@
+POST /api/v1/portfolio/sync
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Runa's portfolio>.2.",
+  "more": false,
+  "refused": [],
+  "copies": [
+    {
+      "id": "35e226f6-9c76-580e-8498-ce418b0d9bea",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "",
+      "addedAt": 1717200000000
+    },
+    {
+      "id": "61ddc4d4-bf00-50a3-afde-0f564fb2e12f",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "",
+      "addedAt": 1717200000000
+    },
+    {
+      "id": "912d87f4-98f8-5506-bafb-93b0ad1bb5cd",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "",
+      "addedAt": 1717200000000
+    }
+  ],
+  "removed": []
+}

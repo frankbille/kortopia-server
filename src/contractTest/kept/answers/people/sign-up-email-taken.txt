@@ -1,0 +1,11 @@
+POST /api/v1/auth/sign-up
+
+409
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 409,
+  "code": "taken",
+  "detail": "Another user has that username or email"
+}

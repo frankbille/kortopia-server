@@ -45,6 +45,8 @@ class ReadableRows {
             value is Long && column in TIMES -> time(value)
             column == "password_hash" -> password(value.toString())
             "$table.$column" in RANDOM -> length(value)
+            // How often there was something to work out depends on how fast it was done.
+            column == "marks" -> "<a number>"
             // How well a machine packs can differ.
             column == "bytes" && row["derived"] == true -> "<a number>"
             column.endsWith("_hash") -> disguise.hide(value.toString()).takeIf { it.startsWith("<") } ?: length(value)

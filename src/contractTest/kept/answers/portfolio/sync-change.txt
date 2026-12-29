@@ -1,0 +1,31 @@
+POST /api/v1/portfolio/sync
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Cilla's portfolio>.3.",
+  "more": false,
+  "refused": [],
+  "copies": [
+    {
+      "id": "00000000-0000-1000-8000-000000000001",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "reverse",
+      "condition": "near-mint",
+      "addedAt": 1717200000000
+    }
+  ],
+  "removed": []
+}

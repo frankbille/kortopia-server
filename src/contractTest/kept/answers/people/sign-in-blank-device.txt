@@ -1,0 +1,11 @@
+POST /api/v1/auth/sign-in
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "The device needs a name of at most 100 characters"
+}

@@ -1,0 +1,6 @@
+POST /api/v1/me/delete
+
+204
+cache-control: no-store
+
+(empty)

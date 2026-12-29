@@ -1,0 +1,6 @@
+DELETE /api/v1/admin/sync-keys/<an id>
+
+204
+cache-control: no-store
+
+(empty)

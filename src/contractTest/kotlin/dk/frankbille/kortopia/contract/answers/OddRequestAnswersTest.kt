@@ -22,6 +22,7 @@ class OddRequestAnswersTest {
 
     @BeforeAll
     fun fill() {
+        kept.callUser(anna.get("/me").text("id"), "Anna")
         MossHollow.deliverCards(deliverer)
         deliverer.deliver("/ingest/sets", listOf(ManyCards.set)).expect(200)
         deliverer.deliver("/ingest/cards", ManyCards.cards).expect(200)

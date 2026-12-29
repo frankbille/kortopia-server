@@ -1,0 +1,21 @@
+GET /api/v1/admin/sync-keys
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "keys": [
+    {
+      "id": "<an id>",
+      "name": "Used delivery",
+      "createdAt": 1718000000000,
+      "lastUsedAt": <now>
+    },
+    {
+      "id": "<an id>",
+      "name": "Idle delivery",
+      "createdAt": 1718000001000
+    }
+  ]
+}

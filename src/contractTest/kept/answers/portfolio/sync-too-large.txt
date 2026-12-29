@@ -1,0 +1,10 @@
+POST /api/v1/portfolio/sync
+
+413
+content-type: application/problem+json
+
+{
+  "status": 413,
+  "code": "too_large",
+  "detail": "At most 8192 KB is allowed here"
+}

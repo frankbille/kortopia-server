@@ -1,0 +1,13 @@
+GET /api/v1/me
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "id": "<an id>",
+  "username": "ulla",
+  "administrator": false,
+  "hasPassword": true,
+  "identities": []
+}

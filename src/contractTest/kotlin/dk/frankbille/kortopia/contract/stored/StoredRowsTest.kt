@@ -82,6 +82,8 @@ class StoredRowsTest {
         readable.call(anna.get("/me").text("id"), "Anna's id")
         readable.call(keeper.get("/me").text("id"), "the keeper's id")
         anna.post("/portfolio/import", PretendPortfolio.import).expect(200)
+        // The values get their numbers when they are worked out, so that is done one thing at a time.
+        server.waitUntilWorkedOut()
         anna.post("/portfolio/sync", mapOf("changes" to PretendPortfolio.everythingThatCanHappen)).expect(200)
         val renewed = anna.post("/auth/renew").expect(200).text("key")
         readable.call(renewed, "Anna's renewed key")
