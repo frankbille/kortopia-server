@@ -4,6 +4,7 @@ import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 
 /** Does several things in threads of their own. */
 object AtTheSameTime {
@@ -23,6 +24,10 @@ object AtTheSameTime {
             results.map { it.get() }
         }
     }
+
+    /** Begins, and goes on beside what comes next. */
+    fun <T> begin(work: () -> T): Future<T> =
+        FutureTask(work).also { Thread.startVirtualThread(it) }
 
     /** The same thing, this many times. */
     fun <T> times(

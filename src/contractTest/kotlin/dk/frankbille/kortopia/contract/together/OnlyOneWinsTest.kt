@@ -19,7 +19,9 @@ import org.junit.jupiter.api.Test
 class OnlyOneWinsTest {
 
     private val provider = PretendProvider(givesRefreshTokens = true)
-    private val server = TestServer(settings = provider.settings())
+    private val server = TestServer(
+        settings = provider.settings() + ("KORTOPIA_OIDC_MAIN_USERSGROUP" to "moss-friends"),
+    )
     private val deliverer = server.newDeliverer()
     private val anna = server.newUser("anna")
 
@@ -36,7 +38,7 @@ class OnlyOneWinsTest {
 
     @Test
     fun `a code from the provider is good for one session`() {
-        val signIn = ProviderSignIn(provider, PretendPerson("person-1", "mira"))
+        val signIn = ProviderSignIn(provider, friend("mira"))
         val code = signIn.codeFor(server.anonymous())
 
         val answers = AtTheSameTime.times(5) { signIn.finish(server.anonymous(), code) }
@@ -46,7 +48,7 @@ class OnlyOneWinsTest {
 
     @Test
     fun `somebody new who signs in on three devices is one user`() {
-        val signIns = List(3) { ProviderSignIn(provider, PretendPerson("person-2", "nora")) }
+        val signIns = List(3) { ProviderSignIn(provider, friend("nora")) }
         val codes = signIns.map { it.codeFor(server.anonymous()) }
 
         val answers = AtTheSameTime.times(3) { signIns[it].finish(server.anonymous(), codes[it]) }
@@ -58,7 +60,7 @@ class OnlyOneWinsTest {
     /** Its refresh token is good for one use, so asking twice would sign the phone out. */
     @Test
     fun `the provider is asked once when a phone asks for many things`() {
-        val phone = ProviderSignIn(provider, PretendPerson("person-3", "olga")).signIn(server.anonymous())
+        val phone = ProviderSignIn(provider, friend("olga")).signIn(server.anonymous())
         val id = phone.get("/me").text("id")
         val asked = provider.askedAgain.size
         server.database.update("UPDATE session SET ask_at = 1 WHERE user_id = ?", id)
@@ -154,6 +156,9 @@ class OnlyOneWinsTest {
         }
         assertThat(anna.get("/cards/en/moss1-001/prices").expect(200).json.get("prices")).hasSize(1)
     }
+
+    private fun friend(name: String): PretendPerson =
+        PretendPerson("person-$name", name, groups = listOf("moss-friends"))
 
     private fun copies(client: Client): Int =
         client.post("/portfolio/sync", mapOf("changes" to emptyList<Any>())).expect(200).json.get("copies").size()

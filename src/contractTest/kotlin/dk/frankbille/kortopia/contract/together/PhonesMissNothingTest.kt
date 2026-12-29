@@ -9,6 +9,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -65,7 +66,7 @@ class PhonesMissNothingTest {
         server.waitUntilWorkedOut()
 
         val everything = Phone(anna).also { it.syncAll() }.contents()
-        assertThat(everything.getValue("cards")).hasSizeGreaterThan(CARDS - 5)
+        assertThat(everything.getValue("cards")).hasSize(MossHollow.cards.size + CARDS * 19 / 20)
         assertThat(everything.getValue("copies")).hasSize(3 + ROUNDS)
         for (phone in phones) {
             phone.syncAll()
@@ -130,20 +131,17 @@ class PhonesMissNothingTest {
         sync: (Phone) -> Unit,
     ) {
         val phone = Phone(client).also(sync)
-        val held = server.database.hold(lock)
-        AtTheSameTime.all(
-            slow,
-            {
-                held.use {
-                    server.waitUntil("the slow one waits") { server.database.countWaiting() >= 1 }
-                    val second = Thread.startVirtualThread { quick() }
-                    // It is done at once if it doesn't wait for the first, as it does today. Both are fine.
-                    second.join(QUICK_ENOUGH)
-                    sync(phone)
-                }
-            },
-        )
-        server.waitUntil("the quick one is done as well") { server.database.countWaiting() == 0L }
+        val (first, second) = server.database.hold(lock).use {
+            val first = AtTheSameTime.begin(slow)
+            server.waitUntil("the slow one waits") { server.database.countWaiting() >= 1 }
+            val second = AtTheSameTime.begin(quick)
+            // Today it waits for the slow one. If it doesn't, it is done before this ends. Both are fine.
+            runCatching { second.get(QUICK_ENOUGH, TimeUnit.MILLISECONDS) }
+            sync(phone)
+            first to second
+        }
+        first.get()
+        second.get()
 
         sync(phone)
         val everything = Phone(client).also(sync)
