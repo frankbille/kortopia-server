@@ -1,0 +1,17 @@
+GET /api/v1/sets?language=ja
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "sets": [
+    {
+      "id": "ja/koke1",
+      "language": "ja",
+      "name": "こけの谷",
+      "releaseDate": "2023-11-10"
+    }
+  ]
+}

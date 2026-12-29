@@ -1,0 +1,17 @@
+GET /api/v1/rates
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "day": "2024-06-13",
+  "base": "EUR",
+  "source": "ecb",
+  "rates": {
+    "DKK": 7.5012,
+    "EUR": 1,
+    "USD": 1.25
+  }
+}

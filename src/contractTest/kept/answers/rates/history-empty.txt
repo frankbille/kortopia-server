@@ -1,0 +1,12 @@
+GET /api/v1/rates/history?from=2024-06-12&to=2024-06-12
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "base": "EUR",
+  "source": "ecb",
+  "days": []
+}

@@ -1,0 +1,11 @@
+GET /api/v1/cards/en/moss1-001/prices/history?from=2024-06-11&to=2024-06-10
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "'from' is after 'to'"
+}

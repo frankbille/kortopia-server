@@ -1,0 +1,35 @@
+GET /api/v1/cards/en/moss1-001/prices
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "prices": [
+    {
+      "card": "en/moss1-001",
+      "version": "normal",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "day": "2024-06-15",
+      "market": 146,
+      "low": 0
+    },
+    {
+      "card": "en/moss1-001",
+      "version": "normal",
+      "source": "tcgplayer",
+      "currency": "USD",
+      "day": "2024-06-11",
+      "market": 175,
+      "low": 110
+    },
+    {
+      "card": "en/moss1-001",
+      "version": "reverse",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "day": "2024-06-13"
+    }
+  ]
+}

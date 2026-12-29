@@ -1,0 +1,9 @@
+GET /api/v1/sets/en/fern1/prices
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "prices": []
+}

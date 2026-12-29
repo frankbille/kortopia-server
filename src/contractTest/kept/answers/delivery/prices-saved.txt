@@ -1,0 +1,15 @@
+POST /api/v1/ingest/prices?source=counted&currency=EUR&day=2024-06-10
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 1,
+  "changed": 1,
+  "unchanged": 1,
+  "removed": 0,
+  "refusedCount": 0,
+  "refused": []
+}

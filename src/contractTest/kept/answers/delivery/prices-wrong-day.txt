@@ -1,0 +1,11 @@
+POST /api/v1/ingest/prices?source=market&currency=EUR&day=2024-06-31
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "'day' must be a day such as 2026-12-28"
+}

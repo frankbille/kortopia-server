@@ -1,0 +1,11 @@
+POST /api/v1/ingest/prices?source=market&currency=eur&day=2024-06-10
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "'currency' is three letters, such as EUR"
+}

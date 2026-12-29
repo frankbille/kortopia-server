@@ -1,0 +1,15 @@
+POST /api/v1/ingest/images
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 0,
+  "changed": 1,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 0,
+  "refused": []
+}

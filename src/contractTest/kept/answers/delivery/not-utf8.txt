@@ -1,0 +1,22 @@
+POST /api/v1/ingest/sets?strict=true
+
+422
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": false,
+  "code": "strict",
+  "added": 1,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 1,
+  "refused": [
+    {
+      "line": 1,
+      "code": "invalid",
+      "detail": "The line isn't UTF-8"
+    }
+  ]
+}

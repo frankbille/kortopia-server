@@ -53,21 +53,72 @@ class CardAnswersTest {
     }
 
     @Nested
-    inner class Sets {
+    inner class Languages {
 
         @Test
-        fun `all sets come, the newest first`() {
-            kept.compare("cards/sets", phone.get("/sets"))
+        fun `only the language that is asked for comes`() {
+            kept.compare("cards/changes-one-language", phone.get("/changes/cards?language=ja"))
         }
 
         @Test
-        fun `the same sets aren't sent again`() {
-            val etag = phone.get("/sets").header("ETag")!!
+        fun `two languages can be asked for`() {
+            kept.compare("cards/changes-two-languages", phone.get("/changes/cards?language=ja&language=en"))
+        }
 
-            val again = phone.get("/sets", "If-None-Match" to etag)
+        @Test
+        fun `the order of the languages makes no difference to the cursor`() {
+            val one = phone.get("/changes/cards?language=ja&language=en").text("cursor")
+            val other = phone.get("/changes/cards?language=en&language=ja&language=en").text("cursor")
 
-            kept.compare("cards/sets-not-changed", again)
-            assertThat(again.header("ETag")).isEqualTo(etag)
+            assertThat(other).isEqualTo(one)
+            phone.get("/changes/cards?language=en&language=ja&cursor=$one").expect(200)
+        }
+    }
+
+    @Nested
+    inner class OneByOne {
+
+        private val pages by lazy { Pages.oneByOne(phone, "/changes/cards") }
+
+        @Test
+        fun `a page can end after a set`() {
+            kept.compare("cards/changes-page-with-a-set", pages.first())
+        }
+
+        @Test
+        fun `a page can end after a card`() {
+            kept.compare("cards/changes-page-with-a-card", pages[3])
+        }
+
+        @Test
+        fun `the last page says that there is no more`() {
+            kept.compare("cards/changes-last-page", pages.last())
+        }
+
+        @Test
+        fun `the cursor says where in a change the page ended`() {
+            val positions = pages.map { CursorContent.of(it.text("cursor")) }.map { "${it.change} ${it.key}" }
+
+            assertThat(positions).containsExactly(
+                "1 0en/fern1",
+                "1 0en/moss1",
+                "1 0ja/koke1",
+                "2 1en/moss1-%3F+é",
+                "2 1en/moss1-001",
+                "2 1en/moss1-002",
+                "3 ",
+            )
+        }
+
+        @Test
+        fun `the pages together have everything, in the same order`() {
+            val everything = phone.get("/changes/cards").json
+
+            for (field in listOf("sets", "cards")) {
+                val paged = pages.flatMap { page -> page.json.get(field).toList() }
+
+                assertThat(paged).containsExactlyElementsOf(everything.get(field).toList())
+            }
         }
     }
 

@@ -1,0 +1,33 @@
+GET /api/v1/changes/prices?cursor=<epoch>.RjbozGNw.5.
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.RjbozGNw.6.",
+  "more": false,
+  "sources": [
+    {
+      "source": "cardmarket",
+      "currency": "EUR",
+      "day": "2024-06-15"
+    },
+    {
+      "source": "tcgplayer",
+      "currency": "USD",
+      "day": "2024-06-11"
+    }
+  ],
+  "prices": [
+    {
+      "card": "en/moss1-001",
+      "version": "normal",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "day": "2024-06-15",
+      "market": 146,
+      "low": 0
+    }
+  ]
+}

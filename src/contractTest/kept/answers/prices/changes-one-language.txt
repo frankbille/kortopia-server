@@ -1,0 +1,33 @@
+GET /api/v1/changes/prices?language=ja
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.SGGcFRtI.5.",
+  "more": false,
+  "sources": [
+    {
+      "source": "cardmarket",
+      "currency": "EUR",
+      "day": "2024-06-13"
+    },
+    {
+      "source": "tcgplayer",
+      "currency": "USD",
+      "day": "2024-06-11"
+    }
+  ],
+  "prices": [
+    {
+      "card": "ja/koke1-001",
+      "version": "normal",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "day": "2024-06-10",
+      "market": 900,
+      "low": 700
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+GET /api/v1/rates/history
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "base": "EUR",
+  "source": "ecb",
+  "days": [
+    {
+      "day": "2024-06-10",
+      "rates": {
+        "DKK": 7.5,
+        "EUR": 1,
+        "USD": 1.08
+      }
+    },
+    {
+      "day": "2024-06-11",
+      "rates": {
+        "DKK": 7.4590,
+        "EUR": 1,
+        "USD": 1.0750
+      }
+    },
+    {
+      "day": "2024-06-13",
+      "rates": {
+        "DKK": 7.5012,
+        "EUR": 1,
+        "USD": 1.25
+      }
+    }
+  ]
+}
