@@ -9,7 +9,10 @@ import java.util.zip.Adler32
 import java.util.zip.CRC32
 import javax.imageio.ImageIO
 
-/** Pictures drawn by the tests. The same drawing has the same bytes on every machine, so its checksum can be compared with a kept one. */
+/**
+ * Pictures drawn by the tests. The same drawing has the same bytes on every machine, so its checksum can be compared
+ * with a kept one.
+ */
 object Drawings {
 
     /** A WebP file of 300 x 420 with squares. Java can't write one, so here it is as text. */
@@ -38,7 +41,8 @@ object Drawings {
         }
         val header = number(width) + number(height) + byteArrayOf(8, 2, 0, 0, 0)
         val signature = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-        return signature + part("IHDR", header) + part("IDAT", notPacked(rows.toByteArray())) + part("IEND", byteArrayOf())
+        val drawing = notPacked(rows.toByteArray())
+        return signature + part("IHDR", header) + part("IDAT", drawing) + part("IEND", byteArrayOf())
     }
 
     /** Its bytes can differ between versions of Java, so don't keep its checksum. */

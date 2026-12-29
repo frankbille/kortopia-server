@@ -5,8 +5,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * A text in `src/contractTest/kept` that what the server does has to be equal to. `./gradlew writeKeptAnswers` writes all of them again
- * instead of comparing, and what it changes is then a change to the contract.
+ * A text in `src/contractTest/kept` that what the server does has to be equal to. `./gradlew writeKeptAnswers` writes
+ * all of them again instead of comparing, and what it changes is then a change to the contract.
  *
  * @param name the path of the file, without `.txt`. Write it out in the test: [KeptFilesTest] looks for it there
  */
@@ -60,6 +60,7 @@ class KeptFile(
 
         private const val MOST_LINES = 40
         private const val HOW_TO_WRITE =
-            "Is the change meant? Then write the kept files again with ./gradlew writeKeptAnswers, and explain it in the pull request."
+            "Is the change meant? Then write the kept files again with ./gradlew writeKeptAnswers, " +
+                "and explain it in the pull request."
     }
 }

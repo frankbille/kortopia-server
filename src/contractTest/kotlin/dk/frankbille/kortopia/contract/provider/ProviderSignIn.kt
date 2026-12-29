@@ -2,23 +2,29 @@ package dk.frankbille.kortopia.contract.provider
 
 import dk.frankbille.kortopia.contract.http.Answer
 import dk.frankbille.kortopia.contract.http.Client
-import java.security.MessageDigest
-import java.util.Base64
+import dk.frankbille.kortopia.contract.kept.Checksum
 
 /**
- * The steps of signing in to the app with the [PretendProvider]: the app's window goes to the server, to the provider, back to the server and
- * then to the app. Each step can be done by itself, also by another version of the server than the one before.
+ * The steps of signing in to the app with the [PretendProvider]: the app's window goes to the server, to the provider,
+ * back to the server and then to the app. Each step can be done by itself, also by another version of the server than
+ * the one before.
  */
 class ProviderSignIn(
     private val provider: PretendProvider,
     private val person: PretendPerson,
 ) {
 
-    private var cookie = ""
-    private var wayToProvider = ""
+
+    /** With its name. */
+    var cookie = ""
+        private set
+
+    /** Where the server sent the browser. */
+    var wayToProvider = ""
+        private set
 
     /** What the app asks for, and keeps the [VERIFIER] of. */
-    val startPath = "/auth/oidc/main/start?challenge=${checksum(VERIFIER)}&state=$STATE"
+    val startPath = "/auth/oidc/main/start?challenge=${Checksum.of(VERIFIER)}&state=$STATE"
 
     /** The app opens its sign-in window. */
     fun start(client: Client): Answer {
@@ -65,9 +71,5 @@ class ProviderSignIn(
 
         const val VERIFIER = "a-verifier-that-is-the-same-each-time-in-the-tests"
         const val STATE = "a-state-of-the-app-in-the-tests"
-
-        /** SHA-256 as base64url, as the app makes its challenge. */
-        fun checksum(text: String): String =
-            Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
     }
 }

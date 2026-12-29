@@ -1,8 +1,8 @@
 package dk.frankbille.kortopia.contract.kept
 
 /**
- * Puts line breaks in JSON, so that a person can read and compare it. It never reads a value: numbers, texts and the order of fields are
- * shown exactly as the server wrote them, so `1.0` isn't the same as `1`.
+ * Puts line breaks in JSON, so that a person can read and compare it. It never reads a value: numbers, texts and the
+ * order of fields are shown exactly as the server wrote them, so `1.0` isn't the same as `1`.
  */
 object ReadableJson {
 

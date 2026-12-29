@@ -6,8 +6,8 @@ import java.nio.file.Path
 import java.security.MessageDigest
 
 /**
- * An image from the registry. Its program is copied out and started directly, as the one from the checkout is: so both can reach a pretend
- * provider on this machine, which the server only accepts at the address 127.0.0.1.
+ * An image from the registry. Its program is copied out and started directly, as the one from the checkout is: so both
+ * can reach a pretend provider on this machine, which the server only accepts at the address 127.0.0.1.
  */
 class PublishedImage(
     private val name: String,

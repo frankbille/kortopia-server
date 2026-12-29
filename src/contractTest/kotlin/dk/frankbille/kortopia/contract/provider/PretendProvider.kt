@@ -3,10 +3,10 @@ package dk.frankbille.kortopia.contract.provider
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dk.frankbille.kortopia.contract.http.Answer
+import dk.frankbille.kortopia.contract.kept.Checksum
 import java.net.InetSocketAddress
 import java.net.URI
 import java.net.URLDecoder
-import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -14,8 +14,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 /**
- * A small OpenID Connect provider on this machine. It checks what the server sends as a real one does, and answers about the people it is
- * told of.
+ * A small OpenID Connect provider on this machine. It checks what the server sends as a real one does, and answers
+ * about the people it is told of.
  *
  * @param givesRefreshTokens does it know the scope `offline_access`? Its refresh tokens are good for one use
  */
@@ -76,9 +76,9 @@ class PretendProvider(
     ): String {
         check(address.startsWith("$issuer/authorize?")) { "The server sent the browser to $address" }
         val request = query(URI(address).rawQuery)
-        check(request["client_id"] == CLIENT && request["response_type"] == "code" && request["code_challenge_method"] == "S256") {
-            "The server asked for $request"
-        }
+        check(request["client_id"] == CLIENT) { "The server asked for $request" }
+        check(request["response_type"] == "code") { "The server asked for $request" }
+        check(request["code_challenge_method"] == "S256") { "The server asked for $request" }
         val code = "code-${UUID.randomUUID()}"
         approvals[code] = Approval(person, request)
         people[person.subject] = person
@@ -135,7 +135,7 @@ class PretendProvider(
     ) {
         val approval = approvals.remove(form["code"].orEmpty())
         val isRight = approval != null &&
-            checksum(form["code_verifier"].orEmpty()) == approval.request["code_challenge"] &&
+            Checksum.of(form["code_verifier"].orEmpty()) == approval.request["code_challenge"] &&
             form["redirect_uri"] == approval.request["redirect_uri"]
         if (!isRight) {
             return exchange.answer(400, mapOf("error" to "invalid_grant"))
@@ -187,9 +187,6 @@ class PretendProvider(
 
     private fun basicAuthorization(): String =
         "Basic " + Base64.getEncoder().encodeToString("$CLIENT:$SECRET".toByteArray())
-
-    private fun checksum(text: String): String =
-        Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(text.toByteArray()))
 
     private fun form(exchange: HttpExchange): Map<String, String> =
         query(String(exchange.requestBody.readAllBytes()))

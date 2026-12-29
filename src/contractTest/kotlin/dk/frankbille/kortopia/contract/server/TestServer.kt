@@ -5,9 +5,11 @@ import org.assertj.core.api.Assertions.assertThat
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
+import java.util.concurrent.Semaphore
 
 /**
- * A server with a database and a data folder of its own. It can be stopped and started again with both, also as another version.
+ * A server with a database and a data folder of its own. It can be stopped and started again with both, also as another
+ * version.
  *
  * @param settings on top of the ones every server needs. An empty value takes one of those away
  */
@@ -19,12 +21,8 @@ class TestServer(
     val database = TestDatabase()
     val dataFolder: Path = Files.createTempDirectory("kortopia-contract-data")
 
-    var process: ServerProcess = ServerProcess(program, environment())
+    var process: ServerProcess = start(program)
         private set
-
-    init {
-        waitUntilReady()
-    }
 
     val address: String
         get() = "http://127.0.0.1:${process.port}"
@@ -66,13 +64,12 @@ class TestServer(
         if (process.isRunning) {
             stop()
         }
-        process = ServerProcess(program, environment())
-        waitUntilReady()
+        process = start(program)
     }
 
     /**
-     * The values of portfolios and the totals of prices are worked out after the answer to what changed them. This waits until nothing is
-     * left to do.
+     * The values of portfolios and the totals of prices are worked out after the answer to what changed them. This
+     * waits until nothing is left to do.
      */
     fun waitUntilWorkedOut() {
         waitUntil("the values and the totals are worked out") {
@@ -123,14 +120,29 @@ class TestServer(
             ) + settings
         ).filterValues { it.isNotEmpty() }
 
-    private fun waitUntilReady() {
-        waitUntil("the server was ready", within = Duration.ofMinutes(2)) {
-            check(process.isRunning) { "The server stopped:\n${process.output()}" }
-            runCatching { anonymous().getAt("/actuator/health").status }.getOrNull() == 200
+    private fun start(program: ServerProgram): ServerProcess {
+        // Starting is most of the work, and a small machine that starts many at once finishes none of them.
+        starting.acquire()
+        try {
+            return ServerProcess(program, environment()).also(::waitUntilReady)
+        } finally {
+            starting.release()
         }
     }
 
-    /** Every server in the tests is asked this when it is done: the log never has keys, passwords, emails or what somebody looked at. */
+    private fun waitUntilReady(started: ServerProcess) {
+        val end = System.nanoTime() + LONGEST_START.toNanos()
+        while (!started.isReady()) {
+            check(started.isRunning) { "The server stopped:\n${started.output()}" }
+            check(System.nanoTime() < end) { "The server wasn't ready after $LONGEST_START:\n${started.output()}" }
+            Thread.sleep(50)
+        }
+    }
+
+    /**
+     * Every server in the tests is asked this when it is done: the log never has keys, passwords, emails or what
+     * somebody looked at.
+     */
     private fun checkThatTheLogTellsNoSecrets() {
         assertThat(process.output())
             .doesNotContainPattern("kp[skb]_[\\w-]{8}")
@@ -143,5 +155,8 @@ class TestServer(
 
         const val ADMINISTRATOR = "keeper"
         const val PASSWORD = "correct horse battery staple"
+
+        private val LONGEST_START: Duration = Duration.ofMinutes(3)
+        private val starting = Semaphore(2)
     }
 }

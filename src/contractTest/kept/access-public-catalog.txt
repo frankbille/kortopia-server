@@ -1,0 +1,74 @@
+                                                   | nobody                 | a wrong key            | a user                 | an administrator       | a sync key
+GET /api/v1/server                                 | 200                    | 200                    | 200                    | 200                    | 200
+POST /api/v1/auth/sign-in                          | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid
+POST /api/v1/auth/sign-up                          | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid
+POST /api/v1/auth/renew                            | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+POST /api/v1/auth/sign-out                         | 401 not_signed_in      | 401 not_signed_in      | 204                    | 204                    | 403 not_allowed
+GET /api/v1/auth/oidc/{provider}/start             | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid
+GET /api/v1/auth/oidc/{provider}/callback          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
+POST /api/v1/auth/oidc/finish                      | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid
+GET /api/v1/me                                     | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+PUT /api/v1/me/password                            | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
+GET /api/v1/me/sessions                            | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+DELETE /api/v1/me/sessions                         | 401 not_signed_in      | 401 not_signed_in      | 204                    | 204                    | 403 not_allowed
+DELETE /api/v1/me/sessions/{session}               | 401 not_signed_in      | 401 not_signed_in      | 404 not_found          | 404 not_found          | 403 not_allowed
+POST /api/v1/me/identities                         | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
+DELETE /api/v1/me/identities/{identity}            | 401 not_signed_in      | 401 not_signed_in      | 404 not_found          | 404 not_found          | 403 not_allowed
+POST /api/v1/me/delete                             | 401 not_signed_in      | 401 not_signed_in      | 403 wrong_password     | 403 wrong_password     | 403 not_allowed
+GET /api/v1/changes/cards                          | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/sets                                   | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/sets/{language}/{set}                  | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/cards/{language}/{card}                | 200                    | 200                    | 200                    | 200                    | 200
+POST /api/v1/cards/lookup                          | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid
+GET /api/v1/changes/prices                         | 200                    | 200                    | 200                    | 200                    | 200
+POST /api/v1/prices/lookup                         | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid
+GET /api/v1/sets/{language}/{set}/prices           | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/cards/{language}/{card}/prices         | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/cards/{language}/{card}/prices/history | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/rates                                  | 404 no_rates           | 404 no_rates           | 404 no_rates           | 404 no_rates           | 404 no_rates
+GET /api/v1/rates/history                          | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/images/{language}/{card}/{size}        | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
+POST /api/v1/portfolio/sync                        | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
+GET /api/v1/portfolio/values                       | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+POST /api/v1/portfolio/import                      | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
+POST /api/v1/ingest/sets                           | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
+GET /api/v1/ingest/sets                            | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
+POST /api/v1/ingest/cards                          | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
+GET /api/v1/ingest/cards                           | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
+POST /api/v1/ingest/prices                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
+POST /api/v1/ingest/images                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
+GET /api/v1/ingest/images                          | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
+GET /api/v1/admin/users                            | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 200                    | 403 not_allowed
+POST /api/v1/admin/users                           | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 400 invalid            | 403 not_allowed
+PATCH /api/v1/admin/users/{user}                   | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 404 not_found          | 403 not_allowed
+DELETE /api/v1/admin/users/{user}                  | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 404 not_found          | 403 not_allowed
+DELETE /api/v1/admin/users/{user}/identities       | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 404 not_found          | 403 not_allowed
+GET /api/v1/admin/sync-keys                        | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 200                    | 403 not_allowed
+POST /api/v1/admin/sync-keys                       | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 400 invalid            | 403 not_allowed
+DELETE /api/v1/admin/sync-keys/{key}               | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 404 not_found          | 403 not_allowed
+POST /api/v1/admin/expire-cursors                  | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 204                    | 403 not_allowed
+HEAD /api/v1/server                                | 401                    | 401                    | 403                    | 403                    | 403
+HEAD /api/v1/cards/en/moss1-001                    | 200                    | 200                    | 200                    | 200                    | 200
+OPTIONS /api/v1/me                                 | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+POST /api/v1/server                                | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+DELETE /api/v1/sets                                | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed
+PUT /api/v1/cards/en/moss1-001                     | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed
+GET /api/v1/auth/sign-in                           | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed | 405 method_not_allowed
+GET /api/v1/auth/nothing                           | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
+GET /api/v1/me/nothing                             | 401 not_signed_in      | 401 not_signed_in      | 404 not_found          | 404 not_found          | 403 not_allowed
+GET /api/v1/cards                                  | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
+GET /api/v1/cards/en                               | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
+GET /api/v1/sets/en/moss1/                         | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
+GET /api/v1/admin/nothing                          | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 404 not_found          | 403 not_allowed
+GET /api/v1/ingest/nothing                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 404 not_found
+GET /api/v1/nothing                                | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /api/v1                                        | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /api/v2/server                                 | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /                                              | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /error                                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /backoffice                                    | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /backoffice/sign-in                            | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /actuator                                      | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /actuator/health                               | 200                    | 200                    | 200                    | 200                    | 200
+GET /actuator/env                                  | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed
+GET /favicon.ico                                   | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 403 not_allowed

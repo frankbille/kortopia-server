@@ -1,0 +1,1186 @@
+table administrator_action
+  a row
+    number: 1
+    at: <now>
+    who: keeper
+    way: api
+    what: KEY_MADE
+    about: Moss delivery
+  a row
+    number: 2
+    at: <now>
+    who: keeper
+    way: api
+    what: USER_MADE
+    about: anna
+  a row
+    number: 3
+    at: <now>
+    who: keeper
+    way: api
+    what: USER_MADE
+    about: mira
+  a row
+    number: 4
+    at: <now>
+    who: keeper
+    way: api
+    what: PROVIDERS_FORGOTTEN
+    about: mira
+
+table app_user
+  a row
+    id: <Anna's id>
+    username: anna
+    username_key: anna
+    email: -
+    email_key: -
+    email_trusted: false
+    password_hash: $argon2id$v=19$m=19456,t=2,p=1$<22 characters>$<43 characters>
+    administrator: false
+    disabled: false
+    portfolio_rev: 2
+    created_at: <now>
+  a row
+    id: <Bo's id>
+    username: bo
+    username_key: bo
+    email: bo@example.org
+    email_key: bo@example.org
+    email_trusted: false
+    password_hash: -
+    administrator: false
+    disabled: false
+    portfolio_rev: 0
+    created_at: <now>
+  a row
+    id: <Mira's id>
+    username: mira
+    username_key: mira
+    email: -
+    email_key: -
+    email_trusted: false
+    password_hash: $argon2id$v=19$m=19456,t=2,p=1$<22 characters>$<43 characters>
+    administrator: false
+    disabled: false
+    portfolio_rev: 0
+    created_at: <now>
+  a row
+    id: <the keeper's id>
+    username: keeper
+    username_key: keeper
+    email: -
+    email_key: -
+    email_trusted: false
+    password_hash: $argon2id$v=19$m=19456,t=2,p=1$<22 characters>$<43 characters>
+    administrator: true
+    disabled: false
+    portfolio_rev: 0
+    created_at: <now>
+
+table backoffice_administrator
+  a row
+    issuer: <the provider>
+    subject: person-ida
+    name: ida
+    signed_in_at: <now>
+
+table backoffice_session
+  a row
+    id: <an id>
+    key_hash: <SHA-256 of the key in Ida's cookie>
+    provider: main
+    issuer: <the provider>
+    subject: person-ida
+    admins_group: moss-keepers
+    name: ida
+    signed_in_at: <now>
+    expires_at: <now + 480 minutes>
+
+table card
+  a row
+    id: en/moss1-%3F+é
+    set_id: en/moss1
+    language: en
+    position: 3
+    body: {"id":"en/moss1-%3F+é","set":"en/moss1","name":"Mossy <\\> <U+2028> 🌿","number":"?","versions":[""],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: -
+    large_image: -
+    removed: false
+    rev: 2
+    updated_at: <now>
+  a row
+    id: en/moss1-001
+    set_id: en/moss1
+    language: en
+    position: 1
+    body: {"id":"en/moss1-001","set":"en/moss1","name":"Pébblit","names":{"da":"Stenvæsen","ja":"ペブリット"},"number":"001","printed":"1/98","versions":["normal","reverse","holo-cosmos"],"illustrator":"Ida \"Lyng\" O'Moss","rarity":"Common","category":"Creature","reprinted":true,"stamped":true}
+    details: {"references":[{"source":"cardmarket","id":"1234","version":"normal"},{"source":"tcgdex","id":"moss1-001"}],"extra":{"attacks":[{"cost":["Moss"],"damage":10.5,"name":"Pebble Toss"}],"hp":60,"legal":{"expanded":false,"standard":true},"retreat":null,"types":["Moss","Stone"]}}
+    small_image: <the small picture that the server made>
+    large_image: fa06e2a26adecb5ddf50911e49d541b6127ad0e8daa49586fb6ede9453120fb7
+    removed: false
+    rev: 3
+    updated_at: <now>
+  a row
+    id: en/moss1-002
+    set_id: en/moss1
+    language: en
+    position: 0
+    body: {"id":"en/moss1-002","set":"en/moss1","name":"Fernling","number":"002","versions":[],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: 08cba7624b7e1181ea6ace478a8e88db640bf3e0266c477b75436914cdec1276
+    large_image: -
+    removed: false
+    rev: 3
+    updated_at: <now>
+  a row
+    id: en/moss1-010
+    set_id: en/moss1
+    language: en
+    position: 0
+    body: {"id":"en/moss1-010","set":"en/moss1","name":"Fernling","number":"010","versions":[],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: -
+    large_image: -
+    removed: false
+    rev: 5
+    updated_at: <now>
+  a row
+    id: en/moss1-011
+    set_id: en/moss1
+    language: en
+    position: 0
+    body: {"id":"en/moss1-011","set":"en/moss1","name":"Fernling","number":"011","versions":[],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: -
+    large_image: -
+    removed: false
+    rev: 5
+    updated_at: <now>
+  a row
+    id: en/moss1-012
+    set_id: en/moss1
+    language: en
+    position: 0
+    body: {"id":"en/moss1-012","set":"en/moss1","name":"Fernling","number":"012","versions":[],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: -
+    large_image: -
+    removed: false
+    rev: 5
+    updated_at: <now>
+  a row
+    id: en/moss1-013
+    set_id: en/moss1
+    language: en
+    position: 0
+    body: {"id":"en/moss1-013","set":"en/moss1","name":"Fernling","number":"013","versions":[],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: -
+    large_image: -
+    removed: false
+    rev: 5
+    updated_at: <now>
+  a row
+    id: en/moss1-014
+    set_id: en/moss1
+    language: en
+    position: 0
+    body: {"id":"en/moss1-014","set":"en/moss1","name":"Fernling","number":"014","versions":[],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: -
+    large_image: -
+    removed: false
+    rev: 5
+    updated_at: <now>
+  a row
+    id: ja/koke1-001
+    set_id: ja/koke1
+    language: ja
+    position: 0
+    body: {"id":"ja/koke1-001","set":"ja/koke1","name":"ペブリット","names":{"en":"Pebblit"},"number":"001","versions":["normal"],"reprinted":false,"stamped":false}
+    details: {}
+    small_image: -
+    large_image: -
+    removed: false
+    rev: 2
+    updated_at: <now>
+
+table card_image
+  a row
+    card_id: en/moss1-001
+    size: large
+    sha256: fa06e2a26adecb5ddf50911e49d541b6127ad0e8daa49586fb6ede9453120fb7
+    content_type: image/png
+    bytes: 378513
+    width: 300
+    height: 420
+    derived: false
+    updated_at: <now>
+  a row
+    card_id: en/moss1-001
+    size: small
+    sha256: <the small picture that the server made>
+    content_type: image/jpeg
+    bytes: <a number>
+    width: 240
+    height: 336
+    derived: true
+    updated_at: <now>
+  a row
+    card_id: en/moss1-002
+    size: small
+    sha256: 08cba7624b7e1181ea6ace478a8e88db640bf3e0266c477b75436914cdec1276
+    content_type: image/png
+    bytes: 42208
+    width: 100
+    height: 140
+    derived: false
+    updated_at: <now>
+
+table card_index
+  a row
+    card_id: en/moss1-%3F+é
+    names: \nmossy <\> 🌿\n
+    keys: <blank>? \nen/moss1-%3f+e\nmoss1-%3f+e
+    number: -
+  a row
+    card_id: en/moss1-001
+    names: \npebblit\nstenvæsen\nペブリット\n
+    keys: <blank>1 1/98 \nen/moss1-001\nmoss1-001
+    number: 1
+  a row
+    card_id: en/moss1-002
+    names: \nfernling\n
+    keys: <blank>2 \nen/moss1-002\nmoss1-002
+    number: 2
+  a row
+    card_id: en/moss1-010
+    names: \nfernling\n
+    keys: <blank>10 \nen/moss1-010\nmoss1-010
+    number: 10
+  a row
+    card_id: en/moss1-011
+    names: \nfernling\n
+    keys: <blank>11 \nen/moss1-011\nmoss1-011
+    number: 11
+  a row
+    card_id: en/moss1-012
+    names: \nfernling\n
+    keys: <blank>12 \nen/moss1-012\nmoss1-012
+    number: 12
+  a row
+    card_id: en/moss1-013
+    names: \nfernling\n
+    keys: <blank>13 \nen/moss1-013\nmoss1-013
+    number: 13
+  a row
+    card_id: en/moss1-014
+    names: \nfernling\n
+    keys: <blank>14 \nen/moss1-014\nmoss1-014
+    number: 14
+  a row
+    card_id: ja/koke1-001
+    names: \nペブリット\npebblit\n
+    keys: <blank>1 \nja/koke1-001\nkoke1-001
+    number: 1
+
+table card_set
+  a row
+    id: en/fern1
+    language: en
+    body: {"id":"en/fern1","language":"en","name":"Fern \"Gully\" & Sons"}
+    removed: true
+    rev: 4
+    updated_at: <now>
+  a row
+    id: en/moss1
+    language: en
+    body: {"id":"en/moss1","language":"en","name":"Moss Hollow","names":{"da":"Mosdalen","ja":"こけの谷"},"series":"Hollow","code":"MHO","releaseDate":"2024-03-01","official":98}
+    removed: false
+    rev: 1
+    updated_at: <now>
+  a row
+    id: ja/koke1
+    language: ja
+    body: {"id":"ja/koke1","language":"ja","name":"こけの谷","releaseDate":"2023-11-10"}
+    removed: false
+    rev: 1
+    updated_at: <now>
+
+table delivery
+  a row
+    id: <an id>
+    kind: cards
+    about: -
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 4
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: cards
+    about: -
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 5
+    changed: 0
+    unchanged: 4
+    removed: 0
+    refused: 1
+  a row
+    id: <an id>
+    kind: cards
+    about: -
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: too_many_refused
+    note: -
+    added: 0
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 1
+  a row
+    id: <an id>
+    kind: images
+    about: -
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 2
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: prices
+    about: cardmarket, EUR, 2024-06-10
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 4
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: prices
+    about: cardmarket, EUR, 2024-06-11
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 3
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: prices
+    about: cardmarket, EUR, 2024-06-13
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 3
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: prices
+    about: tcgplayer, USD, 2024-06-11
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 1
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: prices
+    about: tcgplayer, USD, 2024-06-12
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 1
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: sets
+    about: -
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 0
+    changed: 0
+    unchanged: 0
+    removed: 1
+    refused: 0
+  a row
+    id: <an id>
+    kind: sets
+    about: -
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 3
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+
+table delivery_refused
+  a row
+    delivery_id: <an id>
+    number: 1
+    line: 1
+    item: en/unknown-1
+    code: unknown_set
+    detail: There is no such set in the card's language
+  a row
+    delivery_id: <an id>
+    number: 1
+    line: 10
+    item: en/unknown-1
+    code: unknown_set
+    detail: There is no such set in the card's language
+
+table exchange_rate
+  a row
+    day: 19885
+    rates: {"DKK":7.46,"EUR":1,"USD":1.08}
+
+table feed
+  a row
+    name: cards
+    rev: 5
+  a row
+    name: prices
+    rev: 5
+
+table identity
+  a row
+    id: <an id>
+    user_id: <Bo's id>
+    issuer: <the provider>
+    subject: person-bo
+    provider: main
+    email: bo@example.org
+    created_at: <now>
+    confirmed_at: <now>
+    refreshes: true
+
+table identity_past
+  a row
+    user_id: <Mira's id>
+    issuer: <the provider>
+    subject: person-mira
+
+table last_delivery
+  a row
+    kind: cards
+    at: <now>
+  a row
+    kind: images
+    at: <now>
+  a row
+    kind: prices
+    at: <now>
+  a row
+    kind: sets
+    at: <now>
+
+table oidc_attempt
+  a row
+    state_hash: <SHA-256 of Cleo's state>
+    provider: main
+    nonce: <43 characters>
+    verifier: <43 characters>
+    browser_hash: <SHA-256 of Cleo's cookie>
+    app_challenge: NDJ1ouZQXvmltR4PassO5zlVwDK0N-H0NXAU-_g69CY
+    app_state: a-state-of-the-app-in-the-tests
+    code_hash: -
+    issuer: -
+    subject: -
+    email: -
+    email_verified: -
+    preferred_name: -
+    expires_at: <now + 10 minutes>
+    backoffice: false
+    in_users_group: -
+    refresh_token: -
+  a row
+    state_hash: <SHA-256 of Dina's state>
+    provider: main
+    nonce: <43 characters>
+    verifier: <43 characters>
+    browser_hash: <SHA-256 of Dina's cookie>
+    app_challenge: NDJ1ouZQXvmltR4PassO5zlVwDK0N-H0NXAU-_g69CY
+    app_state: a-state-of-the-app-in-the-tests
+    code_hash: <SHA-256 of Dina's code>
+    issuer: <the provider>
+    subject: person-dina
+    email: -
+    email_verified: false
+    preferred_name: dina
+    expires_at: <in a few minutes>
+    backoffice: false
+    in_users_group: true
+    refresh_token: <96 characters>
+
+table portfolio_change
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000001
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000002
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000003
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000004
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000005
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000006
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000007
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000008
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000009
+    received_at: <now>
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000010
+    received_at: <now>
+
+table portfolio_copy
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000101
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: played
+    added_at: 1718013600000
+    removed_at: -
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000102
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: near-mint
+    added_at: 1717754400000
+    removed_at: -
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000103
+    card_id: en/moss1-002
+    card: {"id":"en/moss1-002","name":"Fernling \"the second\" <U+2028> 🌿","number":"002","setID":"moss1","setName":"Moss Hollow","versions":[]}
+    version: normal
+    condition: 
+    added_at: 1718100000000
+    removed_at: -
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000104
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: 
+    added_at: 1718013600000
+    removed_at: 1718186400000
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-1000-8000-000000000105
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: holo-cosmos
+    condition: 
+    added_at: 1718186400000
+    removed_at: -
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    id: 146ca1ec-a101-5735-9f93-1266730ad9d9
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: 
+    added_at: 1717927200000
+    removed_at: -
+    rev: 1
+  a row
+    user_id: <Anna's id>
+    id: 28ee51e6-b81e-5748-8550-d3f6eafd2984
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: 
+    added_at: 1717927200000
+    removed_at: -
+    rev: 1
+  a row
+    user_id: <Anna's id>
+    id: 4b6e5906-d925-598c-97c0-57db69e9a817
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: 
+    added_at: 1717927200000
+    removed_at: -
+    rev: 1
+
+table portfolio_copy_past
+  a row
+    user_id: <Anna's id>
+    copy_id: 00000000-0000-1000-8000-000000000101
+    until_at: 1718100000000
+    version: normal
+    condition: 
+  a row
+    user_id: <Anna's id>
+    copy_id: 00000000-0000-1000-8000-000000000102
+    until_at: 1718272800000
+    version: reverse
+    condition: near-mint
+
+table portfolio_value
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19884
+    value: 935
+    copies: 6
+    unpriced: 0
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19885
+    value: 1065
+    copies: 7
+    unpriced: 0
+    older_price: 0
+    from_prices: 125
+    from_cards: 5
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19886
+    value: 915
+    copies: 7
+    unpriced: 1
+    older_price: 6
+    from_prices: 0
+    from_cards: -150
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    value: 730
+    copies: 7
+    unpriced: 1
+    older_price: 0
+    from_prices: -20
+    from_cards: -165
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: tcgplayer
+    currency: USD
+    day: 19885
+    value: 875
+    copies: 7
+    unpriced: 2
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: tcgplayer
+    currency: USD
+    day: 19886
+    value: 36000
+    copies: 7
+    unpriced: 3
+    older_price: 0
+    from_prices: 35300
+    from_cards: -175
+    rev: 2
+
+table portfolio_value_work
+  a row
+    user_id: <Anna's id>
+    rev: 2
+    from_day: -
+    marks: 2
+
+table price_day
+  a row
+    source: cardmarket
+    currency: EUR
+    day: 19884
+    language: en
+    prices: 3
+    value: 440
+    day_before: -
+    compared: 0
+    rose: 0
+    fell: 0
+    from_prices: 0
+  a row
+    source: cardmarket
+    currency: EUR
+    day: 19884
+    language: ja
+    prices: 1
+    value: 900
+    day_before: -
+    compared: 0
+    rose: 0
+    fell: 0
+    from_prices: 0
+  a row
+    source: cardmarket
+    currency: EUR
+    day: 19885
+    language: en
+    prices: 3
+    value: 465
+    day_before: 19884
+    compared: 3
+    rose: 1
+    fell: 0
+    from_prices: 25
+  a row
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    language: en
+    prices: 2
+    value: 150
+    day_before: 19885
+    compared: 2
+    rose: 0
+    fell: 1
+    from_prices: -5
+  a row
+    source: tcgplayer
+    currency: USD
+    day: 19885
+    language: en
+    prices: 1
+    value: 175
+    day_before: -
+    compared: 0
+    rose: 0
+    fell: 0
+    from_prices: 0
+  a row
+    source: tcgplayer
+    currency: USD
+    day: 19886
+    language: en
+    prices: 1
+    value: 9000
+    day_before: 19885
+    compared: 1
+    rose: 1
+    fell: 0
+    from_prices: 8825
+
+table price_day_work
+  a row
+    day: 19884
+    todo: false
+    follow: false
+    marks: 1
+    done_at: <now>
+  a row
+    day: 19885
+    todo: false
+    follow: false
+    marks: 2
+    done_at: <now>
+  a row
+    day: 19886
+    todo: false
+    follow: false
+    marks: 1
+    done_at: <now>
+  a row
+    day: 19887
+    todo: false
+    follow: false
+    marks: 3
+    done_at: <now>
+
+table price_jump
+  a row
+    day: 19886
+    series_id: 5
+    day_before: 19885
+    amount_before: 175
+    offer_before: false
+    amount: 9000
+    offer: false
+
+table price_point
+  a row
+    series_id: 1
+    day: 19884
+    market: 125
+    low: 20
+  a row
+    series_id: 1
+    day: 19885
+    market: 150
+    low: 20
+  a row
+    series_id: 1
+    day: 19887
+    market: 145
+    low: 0
+  a row
+    series_id: 2
+    day: 19884
+    market: 310
+    low: -
+  a row
+    series_id: 2
+    day: 19885
+    market: 310
+    low: -
+  a row
+    series_id: 2
+    day: 19887
+    market: -
+    low: -
+  a row
+    series_id: 3
+    day: 19884
+    market: -
+    low: 5
+  a row
+    series_id: 3
+    day: 19885
+    market: -
+    low: 5
+  a row
+    series_id: 3
+    day: 19887
+    market: -
+    low: 5
+  a row
+    series_id: 4
+    day: 19884
+    market: 900
+    low: 700
+  a row
+    series_id: 5
+    day: 19885
+    market: 175
+    low: 110
+  a row
+    series_id: 5
+    day: 19886
+    market: 9000
+    low: -
+
+table price_series
+  a row
+    id: 1
+    card_id: en/moss1-001
+    language: en
+    version: normal
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    market: 145
+    low: 0
+    rev: 3
+  a row
+    id: 2
+    card_id: en/moss1-001
+    language: en
+    version: reverse
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    market: -
+    low: -
+    rev: 3
+  a row
+    id: 3
+    card_id: en/moss1-002
+    language: en
+    version: normal
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    market: -
+    low: 5
+    rev: 1
+  a row
+    id: 4
+    card_id: ja/koke1-001
+    language: ja
+    version: normal
+    source: cardmarket
+    currency: EUR
+    day: 19884
+    market: 900
+    low: 700
+    rev: 1
+  a row
+    id: 5
+    card_id: en/moss1-001
+    language: en
+    version: normal
+    source: tcgplayer
+    currency: USD
+    day: 19886
+    market: 9000
+    low: -
+    rev: 5
+
+table price_source
+  a row
+    source: cardmarket
+    currency: EUR
+    day: 19887
+  a row
+    source: tcgplayer
+    currency: USD
+    day: 19886
+
+table server_state
+  a row
+    id: 1
+    epoch: <8 characters>
+
+table session
+  a row
+    id: <an id>
+    user_id: <Anna's id>
+    key_hash: <SHA-256 of Anna's key>
+    next_hash: <SHA-256 of Anna's renewed key>
+    device: anna's phone
+    signed_in_at: <now>
+    last_used_at: <now>
+    expires_at: <now + 180 days>
+    identity_id: -
+    token_provider: -
+    refresh_token: -
+    token_key: -
+    next_token_key: -
+    confirmed_at: -
+    ask_at: -
+  a row
+    id: <an id>
+    user_id: <Bo's id>
+    key_hash: <SHA-256 of Bo's key>
+    next_hash: <SHA-256 of Bo's renewed key>
+    device: bo's phone
+    signed_in_at: <now>
+    last_used_at: <now>
+    expires_at: <now + 180 days>
+    identity_id: <an id>
+    token_provider: main
+    refresh_token: <96 characters>
+    token_key: <80 characters>
+    next_token_key: <80 characters>
+    confirmed_at: <now>
+    ask_at: <now + 60 minutes>
+  a row
+    id: <an id>
+    user_id: <the keeper's id>
+    key_hash: <43 characters>
+    next_hash: -
+    device: Keeper's phone
+    signed_in_at: <now>
+    last_used_at: <now>
+    expires_at: <now + 180 days>
+    identity_id: -
+    token_provider: -
+    refresh_token: -
+    token_key: -
+    next_token_key: -
+    confirmed_at: -
+    ask_at: -
+  a row
+    id: <an id>
+    user_id: <the keeper's id>
+    key_hash: <43 characters>
+    next_hash: -
+    device: Keeper's phone
+    signed_in_at: <now>
+    last_used_at: <now>
+    expires_at: <now + 180 days>
+    identity_id: -
+    token_provider: -
+    refresh_token: -
+    token_key: -
+    next_token_key: -
+    confirmed_at: -
+    ask_at: -
+  a row
+    id: <an id>
+    user_id: <the keeper's id>
+    key_hash: <43 characters>
+    next_hash: -
+    device: Keeper's phone
+    signed_in_at: <now>
+    last_used_at: <now>
+    expires_at: <now + 180 days>
+    identity_id: -
+    token_provider: -
+    refresh_token: -
+    token_key: -
+    next_token_key: -
+    confirmed_at: -
+    ask_at: -
+  a row
+    id: <an id>
+    user_id: <the keeper's id>
+    key_hash: <43 characters>
+    next_hash: -
+    device: Keeper's phone
+    signed_in_at: <now>
+    last_used_at: <now>
+    expires_at: <now + 180 days>
+    identity_id: -
+    token_provider: -
+    refresh_token: -
+    token_key: -
+    next_token_key: -
+    confirmed_at: -
+    ask_at: -
+  a row
+    id: <an id>
+    user_id: <the keeper's id>
+    key_hash: <SHA-256 of the keeper's key>
+    next_hash: -
+    device: Keeper's phone
+    signed_in_at: <now>
+    last_used_at: <now>
+    expires_at: <now + 180 days>
+    identity_id: -
+    token_provider: -
+    refresh_token: -
+    token_key: -
+    next_token_key: -
+    confirmed_at: -
+    ask_at: -
+
+table sync_key
+  a row
+    id: <an id>
+    name: Moss delivery
+    key_hash: <SHA-256 of the sync key>
+    created_at: <now>
+    last_used_at: <now>
+
+table user_activity
+  a row
+    user_id: <Anna's id>
+    at: <now>
+  a row
+    user_id: <Bo's id>
+    at: <now>
+  a row
+    user_id: <Mira's id>
+    at: <now>
+  a row
+    user_id: <the keeper's id>
+    at: <now>

@@ -3,7 +3,8 @@ package dk.frankbille.kortopia.contract.world
 import dk.frankbille.kortopia.contract.http.Client
 
 /**
- * Invented sets, cards and prices, with every field that can be delivered. They are the same each time, on days that have long passed.
+ * Invented sets, cards and prices, with every field that can be delivered. They are the same each time, on days that
+ * have long passed.
  */
 object MossHollow {
 
@@ -126,8 +127,8 @@ object MossHollow {
     }
 
     /**
-     * Three days from one source, and one from another in another currency. One price goes up, one stays, one goes away, and one has only the
-     * lowest offer.
+     * Three days from one source, and one from another in another currency. One price goes up, one stays, one goes
+     * away, and one has only the lowest offer.
      */
     fun deliverPrices(deliverer: Client) {
         deliverer.deliver(

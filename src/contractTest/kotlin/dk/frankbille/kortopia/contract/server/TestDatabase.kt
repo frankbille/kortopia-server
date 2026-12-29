@@ -7,8 +7,8 @@ import java.sql.ResultSet
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * An empty database of its own on a PostgreSQL that all tests share. It is set up as in `docker-compose.yml`, because the order of texts
- * depends on that.
+ * An empty database of its own on a PostgreSQL that all tests share. It is set up as in `docker-compose.yml`, because
+ * the order of texts depends on that.
  */
 class TestDatabase : AutoCloseable {
 
@@ -53,10 +53,34 @@ class TestDatabase : AutoCloseable {
             }
         }
 
+    /** Does [sql] on a connection of its own and holds the rows it locks, until the result is closed. */
+    fun hold(sql: String): AutoCloseable {
+        val connection = connect(name)
+        connection.autoCommit = false
+        val rows = connection.createStatement().use { statement ->
+            statement.executeQuery(sql).use(::read)
+        }
+        check(rows.isNotEmpty()) { "Nothing to hold: $sql" }
+        return AutoCloseable {
+            connection.rollback()
+            connection.close()
+        }
+    }
+
+    /** How many of the server's connections wait for somebody else's rows. */
+    fun countWaiting(): Long =
+        value("SELECT COUNT(*) FROM pg_stat_activity WHERE datname = '$name' AND wait_event_type = 'Lock'") as Long
+
     /** Nobody can reach it until [open] is called, as when the machine with the database is away. */
     fun shut() {
         asOwner("ALTER DATABASE $name WITH ALLOW_CONNECTIONS false")
-        asOwner("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$name' AND application_name <> '$TESTS'")
+        asOwner(
+            """
+            SELECT pg_terminate_backend(pid)
+            FROM pg_stat_activity
+            WHERE datname = '$name' AND application_name <> '$TESTS'
+            """.trimIndent(),
+        )
     }
 
     fun open() {

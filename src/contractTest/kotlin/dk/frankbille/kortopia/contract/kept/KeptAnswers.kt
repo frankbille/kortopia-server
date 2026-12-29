@@ -2,19 +2,20 @@ package dk.frankbille.kortopia.contract.kept
 
 import dk.frankbille.kortopia.contract.http.Answer
 import org.assertj.core.api.Assertions.assertThat
-import java.security.MessageDigest
-import java.util.Base64
 
 /**
  * Compares answers with the kept ones: the status, the headers, and the body with every field, value and order.
  *
- * What is new each time is hidden by [Disguise]. Each test class has one of these, so that a name it gives to something is only its own.
+ * What is new each time is hidden by [Disguise]. Each test class has one of these, so that a name it gives to something
+ * is only its own.
  */
 class KeptAnswers {
 
     private val disguise = Disguise()
 
-    /** From now on, [value] is shown as `<name>`. For what is random, but has to be the same thing wherever it comes. */
+    /**
+     * From now on, [value] is shown as `<name>`. For what is random, but has to be the same thing wherever it comes.
+     */
     fun call(
         value: String,
         name: String,
@@ -56,10 +57,8 @@ class KeptAnswers {
 
     /** How a cursor says what it is for. */
     private fun scope(text: String): String =
-        MessageDigest.getInstance("SHA-256")
-            .digest(text.toByteArray())
-            .copyOf(6)
-            .let(Base64.getUrlEncoder().withoutPadding()::encodeToString)
+        // 8 characters are 6 bytes.
+        Checksum.of(text).take(8)
 
     private fun checkWhatEveryAnswerHas(answer: Answer) {
         for ((header, value) in ON_EVERY_ANSWER) {
@@ -80,8 +79,8 @@ class KeptAnswers {
     private companion object {
 
         /**
-         * They come from the web server and the connection, and say nothing about the answer. `Vary` only says whether an answer is long
-         * enough to be compressed.
+         * They come from the web server and the connection, and say nothing about the answer. `Vary` only says whether
+         * an answer is long enough to be compressed.
          */
         val NOT_COMPARED = setOf("date", "content-length", "transfer-encoding", "connection", "keep-alive", "vary")
 

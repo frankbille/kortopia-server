@@ -1,6 +1,8 @@
 package dk.frankbille.kortopia.contract.server
 
+import java.net.HttpURLConnection
 import java.net.ServerSocket
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -40,6 +42,12 @@ class ServerProcess(
 
     val isRunning: Boolean
         get() = process.isAlive
+
+    /** Does the address that Docker asks say that it is well? */
+    fun isReady(): Boolean {
+        val health = URI("http://127.0.0.1:$port/actuator/health").toURL().openConnection() as HttpURLConnection
+        return runCatching { health.responseCode }.getOrNull() == 200
+    }
 
     /** All it has written so far. */
     fun output(): String =

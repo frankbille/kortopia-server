@@ -6,7 +6,8 @@ import java.time.ZoneOffset
 import java.util.Base64
 
 /**
- * Replaces what is new each time the tests run with what it is, such as `<now>` or `<an id>`. Everything else stays as the server wrote it.
+ * Replaces what is new each time the tests run with what it is, such as `<now>` or `<an id>`. Everything else stays as
+ * the server wrote it.
  *
  * The tests use ids and times that this leaves alone: UUIDs that aren't of version 4, and days in 2024.
  */
@@ -37,8 +38,9 @@ class Disguise {
     }
 
     /**
-     * A cursor means nothing to the app, but a later version of the server has to understand it. So what is in it is shown: `<epoch>`, which
-     * is random, a checksum of what was asked for, the number of the change, and where in that change.
+     * A cursor means nothing to the app, but a later version of the server has to understand it. So what is in it is
+     * shown: `<epoch>`, which is random, a checksum of what was asked for, the number of the change, and where in that
+     * change.
      */
     private fun cursor(text: String): String {
         val content = runCatching { String(Base64.getUrlDecoder().decode(text)) }.getOrNull() ?: return text

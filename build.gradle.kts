@@ -48,7 +48,8 @@ dependencies {
     "contractTestImplementation"("org.assertj:assertj-core")
     "contractTestImplementation"("org.testcontainers:testcontainers-postgresql")
     "contractTestImplementation"("org.postgresql:postgresql")
-    "contractTestImplementation"("tools.jackson.dataformat:jackson-dataformat-yaml")
+    "contractTestImplementation"("tools.jackson.core:jackson-databind")
+    "contractTestImplementation"("org.yaml:snakeyaml")
     "contractTestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
     "contractTestRuntimeOnly"("org.slf4j:slf4j-nop")
 }

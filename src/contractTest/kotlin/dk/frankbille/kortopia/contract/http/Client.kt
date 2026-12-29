@@ -9,8 +9,8 @@ import java.time.Duration
 import java.util.zip.GZIPInputStream
 
 /**
- * Somebody who talks to the server over HTTP, with the headers in [always]. Paths are those in `api/openapi.yaml`, without `/api/v1`, and
- * have to be percent-encoded already.
+ * Somebody who talks to the server over HTTP, with the headers in [always]. Paths are those in `api/openapi.yaml`,
+ * without `/api/v1`, and have to be percent-encoded already.
  */
 class Client(
     private val server: TestServer,
@@ -20,6 +20,10 @@ class Client(
     /** The key it sends. */
     val key: String
         get() = always.getValue("Authorization").removePrefix("Bearer ")
+
+    /** What is in the only cookie it sends. */
+    val cookie: String
+        get() = always.getValue("Cookie").substringAfter('=')
 
     fun withKey(key: String): Client =
         with("Authorization", "Bearer $key")

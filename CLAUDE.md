@@ -90,6 +90,10 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 
 `./gradlew test` and `./gradlew testPostgres`: the same tests on both databases, about half a minute each. GitHub runs both, and should be done within 10 minutes. The first is enough while working; run both before finishing.
 
+`./gradlew contractTest` holds the API, the settings and the database still (`src/contractTest`). It starts the finished program and knows nothing of the code. GitHub runs it as well.
+
+- **A change to `src/contractTest` or its kept answers is a change to the contract.** Say in the pull request what is different and why, and what it means for an app that is out.
+  `./gradlew writeKeptAnswers` writes the kept answers again: read every line that changed. Never do it only to make a test pass.
 - Test through HTTP, as the app does, with `Server` and `Client`. Every answer is then checked against the contract.
 - **Change `api/openapi.yaml` first.** The tests fail when the server and the contract differ.
 - What has to do with who may see what needs a test that tries to do the forbidden thing.

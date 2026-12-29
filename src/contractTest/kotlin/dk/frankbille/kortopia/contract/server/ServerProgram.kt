@@ -2,7 +2,7 @@ package dk.frankbille.kortopia.contract.server
 
 import java.nio.file.Path
 
-/** A version of the server that can be started: a jar file, with everything it needs beside it or in it. */
+/** A version of the server that can be started: a jar file with everything it needs beside it, as in the image. */
 class ServerProgram(
     val jar: Path,
 ) {
@@ -10,9 +10,9 @@ class ServerProgram(
     companion object {
 
         /**
-         * What `main` published last before the inside of the server was rewritten, from commit 664a715. The tests that go from the old
-         * version to the new one start with it. It is given by its checksum, so it is the same image for ever. Never change it to a newer one:
-         * a server that is in use has data that this version wrote.
+         * What `main` published last before the inside of the server was rewritten, from commit 664a715. The tests that
+         * go from the old version to the new one start with it. It is given by its checksum, so it is the same image
+         * for ever. Never change it to a newer one: a server that is in use has data that this version wrote.
          */
         private const val IMAGE_BEFORE_THE_REWRITE =
             "ghcr.io/frankbille/kortopia-server@sha256:710d53bc5fd12e73c55b44655ab599e7635001668b5cd515b2de41563170b382"
@@ -25,7 +25,7 @@ class ServerProgram(
         val underTest: ServerProgram by lazy {
             val image = System.getProperty("contract.image")
             if (image == null) {
-                ServerProgram(Path.of(System.getProperty("contract.program")))
+                BuiltProgram(Path.of(System.getProperty("contract.program"))).unpacked()
             } else {
                 PublishedImage(image).program()
             }
