@@ -59,6 +59,11 @@ object Format {
 
     fun dayOf(millis: Long): String = day(LocalDate.ofInstant(Instant.ofEpochMilli(millis), ZONE))
 
+    /** `2030-06-14`, for tables and files. */
+    fun shortDay(day: Long): String = LocalDate.ofEpochDay(day).toString()
+
+    fun shortDayOf(millis: Long): String = LocalDate.ofInstant(Instant.ofEpochMilli(millis), ZONE).toString()
+
     fun time(millis: Long): String = timeText.format(Instant.ofEpochMilli(millis))
 
     fun ago(millis: Long, now: Long): String {

@@ -1,5 +1,8 @@
 package dk.frankbille.kortopia.server
 
+import dk.frankbille.kortopia.server.backoffice.Catalog
+import dk.frankbille.kortopia.server.catalog.CardIndex
+import dk.frankbille.kortopia.server.catalog.Wanted
 import dk.frankbille.kortopia.server.catalog.card
 import dk.frankbille.kortopia.server.catalog.cards
 import dk.frankbille.kortopia.server.catalog.price
@@ -15,7 +18,9 @@ import org.assertj.core.api.Assertions.tuple
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.SqlTypeValue
 import tools.jackson.databind.JsonNode
+import java.sql.Types
 import java.time.LocalDate
 import javax.sql.DataSource
 
@@ -152,7 +157,7 @@ class UpgradeTest {
         )
         server.use {
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
             assertThat(server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java)).containsExactly(now)
@@ -165,6 +170,45 @@ class UpgradeTest {
             phone.sync()
             assertThat(phone.copies.keys).containsExactlyInAnyOrder(FIRST, SECOND)
             assertThat(phone.sync(add(card = moss(1)))).isEmpty()
+        }
+    }
+
+    @Test
+    fun `cards that are there already can be searched for and counted, and the phones hear nothing of it`() {
+        lateinit var before: Map<String, List<String>>
+        val server = Server(
+            prepare = { database ->
+                fillVersionTwo(database)
+                Flyway.configure().dataSource(database).target("5").load().migrate()
+                val jdbc = JdbcTemplate(database)
+                assertThat(migrations(jdbc)).containsExactly("1", "2", "4", "5")
+                val sets = (1..3).map { arrayOf<Any>("ja/koke$it", "ja", """{"id":"ja/koke$it","name":"苔の谷","official":2000}""", false, 1, 0) }
+                jdbc.batchUpdate("INSERT INTO card_set VALUES (?, ?, ?, ?, ?, ?)", sets)
+                val cards = (1..4500).map {
+                    val id = "ja/koke${it % 3 + 1}-$it"
+                    val body = """{"id":"$id","name":"ガラリ","names":{"fr":"Mousséon"},"number":"${(it / 3).toString().padStart(4, '0')}"}"""
+                    arrayOf<Any?>(id, id.substringBefore('-'), "ja", it, body, "{}", null, null, it == 9, 1, 0)
+                }
+                jdbc.batchUpdate("INSERT INTO card VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", cards, IntArray(11) { i -> if (i == 6 || i == 7) Types.VARCHAR else SqlTypeValue.TYPE_UNKNOWN })
+                before = everything(jdbc)
+            },
+        )
+        server.use {
+            val index = server.bean<CardIndex>()
+            val until = System.nanoTime() + 20_000_000_000
+            while (!index.isReady) check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
+            server.settled()
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6")
+            assertThat(everything(server.db.jdbc)).isEqualTo(before)
+            assertThat(index.check()).isZero()
+
+            val catalog = server.bean<Catalog>()
+            assertThat(catalog.countFound(Wanted("mousseon"), null)).isEqualTo(4500)
+            assertThat(catalog.countFound(Wanted("mousseon 1200"), null)).isEqualTo(3)
+            assertThat(catalog.countFound(Wanted("pebblit"), "en")).isEqualTo(2)
+            // Each number is once in a set. 0 isn't one of the printed numbers, and a removed card doesn't count.
+            assertThat(catalog.sets("ja").map { it.counts.printed }).containsOnly(2000)
+            assertThat(catalog.sets("ja").sumOf { it.counts.found }).isEqualTo((1..4500).filter { it != 9 && it / 3 >= 1 }.size.toLong())
         }
     }
 

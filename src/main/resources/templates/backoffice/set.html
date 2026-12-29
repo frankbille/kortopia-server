@@ -10,7 +10,7 @@
   <h1 th:text="${set.name}">Moss Hollow</h1>
   <p class="notice" th:if="${set.removed}">This set is removed. The app no longer shows it.</p>
   <p th:replace="~{backoffice/parts :: preparing}"></p>
-  <dl class="tiles">
+  <dl class="tiles four">
     <div><dt>Cards</dt><dd th:text="${format.number(counts.cards)}">112</dd></div>
     <div>
       <dt>Of the printed</dt>

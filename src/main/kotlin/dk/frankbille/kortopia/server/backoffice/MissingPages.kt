@@ -1,7 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.portfolio.ZONE
 import dk.frankbille.kortopia.server.web.notFound
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -13,8 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import java.time.Clock
-import java.time.Instant
-import java.time.LocalDate
 
 /** One language on the page with everything that is missing. */
 data class MissingRow(val language: String, val pictures: Gap, val prices: Gap, val emptySets: Long, val removed: Long)
@@ -128,26 +125,22 @@ class MissingPages(private val catalog: Catalog, private val db: Database, priva
     @GetMapping("/{kind}/csv")
     fun file(@PathVariable kind: String, @RequestParam show: String?, @RequestParam language: String?, response: HttpServletResponse) {
         val list = Listing(kind, show, language)
-        val name = listOfNotNull("kortopia-missing", list.kind.key, list.show.key.takeIf { list.lack != null }, list.language, today()).joinToString("-")
+        val name = listOfNotNull("kortopia-missing", list.kind.key, list.show.key.takeIf { list.lack != null }, list.language, Format.shortDayOf(clock.millis())).joinToString("-")
         Csv.send(response, name) { csv ->
             if (list.isSets) {
                 csv.line("Id", "Language", "Name", "Series", "Released", "Printed size", "Cards", "Last changed")
                 for ((set, counts) in list.sets) {
-                    csv.line(set.id, Format.language(set.language), set.name, set.series, set.released, set.official, counts.cards, dayOf(set.changed))
+                    csv.line(set.id, Format.language(set.language), set.name, set.series, set.released, set.official, counts.cards, Format.shortDayOf(set.changed))
                 }
             } else {
                 csv.line("Id", "Language", "Set id", "Set", "Number", "Name", "Linked to", if (list.kind == Kind.REMOVED) "Removed" else "Last changed")
                 catalog.eachLacking(list.cards, list.kind == Kind.PRICES) {
                     csv.line(
                         it.id, Format.language(it.language), it.set, it.setName, it.number, it.name, it.references.map(CardReference::text).distinct().joinToString(" "),
-                        dayOf(it.changed),
+                        Format.shortDayOf(it.changed),
                     )
                 }
             }
         }
     }
-
-    private fun today() = LocalDate.ofInstant(clock.instant(), ZONE)
-
-    private fun dayOf(millis: Long) = LocalDate.ofInstant(Instant.ofEpochMilli(millis), ZONE)
 }

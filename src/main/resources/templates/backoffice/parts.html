@@ -29,8 +29,8 @@
     </thead>
     <tbody>
       <tr th:each="group : ${groups}">
-        <td class="name"><a th:href="${group.address}" th:text="${group.name}">Moss Hollow</a> <span class="more" th:if="${group.note != null}" th:text="${group.note}">moss1</span></td>
-        <td class="number" th:text="${group.released == null ? '–' : group.released}">2030-06-14</td>
+        <td class="title"><a th:href="${group.address}" th:text="${group.name}">Moss Hollow</a> <span class="more" th:if="${group.note != null}" th:text="${group.note}">moss1</span></td>
+        <td class="number day" th:text="${group.released == null ? '–' : group.released}">2030-06-14</td>
         <td class="number"><span th:text="${format.number(group.counts.cards)}">112</span> <span class="more" th:if="${withSets}" th:text="${format.count(group.counts.sets, 'set')}">1 set</span></td>
         <td class="number" th:replace="~{backoffice/parts :: part(${group.counts.found}, ${group.counts.printed}, true)}">98 of 102</td>
         <td class="number" th:replace="~{backoffice/parts :: part(${group.counts.pictures}, ${group.counts.cards}, false)}">100</td>
@@ -50,7 +50,7 @@
 <!--/* The versions of a card and what they cost. */-->
 <ul th:fragment="versions(card)" class="versions">
   <li th:each="version : ${card.versions}"><span th:text="${version.version}">normal</span>
-    <span class="prices"><th:block th:each="price : ${version.prices}" th:if="${price.text != null}"><span th:text="${price.text}">1.20 EUR</span> <span class="more" th:if="${price.stopped}" th:text="'from ' + ${format.day(price.day)}">from 3 June 2030</span></th:block><span class="more" th:if="${version.priceless}">No price</span></span>
+    <span class="prices"><th:block th:each="price : ${version.prices}" th:if="${price.text != null}"><span class="price" th:text="${price.text}">1.20 EUR</span> <span class="more" th:if="${price.stopped}" th:text="'from ' + ${format.day(price.day)}">from 3 June 2030</span></th:block><span class="more" th:if="${version.priceless}">No price</span></span>
   </li>
 </ul>
 
@@ -64,7 +64,7 @@
       <tr th:each="card : ${cards}">
         <td class="picture"><a th:href="${card.address}" tabindex="-1" aria-hidden="true"><img th:if="${card.picture != null}" th:src="${card.picture}" alt="" width="60" height="84" loading="lazy"><span class="nothing" th:if="${card.picture == null}">None</span></a></td>
         <td th:text="${card.number}">004</td>
-        <td class="name"><a th:href="${card.address}" th:text="${card.name}">Pebblit</a> <strong class="gone" th:if="${card.removed}">Removed</strong>
+        <td class="title"><a th:href="${card.address}" th:text="${card.name}">Pebblit</a> <strong class="gone" th:if="${card.removed}">Removed</strong>
           <span class="more" th:if="${withSet}" th:text="${card.setName} + ' · ' + ${format.language(card.language)}">Moss Hollow · English</span></td>
         <td><ul th:replace="~{backoffice/parts :: versions(${card})}"></ul></td>
       </tr>

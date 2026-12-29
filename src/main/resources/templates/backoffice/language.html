@@ -9,7 +9,7 @@
   <h1 th:text="${series == null ? format.language(language) : (series.isEmpty() ? 'Without a series' : series)}">English</h1>
   <p th:replace="~{backoffice/parts :: preparing}"></p>
   <form th:replace="~{backoffice/parts :: search(null, ${language})}"></form>
-  <dl class="tiles">
+  <dl class="tiles four">
     <div><dt>Sets</dt><dd th:text="${format.number(total.sets)}">0</dd></div>
     <div><dt>Cards</dt><dd th:text="${format.number(total.cards)}">0</dd></div>
     <div><dt>With a picture</dt><dd th:text="${format.number(total.pictures)}">0</dd><dd class="more" th:text="${format.share(total.pictures, total.cards)}">96%</dd></div>

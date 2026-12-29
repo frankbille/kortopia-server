@@ -9,11 +9,11 @@
       <thead><tr><th>Set</th><th class="number">Released</th><th class="number">Cards</th><th class="number">Printed size</th><th class="number">Last changed</th></tr></thead>
       <tbody>
         <tr th:each="one : ${sets}">
-          <td class="name"><a th:href="${one.set.address}" th:text="${one.set.name}">Moss Hollow</a> <span class="more" th:text="${format.language(one.set.language)}">English</span></td>
-          <td class="number" th:text="${one.set.released == null ? '–' : one.set.released}">2030-06-14</td>
+          <td class="title"><a th:href="${one.set.address}" th:text="${one.set.name}">Moss Hollow</a> <span class="more" th:text="${format.language(one.set.language)}">English</span></td>
+          <td class="number day" th:text="${one.set.released == null ? '–' : one.set.released}">2030-06-14</td>
           <td class="number" th:text="${format.number(one.counts.cards)}">0</td>
           <td class="number" th:text="${one.set.official == null ? '–' : format.number(one.set.official)}">102</td>
-          <td class="number" th:text="${format.dayOf(one.set.changed)}">15 June 2030</td>
+          <td class="number day" th:text="${format.shortDayOf(one.set.changed)}">2030-06-15</td>
         </tr>
       </tbody>
     </table>
