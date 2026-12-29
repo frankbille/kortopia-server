@@ -5,13 +5,11 @@ ktlint_code_style = ktlint_official
 # A class begins with an empty line here, see SourceLayoutTest.
 ktlint_standard_no-empty-first-line-in-class-body = disabled
 
-# Not rewritten yet. This list only gets shorter.
-[{build.gradle.kts,settings.gradle.kts}]
-ktlint = disabled
-
+# They hold the contract still, so they aren't touched only for their layout.
 [src/contractTest/**]
 ktlint = disabled
 
+# Not rewritten yet. This list only gets shorter.
 [src/test/**]
 ktlint = disabled
 

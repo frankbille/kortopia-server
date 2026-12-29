@@ -18,8 +18,8 @@ kotlin {
     }
 }
 
-// The tests that hold the API and the database still. They have no classes of the server on their classpath, so they can't use any:
-// they get the finished program, start it, and talk to it over HTTP and SQL. Keep it so.
+// The tests that hold the API and the database still. They have no classes of the server on their classpath, so they
+// can't use any: they get the finished program, start it, and talk to it over HTTP and SQL. Keep it so.
 val contractTest: SourceSet = sourceSets.create("contractTest")
 
 repositories { mavenCentral() }
@@ -68,10 +68,15 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     maxHeapSize = "1g"
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
-tasks.test { description = "Runs the tests, on a PostgreSQL in a container that comes and goes by itself. Needs Docker." }
+tasks.test {
+    description = "Runs the tests, on a PostgreSQL in a container that comes and goes by itself. Needs Docker."
+}
 
 tasks.register("testPostgres") {
     group = "verification"
@@ -79,7 +84,7 @@ tasks.register("testPostgres") {
     dependsOn(tasks.test, tasks.ktlintCheck)
 }
 
-/** What the contract tests start: the program that was just built, or the one in a published image (`-PcontractImage=`). */
+/** What the contract tests start: the program that was just built, or the one in an image (`-PcontractImage=`). */
 abstract class ContractServer : CommandLineArgumentProvider {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -89,10 +94,11 @@ abstract class ContractServer : CommandLineArgumentProvider {
     @get:Optional
     abstract val image: Property<String>
 
-    override fun asArguments() = listOfNotNull(
-        "-Dcontract.program=${program.get().asFile}",
-        image.orNull?.let { "-Dcontract.image=$it" },
-    )
+    override fun asArguments() =
+        listOfNotNull(
+            "-Dcontract.program=${program.get().asFile}",
+            image.orNull?.let { "-Dcontract.image=$it" },
+        )
 }
 
 fun Test.contractTests() {
