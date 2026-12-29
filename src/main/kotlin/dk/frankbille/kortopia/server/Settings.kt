@@ -19,6 +19,10 @@ data class Settings(
     val signUp: Boolean = false,
     /** Believe the X-Forwarded headers. Only right when nobody can reach the server except through the proxy. */
     val trustProxy: Boolean = false,
+    /** Fetch exchange rates once a day? The only thing the server fetches by itself. */
+    val exchangeRates: Boolean = true,
+    /** Where from. Another address than the European Central Bank's is for trying things out. */
+    val exchangeRatesUrl: String = "",
     val sessionDays: Long = 180,
     val oidc: Map<String, Provider> = emptyMap(),
 ) {
@@ -51,6 +55,7 @@ data class Settings(
                 if (provider.clientId.isBlank()) add("KORTOPIA_OIDC_${id.uppercase()}_CLIENTID is missing")
                 if (!isSafe(provider.issuer)) add("KORTOPIA_OIDC_${id.uppercase()}_ISSUER must be an https address")
             }
+            if (exchangeRatesUrl.isNotBlank() && !isSafe(exchangeRatesUrl)) add("KORTOPIA_EXCHANGE_RATES_URL must be an https address")
             if (runCatching { URI(appRedirect).isAbsolute }.getOrDefault(false).not() || appRedirect.contains('#')) {
                 add("KORTOPIA_APP_REDIRECT must be an address")
             }

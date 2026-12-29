@@ -48,7 +48,7 @@ def report(what, seconds, size=None, note=""):
 
 
 def start():
-    settings = ["-e", "KORTOPIA_ADMIN_USERNAME=keeper", "-e", "KORTOPIA_ADMIN_PASSWORD=" + PASSWORD]
+    settings = ["-e", "KORTOPIA_ADMIN_USERNAME=keeper", "-e", "KORTOPIA_ADMIN_PASSWORD=" + PASSWORD, "-e", "KORTOPIA_EXCHANGE_RATES=false"]
     if KIND == "postgres":
         settings += ["-e", f"KORTOPIA_DB_URL=jdbc:postgresql://{DB}:5432/kortopia", "-e", "KORTOPIA_DB_USER=kortopia", "-e", "KORTOPIA_DB_PASSWORD=" + DB_PASSWORD]
     begin = time.perf_counter()

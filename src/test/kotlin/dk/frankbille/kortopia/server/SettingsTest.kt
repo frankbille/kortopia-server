@@ -48,6 +48,17 @@ class SettingsTest {
         assertThat(problems(Settings(oidc = mapOf("home" to Settings.Provider())))).describedAs("empty is not set").isEmpty()
     }
 
+    @Test
+    fun `exchange rates are fetched unless turned off, and from an https address`() {
+        assertThat(Settings().exchangeRates).isTrue()
+        for (url in listOf("", "https://rates.example.org/daily.xml", "http://localhost:8000/daily.xml", "http://127.0.0.1:8000/daily.xml")) {
+            assertThat(problems(Settings(exchangeRatesUrl = url))).describedAs(url).isEmpty()
+        }
+        for (url in listOf("http://rates.example.org/daily.xml", "ftp://rates.example.org/daily.xml", "file:///etc/hosts", "rates.example.org", "not an address")) {
+            assertThat(problems(Settings(exchangeRatesUrl = url))).describedAs(url).singleElement().asString().contains("KORTOPIA_EXCHANGE_RATES_URL")
+        }
+    }
+
     private fun start(vararg settings: String) = SpringApplicationBuilder(Application::class.java)
         .run("--server.port=0", "--kortopia.data-dir=${Files.createTempDirectory("kortopia-test")}", *settings).close()
 

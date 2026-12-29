@@ -1,0 +1,2 @@
+# On top of the server's own. No test may fetch anything from the internet: those about exchange rates have a source of their own.
+kortopia.exchange-rates: false

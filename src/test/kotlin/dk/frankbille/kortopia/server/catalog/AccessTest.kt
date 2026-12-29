@@ -5,16 +5,20 @@ import dk.frankbille.kortopia.server.Server
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 
 private val READING = listOf(
     "/changes/cards", "/changes/prices", "/sets", "/sets/en/mh", "/cards/en/mh-1", "/sets/en/mh/prices", "/cards/en/mh-1/prices",
-    "/cards/en/mh-1/prices/history", "/images/en/mh-1/large",
+    "/cards/en/mh-1/prices/history", "/images/en/mh-1/large", "/rates", "/rates/history",
 )
 private val LOOKUPS = listOf("/cards/lookup", "/prices/lookup")
 private val LISTS = listOf("/ingest/sets", "/ingest/cards", "/ingest/images")
 private val DELIVERIES = listOf("/ingest/sets", "/ingest/cards", "/ingest/prices?source=a&currency=EUR&day=2030-06-15", "/ingest/images")
 
-private fun fill(sync: Client) {
+private fun fill(server: Server) {
+    val sync = server.sync()
+    val day = LocalDate.parse("2030-06-14").toEpochDay()
+    server.db.write { server.db.jdbc.update("INSERT INTO exchange_rate (day, rates) VALUES (?, ?)", day, """{"DKK":8,"EUR":1,"USD":1.25}""") }
     sync.sets(set("en/mh"))
     sync.cards(card("en/mh-1"))
     sync.images("large:en/mh-1" to picture(300, 400)).saved()
@@ -32,7 +36,7 @@ class AccessTest {
     @BeforeEach
     fun setUp() {
         server.reset()
-        fill(server.sync())
+        fill(server)
     }
 
     @Test
@@ -67,7 +71,7 @@ class AccessTest {
     fun `with a public catalog anybody can read cards, but still not deliver or see a portfolio`() {
         Server("--kortopia.public-catalog=true").use { open ->
             open.reset()
-            fill(open.sync())
+            fill(open)
             val anonymous = open.anonymous()
 
             assertThat(anonymous.statuses(READING)).containsOnly(200)
@@ -78,6 +82,8 @@ class AccessTest {
             assertThat(anonymous.get("/me").status).isEqualTo(401)
             assertThat(anonymous.get("/sets").headers.firstValue("Cache-Control")).contains("public, no-cache")
             assertThat(anonymous.get("/sets/en/mh").headers.firstValue("Cache-Control")).contains("public, no-cache")
+            assertThat(anonymous.get("/rates").headers.firstValue("Cache-Control")).contains("public, no-cache")
+            assertThat(anonymous.get("/rates/history").headers.firstValue("Cache-Control")).contains("public, no-cache")
             assertThat(anonymous.get("/images/en/mh-1/large").headers.firstValue("Cache-Control")).contains("public, no-cache")
         }
     }
