@@ -37,7 +37,13 @@ class ServerProcess(
         .start()
 
     init {
-        Runtime.getRuntime().addShutdownHook(Thread { process.destroyForcibly() })
+        // When all tests are done, or stopped.
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                process.destroyForcibly().waitFor()
+                folder.toFile().deleteRecursively()
+            },
+        )
     }
 
     val isRunning: Boolean
