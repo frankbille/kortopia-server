@@ -6,8 +6,11 @@
 With more than 365 days, only the cards of the portfolio have prices further back than a year. Starts containers of its own
 (kortopia-measure-<database>...), and removes them with their data afterwards. Nothing in the data is real. Don't run two at once for
 numbers to keep: they disturb each other.
+
+After the API has been measured, about 22,000 cards in Japanese and Traditional Chinese come in, some prices and cards go away, and pictures are
+put straight into the database (only their names: there are no files). The pages of the backoffice are measured with all of that.
 """
-import base64, concurrent.futures, gzip, hashlib, json, os, random, re, secrets, subprocess, sys, time, urllib.request, uuid
+import base64, collections, concurrent.futures, gzip, hashlib, json, os, random, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
 KIND, IMAGE = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "ghcr.io/frankbille/kortopia-server:latest"
 APP, DB, NET, VOLUME = (f"kortopia-measure-{KIND}{part}" for part in ("", "-db", "-net", "-data"))
@@ -109,6 +112,44 @@ def move():
         if pick.random() < 0.5: amounts[key] = max(2, int(market * pick.uniform(0.9, 1.12)) + 1)
 
 
+KANA = "ア イ ウ エ オ カ キ ク ケ コ サ シ ス セ ソ タ チ ツ テ ト ナ ニ ヌ ネ ノ ハ ヒ フ ヘ ホ マ ミ ム メ モ ラ リ ル レ ロ ガ ギ グ ゲ ゴ".split()
+HAN = "山水火木金土風雲雷電光影星月日花草林森石海湖河泉龍虎鳥魚馬羊鹿熊狼鶴龜春夏秋冬東西南北天地紅藍青白黑"
+def kana(): return "".join(pick.choice(KANA) for _ in range(pick.randint(2, 5)))
+def han(): return "".join(pick.choice(HAN) for _ in range(pick.randint(2, 4)))
+
+
+def more_languages():
+    """Sets and cards in Japanese and Traditional Chinese, and some sets that no card is in. Drawn after all the other data, so that stays as it was."""
+    new_sets, new_cards = [], []
+    for language, count, name in (("ja", 120, kana), ("zh-tw", 100, han)):
+        series = [name() for _ in range(10)]
+        for s in range(count):
+            official = None if s % 20 == 19 else 80 if s % 3 == 0 else CARDS
+            new_sets.append({"id": f"{language}/gen{s}", "name": name(), "names": {"en": f"{word()} {word()}"}, "series": series[s % 10], "releaseDate": day(-30 * s), **({"official": official} if official else {})})
+            new_cards += [{
+                "id": f"{language}/gen{s}-{n:03}", "set": f"{language}/gen{s}", "name": name(), "names": {"en": word()}, "number": f"{n:03}", "printed": f"{n}/{official}" if official else f"{n}", "position": n,
+                "versions": pick.choice([["normal", "reverse"], ["holo"], ["normal"]]), "illustrator": pick.choice(people), "rarity": pick.choice(["Common", "Uncommon", "Rare"]),
+                "references": [{"source": "cardmarket", "id": str(pick.randint(100000, 999999))}],
+                "extra": {"hp": pick.randint(3, 30) * 10, "types": [word()], "attacks": [{"name": word(), "damage": 30, "effect": " ".join(word() for _ in range(12))}]},
+            } for n in range(1, CARDS + 1)]
+    new_sets += [{"id": f"en/bare{s}", "name": f"{word()} {word()}", "series": word(), "releaseDate": day(-7 * s), "official": CARDS} for s in range(5)]
+    return new_sets, new_cards
+
+
+def add_pictures():
+    """Only what the database knows of them. 97 in 100 English cards, 40 in 100 Japanese (40 whole sets and half of 16 more), no Chinese. While the server is stopped."""
+    def among(numbers): return ",".join(f"'ja/gen{s}'" for s in numbers)
+    chosen = f"(language = 'en' AND position NOT IN (17, 53, 89)) OR set_id IN ({among(range(40))}) OR (set_id IN ({among(range(40, 56))}) AND position <= 50)"
+    statements = [f"UPDATE card SET small_image = md5(id) || md5(id || 's'), large_image = md5(id || 'l') || md5(id) WHERE {chosen}"]
+    statements += [f"INSERT INTO card_image SELECT id, '{size}', {size}_image, 'image/jpeg', {rest}, 0 FROM card WHERE {size}_image IS NOT NULL"
+                   for size, rest in (("small", "20000, 245, 337, TRUE"), ("large", "100000, 600, 825, FALSE"))]
+    if KIND == "postgres":
+        statements.append("VACUUM ANALYZE card, card_index, card_image, card_set, price_series")
+        sh("docker", "exec", DB, "psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", *(part for statement in statements for part in ("-c", statement)))
+    else:
+        sqlite("import hashlib; c.create_function('md5', 1, lambda t: hashlib.md5(t.encode()).hexdigest()); [c.execute(s) for s in sys.argv[1:]]; c.commit(); c.execute('PRAGMA wal_checkpoint(TRUNCATE)')", *statements)
+
+
 def sqlite(code, *arguments):
     """Python on the database file. Only while the server is stopped: SQLite is slower for it afterwards when another container had the file open."""
     return sh("docker", "run", "--rm", "--user", "10001:10001", "-v", VOLUME + ":/data", "python:3-alpine", "python", "-c", "import sqlite3,os,sys; c=sqlite3.connect('/data/kortopia.db', timeout=60); " + code, *arguments)
@@ -169,13 +210,18 @@ def open_backoffice():
 
 
 def page(path, key):
-    """Seconds, and bytes on the wire."""
+    """Seconds, bytes on the wire, and the text."""
     request = urllib.request.Request(f"http://localhost:{PORT}{path}", headers={"Accept-Encoding": "gzip", "Cookie": "kortopia-backoffice=" + key})
     begin = time.perf_counter()
-    with urllib.request.urlopen(request, timeout=300) as answer:
-        size = len(answer.read())
-        assert answer.url.endswith(path), f"{path} asks to sign in"
-    return time.perf_counter() - begin, size
+    try:
+        with urllib.request.urlopen(request, timeout=300) as answer:
+            data = answer.read()
+            seconds = time.perf_counter() - begin
+            assert answer.status == 200 and answer.url.endswith(path), f"{path} asks to sign in"
+            text = (gzip.decompress(data) if answer.headers.get("Content-Encoding") == "gzip" else data).decode()
+    except urllib.error.HTTPError as error:
+        sys.exit(f"{path}: {error.code}\n" + sh("docker", "logs", "--tail", "80", APP))
+    return seconds, len(data), text
 
 
 def noon(days_ago): return (TODAY - days_ago) * 86400_000 + 36000_000
@@ -195,7 +241,7 @@ try:
 
     def deliver(what, path, lines):
         answer, seconds, _, size = call("POST", path, lines, sync)
-        report(what, seconds, size, f"{answer['added']:,} added, {answer['changed']:,} changed, {answer['unchanged']:,} unchanged")
+        report(what, seconds, size, f"{answer['added']:,} added, {answer['changed']:,} changed, {answer['unchanged']:,} unchanged" + (f", {answer['removed']:,} removed" if answer["removed"] else ""))
         assert answer["refusedCount"] == 0, answer
     deliver("Deliver all sets", "/ingest/sets", sets)
     deliver("Deliver all cards", "/ingest/cards", cards)
@@ -254,13 +300,59 @@ try:
     report("A copy added a year ago, late from a phone: the sync", seconds, size)
     seconds, days = wait_values(admin, cursor, held_on(day(0), 971))
     report("A copy added a year ago: until the days are right", seconds, note=f"{len(days):,} days changed")
-    used = memory(APP)
+    used, used_db = memory(APP), memory(DB) if KIND == "postgres" else None
+    # For the backoffice: more languages, and things that are missing.
+    new_sets, new_cards = more_languages()
+    deliver("Deliver sets in two more languages, and 5 without cards", "/ingest/sets", new_sets)
+    deliver("Deliver their cards", "/ingest/cards", new_cards)
+    kept = {c["id"] for c in held}
+    gone = pick.sample([c for c in cards if c["id"] not in kept], 400)
+    unpriced = [{"card": c["id"], "version": v} for c in gone[300:] for v in c["versions"]]
+    japanese = [{"card": c["id"], "version": v, "market": market, "low": market * 6 // 10} for c in new_cards
+                if c["set"].startswith("ja/") and pick.random() < 0.6 for v in c["versions"] for market in [int(pick.lognormvariate(4, 1.6)) + 2]]
+    deliver("Prices for Japanese cards, and none any more for 100 English", path + day(0), japanese + unpriced)
+    deliver("Remove 300 cards", "/ingest/cards?allowRemovals=300", [{"id": c["id"], "removed": True} for c in gone[:300]])
+    cursor_now = all_changes("cards", admin, first_cards[3])[3]
     sh("docker", "stop", APP), sh("docker", "rm", APP)
     backoffice = open_backoffice()
+    add_pictures()
     report("Start with all this in the database", start())
-    for what, path in {"overview": "/backoffice"}.items(): # and each page that is added
-        first, times = page(path, backoffice), sorted(page(path, backoffice) for _ in range(30))
+    begin = time.perf_counter()
+    while "has just started" in page("/backoffice/cards", backoffice)[2]:
+        if time.perf_counter() - begin > 300: sys.exit("The cards were never looked through: " + sh("docker", "logs", "--tail", "50", APP))
+        time.sleep(0.2)
+    report("After that, until the cards have been looked through", time.perf_counter() - begin)
+    # The two syllables that are in the most names.
+    names = [n.lower() for c in cards + new_cards for n in (c["name"], c.get("names", {}).get("en", ""))]
+    often = collections.Counter(a + b for a in SYLLABLES for b in SYLLABLES for n in names[::20] if a + b in n).most_common(1)[0][0]
+    pages = {
+        "overview": "", "all languages": "/cards", "a language": "/cards/en", "a language, least complete first": "/cards/en?sort=printed", "a set": "/cards/en/set/gen5",
+        "a card": "/cards/en/card/gen5-001", "search for a name": f"/cards?q={often}", "search that finds nothing": "/cards?q=xqzxqz", "what is missing": "/missing",
+        "cards without a picture": "/missing/pictures", "cards without a price": "/missing/prices", "all cards without a price, last page": "/missing/prices?show=all&page=9999",
+        "sets where no card has a price": "/missing/prices?show=sets", "sets without cards": "/missing/sets", "removed cards": "/missing/removed",
+    }
+    for what, address in pages.items():
+        first, times = page("/backoffice" + address, backoffice), sorted(page("/backoffice" + address, backoffice)[:2] for _ in range(30))
         report(f"Backoffice: {what} (median of 30)", *times[15], f"{first[0] * 1000:.0f} ms the first time")
-    print(f"\nMemory of the server: {empty} after the start, {used} after all of the above." + (f" PostgreSQL: {memory(DB)}." if KIND == "postgres" else ""))
+    seconds, size, text = page("/backoffice/missing/prices/csv?show=all", backoffice)
+    report("Backoffice: all cards without a price as CSV (once)", seconds, size, f"{len(text.splitlines()):,} lines")
+
+    def phone():
+        """A daily sync of the cards and opening a set, each the median of 50."""
+        for what, request in {"cards, when nothing changed": lambda n: f"/changes/cards?limit=5000&cursor={cursor_now}", "a full set of 100 cards": lambda n: f"/sets/en/gen{n}"}.items():
+            yield what, sorted(call("GET", request(n), key=admin)[1:3] for n in range(50))[25]
+    alone, done, asked = dict(phone()), threading.Event(), []
+    def browse(n):
+        while not done.is_set(): asked.append(page(("/backoffice/cards", "/backoffice/missing/prices")[n % 2], backoffice)[0])
+    with concurrent.futures.ThreadPoolExecutor(4) as browsers:
+        running = [browsers.submit(browse, n) for n in range(4)]
+        try:
+            time.sleep(1)
+            for what, (seconds, size) in phone():
+                report(f"While 4 ask for pages: {what} (median of 50)", seconds, size, f"{alone[what][0] * 1000:.0f} ms alone")
+        finally: done.set()
+        for one in running: one.result()
+    print(f"\nPages asked for meanwhile: {len(asked)}, median {sorted(asked)[len(asked) // 2] * 1000:.0f} ms. Memory of the server after the pages: {memory(APP)}.")
+    print(f"\nMemory of the server: {empty} after the start, {used} after all of the above." + (f" PostgreSQL: {used_db}, and {memory(DB)} after the pages." if used_db else ""))
 finally:
     clean()

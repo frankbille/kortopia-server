@@ -124,7 +124,7 @@ In Coolify, add `KORTOPIA_EXCHANGE_RATES` with `false` to the environment variab
 
 ### Groups and the backoffice
 
-The backoffice is a small website on the server, at `https://<your server>/backoffice`, that shows how the server is doing. One signs in to it with a provider, never with a password.
+The backoffice is a small website on the server, at `https://<your server>/backoffice`, that shows how the server is doing, which cards it has, and what is missing. One signs in to it with a provider, never with a password.
 The provider's groups decide who may do that, and who may use the app. With [Pocket ID](https://pocket-id.org) 3.1 or newer:
 
 1. **Administration > Groups**: make two groups, such as `kortopia-users` and `kortopia-admins`, and put people in them. Somebody can be in both. It is the **name** that counts, not the friendly name, and

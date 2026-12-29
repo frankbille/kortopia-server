@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${card.name}, ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is">
+    <a th:href="${to.CARDS}">Cards</a>
+    <a th:href="${to.language(set.language)}" th:text="${format.language(set.language)}">English</a>
+    <a th:if="${set.series != null}" th:href="${to.series(set.language, set.series)}" th:text="${set.series}">Old Moss</a>
+    <a th:href="${set.address}" th:text="${set.name}">Moss Hollow</a>
+  </nav>
+  <h1 th:text="${card.name}">Pebblit</h1>
+  <p class="notice" th:if="${card.removed}" th:text="'This card was removed on ' + ${format.time(card.changed)} + '. The app no longer shows it. It comes back if it is delivered again.'">This card was removed.</p>
+  <div class="card">
+    <div class="shown">
+      <img th:if="${details.shown != null}" th:src="${details.shown.address}" th:alt="'The card ' + ${card.name}" th:width="${details.shown.width}" th:height="${details.shown.height}">
+      <p class="nothing" th:if="${details.shown == null}">No picture</p>
+    </div>
+    <div>
+      <h2>Versions and latest prices</h2>
+      <p th:if="${card.versions.isEmpty()}">Neither versions nor prices.</p>
+      <div class="table" th:unless="${card.versions.isEmpty()}" tabindex="0">
+        <table>
+          <thead><tr><th>Version</th><th class="number">Usual price</th><th class="number">Lowest</th><th class="number">Day</th></tr></thead>
+          <tbody>
+            <th:block th:each="version : ${card.versions}">
+              <tr th:if="${version.prices.isEmpty()}"><td th:text="${version.version}">normal</td><td class="number" colspan="3">Never had a price</td></tr>
+              <tr th:each="price : ${version.prices}">
+                <td><span th:text="${version.version}">normal</span> <span class="more" th:text="${price.source}">cardmarket</span></td>
+                <td class="number" th:text="${price.market == null ? '–' : format.amount(price.market, price.currency)}">1.20 EUR</td>
+                <td class="number" th:text="${price.low == null ? '–' : format.amount(price.low, price.currency)}">0.50 EUR</td>
+                <td class="number"><span th:text="${format.day(price.day)}">14 June 2030</span>
+                  <strong class="gone" th:if="${price.text == null}">The source has no price now</strong>
+                  <strong class="gone" th:if="${price.text != null and price.stopped}">No newer price has come</strong></td>
+              </tr>
+            </th:block>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Linked products</h2>
+      <p th:if="${card.references.isEmpty()}">None, so nobody has said which product this card is.</p>
+      <dl class="list" th:unless="${card.references.isEmpty()}">
+        <div th:each="reference : ${card.references}"><dt th:text="${reference.source} + (${reference.version} == null ? '' : ', ' + ${reference.version})">cardmarket, normal</dt><dd th:text="${reference.id}">123456</dd></div>
+      </dl>
+    </div>
+  </div>
+
+  <h2>The card</h2>
+  <dl class="list">
+    <div th:each="fact : ${details.facts}"><dt th:text="${fact.what}">Rarity</dt><dd th:text="${fact.value}">Common</dd></div>
+    <div th:each="other : ${details.names}"><dt th:text="'Name in ' + ${other.language}">Name in Japanese</dt><dd th:text="${other.name}">Pebblit</dd></div>
+    <div><dt>Set</dt><dd><a th:href="${set.address}" th:text="${set.name}">Moss Hollow</a></dd></div>
+    <div><dt th:text="${card.removed ? 'Removed' : 'Last changed'}">Last changed</dt><dd th:text="${format.time(card.changed)}">15 June 2030, 14:00</dd></div>
+  </dl>
+
+  <th:block th:unless="${details.pictures.isEmpty()}">
+    <h2>Pictures</h2>
+    <dl class="list">
+      <div th:each="picture : ${details.pictures}">
+        <dt><a th:href="${picture.address}" th:text="${picture.size == 'small' ? 'Small' : 'Large'}">Large</a></dt>
+        <dd><span th:text="${picture.width} + ' × ' + ${picture.height} + ', ' + ${picture.kind} + ', ' + ${format.size(picture.bytes)}">600 × 825, PNG, 1.2 MB</span>
+          <span class="more" th:text="(${picture.made} ? 'Made from the large one, ' : '') + ${format.dayOf(picture.changed)}">14 June 2030</span></dd>
+      </div>
+    </dl>
+  </th:block>
+
+  <details th:if="${details.extra != null}">
+    <summary>Everything else that was delivered</summary>
+    <pre tabindex="0" th:text="${details.extra}">{}</pre>
+  </details>
+</main>
+</body>
+</html>

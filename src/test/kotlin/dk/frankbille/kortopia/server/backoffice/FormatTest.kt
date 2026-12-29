@@ -43,4 +43,16 @@ class FormatTest {
         assertThat(isNearlyFull(5 * gigabyte - 1, 100 * gigabyte)).isTrue()
         assertThat(problems(1, 1, emptyList(), gigabyte / 2, 10 * gigabyte)).containsExactly("The disk is nearly full: 500.0 MB is free")
     }
+
+    @Test
+    fun `a share is only all when nothing is missing`() {
+        val shares = listOf(0L to 0L, 5L to 0L, 0L to 5L, 1L to 200L, 1L to 100L, 199L to 200L, 200L to 200L, 201L to 200L)
+        assertThat(shares.map { (part, whole) -> Format.share(part, whole) }).containsExactly("", "", "0%", "under 1%", "1%", "99%", "100%", "100%")
+    }
+
+    @Test
+    fun `amounts and languages`() {
+        assertThat(listOf(0L, 5L, 100L, 123_456L).map { Format.amount(it, "EUR") }).containsExactly("0.00 EUR", "0.05 EUR", "1.00 EUR", "1,234.56 EUR")
+        assertThat(listOf("en", "ja", "zh-tw", "qq").map(Format::language)).containsExactly("English", "Japanese", "Chinese (Taiwan)", "qq")
+    }
 }

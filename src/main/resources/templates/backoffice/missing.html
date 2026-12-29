@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Missing', ~{::main})}">
+<body>
+<main>
+  <h1>What is missing</h1>
+  <p th:if="${rows.isEmpty()}">There are no sets yet.</p>
+  <th:block th:unless="${rows.isEmpty()}">
+    <p>The large numbers are what stands out: other cards in the same set have it, or the card had a price before. Sets where no card has it are counted by themselves.</p>
+    <div class="table" tabindex="0">
+      <table class="missing">
+        <thead>
+          <tr>
+            <th>Language</th>
+            <th class="number"><a th:href="${to.missing('pictures', null, null)}">Without a picture</a></th>
+            <th class="number"><a th:href="${to.missing('prices', null, null)}">Without a price</a></th>
+            <th class="number"><a th:href="${to.missing('sets', null, null)}">Sets without cards</a></th>
+            <th class="number"><a th:href="${to.missing('removed', null, null)}">Removed cards</a></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="row : ${rows}">
+            <td><a th:href="${to.language(row.language)}" th:text="${format.language(row.language)}">English</a></td>
+            <td class="number" th:replace="~{backoffice/missing :: gap(${row.pictures}, 'pictures', 'No pictures yet')}">1</td>
+            <td class="number" th:replace="~{backoffice/missing :: gap(${row.prices}, 'prices', 'No prices yet')}">1</td>
+            <td class="number"><a th:if="${row.emptySets > 0}" th:href="${to.missing('sets', null, row.language)}" th:text="${format.number(row.emptySets)}">1</a><th:block th:unless="${row.emptySets > 0}">0</th:block></td>
+            <td class="number"><a th:if="${row.removed > 0}" th:href="${to.missing('removed', null, row.language)}" th:text="${format.number(row.removed)}">1</a><th:block th:unless="${row.removed > 0}">0</th:block></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </th:block>
+</main>
+<table th:remove="all"><tr>
+<td th:fragment="gap(gap, kind, nowhere)" class="number">
+  <th:block th:if="${gap.nowhere}"><span class="more" th:if="${gap.wholeSets == 0}">No cards</span><a class="more" th:if="${gap.wholeSets > 0}" th:href="${to.missing(kind, 'sets', gap.language)}" th:text="${nowhere}">No prices yet</a></th:block>
+  <th:block th:unless="${gap.nowhere}">
+    <a class="big" th:if="${gap.standsOut > 0}" th:href="${to.missing(kind, null, gap.language)}" th:text="${format.number(gap.standsOut)}">12</a>
+    <span class="big" th:unless="${gap.standsOut > 0}">0</span>
+    <a class="more" th:if="${gap.wholeSets > 0}" th:href="${to.missing(kind, 'sets', gap.language)}" th:text="'and ' + ${format.count(gap.wholeSets, 'whole set')}">and 3 whole sets</a>
+  </th:block>
+</td>
+</tr></table>
+</body>
+</html>

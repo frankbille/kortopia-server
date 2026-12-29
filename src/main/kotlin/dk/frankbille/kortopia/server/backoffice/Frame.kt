@@ -36,7 +36,7 @@ data class MenuItem(val address: String, val title: String) {
 }
 
 /** All pages in the menu, in order. A new page is added here. */
-val MENU = listOf(MenuItem(BACKOFFICE, "Overview"))
+val MENU = listOf(MenuItem(BACKOFFICE, "Overview"), MenuItem("$BACKOFFICE/cards", "Cards"), MenuItem("$BACKOFFICE/missing", "Missing"))
 
 /** Our own style, the only file the pages use. The checksum in its address makes the browser fetch it again when it is another. */
 object Style {
@@ -58,6 +58,9 @@ class Frame {
 
     @ModelAttribute("format")
     fun format() = Format
+
+    @ModelAttribute("to")
+    fun to() = To
 
     @ModelAttribute("menu")
     fun menu(request: HttpServletRequest) = MENU.map { MenuEntry(it.address, it.title, it.isHere(request.requestURI.trimEnd('/'))) }
