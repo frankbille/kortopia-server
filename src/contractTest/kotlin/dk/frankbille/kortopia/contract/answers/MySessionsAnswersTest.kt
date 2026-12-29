@@ -57,9 +57,12 @@ class MySessionsAnswersTest {
             val phone = server.newUser("gry")
             val tablet = signInOn("gry", "Tablet")
 
-            val answer = phone.delete("/me/sessions/${idOfSession(phone, "Tablet")}")
+            val id = idOfSession(phone, "Tablet")
+            kept.call(id, "the tablet's session")
 
-            answer.expect(204)
+            val answer = phone.delete("/me/sessions/$id")
+
+            kept.compare("people/session-ended", answer)
             tablet.get("/me").expect(401)
             phone.get("/me").expect(200)
         }

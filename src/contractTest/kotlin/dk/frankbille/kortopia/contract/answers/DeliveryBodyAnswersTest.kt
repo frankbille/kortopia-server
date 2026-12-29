@@ -131,9 +131,12 @@ class DeliveryBodyAnswersTest {
 
         @Test
         fun `more than 500,000 lines`() {
-            val answer = send(RawDelivery.gzip(ByteArray(500_001) { '\n'.code.toByte() }), encoding = "gzip")
+            val lines = RawDelivery.gzip(ByteArray(500_001) { '\n'.code.toByte() })
+            val prices = "/ingest/prices?source=moss&currency=EUR&day=2024-06-10"
 
-            kept.compare("delivery/too-many-lines", answer)
+            kept.compare("delivery/too-many-lines", send(lines, encoding = "gzip"))
+            kept.compare("delivery/too-many-cards", send(lines, encoding = "gzip", path = "/ingest/cards"))
+            kept.compare("delivery/too-many-prices", send(lines, encoding = "gzip", path = prices))
         }
 
         @Test

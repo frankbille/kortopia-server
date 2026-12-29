@@ -5,7 +5,7 @@ cache-control: no-store
 content-type: application/json
 
 {
-  "cursor": "<epoch>.JIM8mu08.1.",
+  "cursor": "<epoch>.<Anna's portfolio>.1.",
   "more": false,
   "refused": [],
   "copies": [],

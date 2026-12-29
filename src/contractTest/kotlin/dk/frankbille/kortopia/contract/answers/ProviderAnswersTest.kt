@@ -75,12 +75,16 @@ class ProviderAnswersTest {
                 val signIn = ProviderSignIn(provider, person)
                 repeat(60) { signIn.start(busy.anonymous()) }
 
-                val answer = busy.anonymous().get(signIn.startPath)
+                val start = busy.anonymous().get(signIn.startPath)
+                val finish = signIn.finish(busy.anonymous(), "a code")
 
-                val seconds = answer.header("Retry-After")!!
-                assertThat(seconds.toLong()).isBetween(800, 900)
-                kept.call(seconds, "about 900 seconds")
-                kept.compare("provider/start-too-many", answer)
+                for (answer in listOf(start, finish)) {
+                    val seconds = answer.header("Retry-After")!!
+                    assertThat(seconds.toLong()).isBetween(800, 900)
+                    kept.call(seconds, "about 900 seconds")
+                }
+                kept.compare("provider/start-too-many", start)
+                kept.compare("provider/finish-too-many", finish)
             }
         }
 

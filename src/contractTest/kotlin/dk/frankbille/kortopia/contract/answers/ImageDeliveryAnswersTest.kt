@@ -83,13 +83,17 @@ class ImageDeliveryAnswersTest {
         }
 
         @Test
-        fun `another picture is a change`() {
+        fun `another picture is a change, also for phones`() {
             val card = newCards("other", 1).single()
             deliver("large:$card" to Drawings.png(3)).expect(200)
 
+            val before = cursor()
+
             val answer = deliver("large:$card" to Drawings.png(4))
+            val changes = phone.get("/changes/cards?cursor=$before").expect(200).json
 
             kept.compare("delivery/pictures-changed", answer)
+            assertThat(changes.get("cards").values().map { it.get("id").asString() }).containsExactly(card)
         }
 
         @Test

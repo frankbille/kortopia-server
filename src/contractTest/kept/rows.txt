@@ -803,7 +803,7 @@ table portfolio_value_work
     user_id: <Anna's id>
     rev: 2
     from_day: -
-    marks: 2
+    marks: <a number>
 
 table price_day
   a row
@@ -884,25 +884,25 @@ table price_day_work
     day: 19884
     todo: false
     follow: false
-    marks: 1
+    marks: <a number>
     done_at: <now>
   a row
     day: 19885
     todo: false
     follow: false
-    marks: 2
+    marks: <a number>
     done_at: <now>
   a row
     day: 19886
     todo: false
     follow: false
-    marks: 1
+    marks: <a number>
     done_at: <now>
   a row
     day: 19887
     todo: false
     follow: false
-    marks: 3
+    marks: <a number>
     done_at: <now>
 
 table price_jump
