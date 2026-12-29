@@ -518,7 +518,7 @@ class MembershipCheckTest {
             own.clock.forward(hour)
             phone.isIn()
             waitUntil { provider.again.size == 1 }
-            val jdbc = own.db.jdbc
+            val jdbc = own.jdbcTemplate
             val before =
                 jdbc.queryForObject(
                     "SELECT refresh_token FROM session WHERE device = 'iPhone'",
@@ -578,12 +578,12 @@ class MembershipCheckTest {
             describePerson("mira", "users")
             val code = fetchCode()
             val inAttempt =
-                server.db.jdbc
+                server.jdbcTemplate
                     .queryForList(
                         "SELECT refresh_token FROM oidc_attempt",
                         String::class.java,
                     ).single()!!
-            val state = server.db.jdbc.queryForObject("SELECT state_hash FROM oidc_attempt", String::class.java)!!
+            val state = server.jdbcTemplate.queryForObject("SELECT state_hash FROM oidc_attempt", String::class.java)!!
             val token = String(SealedTokens.open(inAttempt, SealedTokens.deriveKey(code.getValue("code")), state)!!)
 
             assertThat(provider.tokens).containsKey(token)
@@ -598,7 +598,7 @@ class MembershipCheckTest {
             server.clock.forward(hour)
             client.useTheApp()
             val row =
-                server.db.jdbc
+                server.jdbcTemplate
                     .queryForMap("SELECT * FROM session WHERE device = 'iPhone'")
                     .toString() + inAttempt
             for (secret in provider.used + provider.tokens.keys + client.key!!) {
@@ -607,7 +607,7 @@ class MembershipCheckTest {
             }
             // Neither the checksum in the database nor another session's key opens it.
             val session =
-                server.db.jdbc.queryForMap(
+                server.jdbcTemplate.queryForMap(
                     "SELECT id, key_hash, token_key FROM session WHERE device = 'iPhone'",
                 )
             val (id, hash, sealed) = listOf("id", "key_hash", "token_key").map { session[it] as String }
@@ -667,7 +667,7 @@ class MembershipCheckTest {
         fun `ending a session from elsewhere, or turning the user off, removes the token`() {
             describePerson("mira", "users")
             val countTokens = {
-                server.db.jdbc.queryForObject(
+                server.jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM session WHERE refresh_token IS NOT NULL",
                     Long::class.java,
                 )
@@ -686,7 +686,7 @@ class MembershipCheckTest {
         @Test
         fun `whatever an administrator does in the backoffice to end a session, removes the token`() {
             val countTokens = {
-                server.db.jdbc.queryForObject(
+                server.jdbcTemplate.queryForObject(
                     "SELECT COUNT(*) FROM session WHERE refresh_token IS NOT NULL",
                     Long::class.java,
                 )
@@ -724,7 +724,7 @@ class MembershipCheckTest {
             act(
                 id,
                 "sign-out-device",
-                "session" to server.db.jdbc.queryForObject("SELECT id FROM session", String::class.java)!!,
+                "session" to server.jdbcTemplate.queryForObject("SELECT id FROM session", String::class.java)!!,
             )
             repeat(2) { signIn() }
             act(id, "sign-out")
@@ -772,7 +772,7 @@ class MembershipCheckTest {
                 assertThat(phone.useTheApp(half)).isTrue()
                 assertThat(provider.again).isEmpty()
                 assertThat(
-                    half.db.jdbc.queryForObject(
+                    half.jdbcTemplate.queryForObject(
                         "SELECT COUNT(*) FROM session WHERE refresh_token IS NOT NULL",
                         Long::class.java,
                     ),

@@ -42,7 +42,7 @@ class UserPageControllerTest {
     private fun number(
         table: String,
         user: String,
-    ) = server.db.jdbc.queryForObject("SELECT COUNT(*) FROM $table WHERE user_id = ?", Int::class.java, user)!!
+    ) = server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM $table WHERE user_id = ?", Int::class.java, user)!!
 
     /** [number] cards in Japanese and three in English, of which one has no price. */
     private fun fill(number: Int) {
@@ -196,7 +196,7 @@ class UserPageControllerTest {
             val browser = Backoffice.signedIn()
             val id = phone.id()
             val session =
-                server.db.jdbc.queryForObject(
+                server.jdbcTemplate.queryForObject(
                     "SELECT id FROM session WHERE device = 'iPhone'",
                     String::class.java,
                 )!!
@@ -207,7 +207,7 @@ class UserPageControllerTest {
             assertThat(tablet.get("/me").status).isEqualTo(200)
             // Another user's device isn't theirs.
             val others =
-                server.db.jdbc.queryForObject(
+                server.jdbcTemplate.queryForObject(
                     "SELECT id FROM session WHERE user_id = ?",
                     String::class.java,
                     other.id(),
@@ -246,7 +246,7 @@ class UserPageControllerTest {
             Backoffice.person("person-2", "theo", "users", "admins")
             assertThat(Backoffice.signInToTheApp()).isNull()
             assertThat(
-                server.db.jdbc.queryForObject("SELECT COUNT(*) FROM backoffice_session", Int::class.java),
+                server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM backoffice_session", Int::class.java),
             ).isEqualTo(1)
 
             assertThat(browser.act(id, "turn-on").status).isEqualTo(303)

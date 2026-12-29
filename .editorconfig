@@ -8,7 +8,3 @@ ktlint_standard_no-empty-first-line-in-class-body = disabled
 # They hold the contract still, so they aren't touched only for their layout.
 [src/contractTest/**]
 ktlint = disabled
-
-# Not rewritten yet. This list only gets shorter.
-[src/main/kotlin/dk/frankbille/kortopia/server/{catalog/**,database/Database.kt,web/Legacy.kt}]
-ktlint = disabled

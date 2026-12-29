@@ -150,7 +150,7 @@ class AccountTest {
             assertThat(me.get("/me").status).isEqualTo(401)
 
             for (table in listOf("session", "identity", "portfolio_copy", "portfolio_change")) {
-                assertThat(server.db.jdbc.queryForList("SELECT * FROM $table WHERE user_id = ?", id)).isEmpty()
+                assertThat(server.jdbcTemplate.queryForList("SELECT * FROM $table WHERE user_id = ?", id)).isEmpty()
             }
             assertThat(server.bean<UserService>().findUserByLogin("mira")).isNull()
         }

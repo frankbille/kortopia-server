@@ -188,7 +188,7 @@ class PortfolioValueControllerTest {
 
         private fun rows() =
             listOf("portfolio_value", "portfolio_copy_past", "portfolio_value_work").map {
-                server.db.jdbc.queryForObject("SELECT COUNT(*) FROM $it", Int::class.java)
+                server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM $it", Int::class.java)
             }
 
         @Test

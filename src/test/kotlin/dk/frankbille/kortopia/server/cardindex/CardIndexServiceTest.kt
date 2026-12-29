@@ -27,7 +27,7 @@ class CardIndexServiceTest {
     }
 
     private fun readRows() =
-        server.db.jdbc.query("SELECT card_id, names, keys, number FROM card_index ORDER BY card_id") { row, _ ->
+        server.jdbcTemplate.query("SELECT card_id, names, keys, number FROM card_index ORDER BY card_id") { row, _ ->
             (1..4).map { row.getString(it) }
         }
 
@@ -42,9 +42,9 @@ class CardIndexServiceTest {
         val cursor = phone.get("/changes/cards")["cursor"].asString()
         val head = server.bean<FeedService>().findLastRevision(FeedName.CARDS)
 
-        server.db.jdbc.update("DELETE FROM card_index WHERE card_id = ?", "en/moss1-001")
-        server.db.jdbc.update("UPDATE card_index SET names = 'wrong' WHERE card_id = ?", "en/moss1-002")
-        server.db.jdbc.update("UPDATE card_index SET number = NULL WHERE card_id = ?", "en/moss1-003")
+        server.jdbcTemplate.update("DELETE FROM card_index WHERE card_id = ?", "en/moss1-001")
+        server.jdbcTemplate.update("UPDATE card_index SET names = 'wrong' WHERE card_id = ?", "en/moss1-002")
+        server.jdbcTemplate.update("UPDATE card_index SET number = NULL WHERE card_id = ?", "en/moss1-003")
 
         assertThat(index.check()).isEqualTo(3)
         assertThat(readRows()).isEqualTo(right)
@@ -58,7 +58,7 @@ class CardIndexServiceTest {
     @Test
     fun `a delivery with nothing new writes nothing`() {
         sync.cards(card("en/moss1-001"))
-        server.db.jdbc.update("UPDATE card_index SET names = 'left alone'")
+        server.jdbcTemplate.update("UPDATE card_index SET names = 'left alone'")
         assertThat(sync.cards(card("en/moss1-001")).counts()).containsExactly(0, 0, 1, 0)
         assertThat(readRows().single()[1]).isEqualTo("left alone")
         assertThat(index.check()).isEqualTo(1)

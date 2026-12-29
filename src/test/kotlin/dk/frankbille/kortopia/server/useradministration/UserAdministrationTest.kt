@@ -147,7 +147,7 @@ class UserAdministrationTest {
         assertThat(listed["keys"].single().get("name").asString()).isEqualTo("nightly")
         assertThat(listed.text).doesNotContain(key)
         assertThat(
-            server.db.jdbc
+            server.jdbcTemplate
                 .queryForList("SELECT * FROM sync_key")
                 .toString(),
         ).doesNotContain(key.removePrefix("kpk_"))

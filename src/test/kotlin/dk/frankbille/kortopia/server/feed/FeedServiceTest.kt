@@ -38,7 +38,11 @@ class FeedServiceTest {
         for (failure in listOf(IllegalStateException("broken"), IOException("hung up"))) {
             assertThatThrownBy {
                 feedService.write<Unit>(FeedName.CARDS) { change ->
-                    server.db.jdbc.update("UPDATE feed SET rev = ? WHERE name = ?", change.revision, FeedName.CARDS.id)
+                    server.jdbcTemplate.update(
+                        "UPDATE feed SET rev = ? WHERE name = ?",
+                        change.revision,
+                        FeedName.CARDS.id,
+                    )
                     throw failure
                 }
             }.satisfiesAnyOf(

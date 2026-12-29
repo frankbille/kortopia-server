@@ -47,7 +47,7 @@ class UpgradeTest {
             )
         server.use {
             server.settled()
-            assertThat(readRows(server.db.jdbc)).isEqualTo(before)
+            assertThat(readRows(server.jdbcTemplate)).isEqualTo(before)
 
             val anna = server.signedIn("anna")
             val bo = server.signedIn("bo")
@@ -176,7 +176,7 @@ class UpgradeTest {
                 )
             server.use {
                 server.settled()
-                assertThat(readEverything(server.db.jdbc)).isEqualTo(before)
+                assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
                 assertThat(
                     before
                         .filterValues {
@@ -234,8 +234,8 @@ class UpgradeTest {
             )
         server.use {
             server.settled()
-            assertThat(readMigrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
-            assertThat(readEverything(server.db.jdbc)).isEqualTo(before)
+            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(
                 before
                     .filterValues {
@@ -243,7 +243,7 @@ class UpgradeTest {
                     }.keys,
             ).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
             assertThat(
-                server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java),
+                server.jdbcTemplate.queryForList("SELECT confirmed_at FROM identity", Long::class.java),
             ).containsExactly(now)
 
             val anna = Client(server, key)
@@ -314,8 +314,8 @@ class UpgradeTest {
                 ) { "The index wasn't made" }.also { Thread.sleep(10) }
             }
             server.settled()
-            assertThat(readMigrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
-            assertThat(readEverything(server.db.jdbc)).isEqualTo(before)
+            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
             val cardPages = server.bean<CardPageService>()
@@ -352,16 +352,16 @@ class UpgradeTest {
         server.use {
             // The server looks for the days by itself after the start, and only then is there something to wait for.
             val until = System.nanoTime() + 10_000_000_000
-            while (server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_day_work", Long::class.java) == 0L) {
+            while (server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM price_day_work", Long::class.java) == 0L) {
                 check(System.nanoTime() < until) { "The days weren't found" }
                 Thread.sleep(10)
             }
             server.settled()
-            assertThat(readMigrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
-            assertThat(readEverything(server.db.jdbc)).isEqualTo(before)
+            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8")
+            assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
 
             val totals =
-                server.db.jdbc.query(
+                server.jdbcTemplate.query(
                     """SELECT day, prices, value, day_before, compared, rose, fell, from_prices FROM price_day
                    WHERE source = 'cardmarket' AND currency = 'EUR' AND language = 'en' ORDER BY day""",
                 ) { row, _ ->
@@ -383,8 +383,10 @@ class UpgradeTest {
                 tuple(-1L, 3L, 1260L, -3L, 3L, 2L, 1L, -160L),
                 tuple(0L, 3L, 1580L, -1L, 3L, 3L, 0L, 320L),
             )
-            assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_day", Long::class.java)).isEqualTo(4)
-            assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_jump", Long::class.java)).isZero()
+            assertThat(
+                server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM price_day", Long::class.java),
+            ).isEqualTo(4)
+            assertThat(server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM price_jump", Long::class.java)).isZero()
         }
     }
 
@@ -457,7 +459,7 @@ class UpgradeTest {
             )
         server.use {
             server.settled()
-            val jdbc = server.db.jdbc
+            val jdbc = server.jdbcTemplate
             assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8")
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)

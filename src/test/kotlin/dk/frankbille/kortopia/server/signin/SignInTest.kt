@@ -276,10 +276,10 @@ class SignInTest {
             createUser()
             val key = signIn("mira")["key"].asString()
             val stored =
-                server.db.jdbc
+                server.jdbcTemplate
                     .queryForList("SELECT * FROM session")
                     .toString() +
-                    server.db.jdbc.queryForList("SELECT * FROM app_user")
+                    server.jdbcTemplate.queryForList("SELECT * FROM app_user")
 
             assertThat(stored)
                 .doesNotContain(key)

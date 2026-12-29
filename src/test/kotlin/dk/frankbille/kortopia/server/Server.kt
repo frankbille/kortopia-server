@@ -1,7 +1,6 @@
 package dk.frankbille.kortopia.server
 
 import dk.frankbille.kortopia.server.attemptlimit.AttemptLimitService
-import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.session.SessionService
 import dk.frankbille.kortopia.server.synckey.CreatedSyncKey
@@ -14,7 +13,9 @@ import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
 import dk.frankbille.kortopia.server.useradministration.UserAdministrationService
 import org.springframework.boot.builder.SpringApplicationBuilder
 import org.springframework.context.ConfigurableApplicationContext
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DriverManagerDataSource
+import org.springframework.transaction.support.TransactionOperations
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.net.http.HttpClient
 import java.nio.file.Files
@@ -49,6 +50,8 @@ class Server(
             }
             SpringApplicationBuilder(Application::class.java).run(
                 "--server.port=0",
+                // Only here: macOS lets another program take the same port on this address, and it would get our requests.
+                "--server.address=127.0.0.1",
                 "--kortopia.data-dir=$dataDir",
                 "--kortopia.admin.username=$ADMIN",
                 "--kortopia.admin.password=$PASSWORD",
@@ -58,7 +61,10 @@ class Server(
         }
     val port = context.environment.getProperty("local.server.port")!!.toInt()
     val clock = bean<TestClock>()
-    val db = bean<Database>()
+
+    /** For what can only be seen in the database, or that no request can do. */
+    val jdbcTemplate = bean<JdbcTemplate>()
+    val transaction = bean<TransactionOperations>()
 
     inline fun <reified T : Any> bean(): T = context.getBean(T::class.java)
 
@@ -66,7 +72,7 @@ class Server(
     fun reset() {
         clock.now = TestClock.START
         bean<AttemptLimitService>().forgetAll()
-        db.write {
+        transaction.executeWithoutResult {
             // price_day_work first: the worker locks it before price_day, and the other order here can deadlock.
             for (table in listOf(
                 "price_day_work",
@@ -88,7 +94,7 @@ class Server(
                 "delivery",
                 "administrator_action",
             )) {
-                db.jdbc.update("DELETE FROM $table")
+                jdbcTemplate.update("DELETE FROM $table")
             }
         }
         createUser(ADMIN, password = PASSWORD, isAdministrator = true, isEmailTrusted = true)
@@ -101,7 +107,7 @@ class Server(
     fun settled() {
         val until = System.nanoTime() + Duration.ofSeconds(10).toNanos()
         for (left in listOf("portfolio_value_work WHERE from_day IS NOT NULL", "price_day_work WHERE todo = TRUE")) {
-            while (db.jdbc.queryForObject("SELECT COUNT(*) FROM $left", Long::class.java) != 0L) {
+            while (jdbcTemplate.queryForObject("SELECT COUNT(*) FROM $left", Long::class.java) != 0L) {
                 check(System.nanoTime() < until) { "Not worked out within 10 seconds: $left" }
                 Thread.sleep(10)
             }
@@ -140,14 +146,14 @@ class Server(
         input: ChangeUserInput,
     ): User {
         val administrator = bean<SessionService>().authenticate(admin().key!!)!!
-        val before = db.jdbc.queryForObject("SELECT COUNT(*) FROM administrator_action", Long::class.java)
+        val before = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM administrator_action", Long::class.java)
         val changed = bean<UserAdministrationService>().changeUser(administrator, userId, input)
-        db.jdbc.update(
+        jdbcTemplate.update(
             "DELETE FROM administrator_action WHERE number > (SELECT COALESCE(MAX(number), 0) " +
                 "FROM (SELECT number FROM administrator_action ORDER BY number LIMIT ?) kept)",
             before,
         )
-        db.jdbc.update("DELETE FROM session WHERE id = ?", administrator.sessionId)
+        jdbcTemplate.update("DELETE FROM session WHERE id = ?", administrator.sessionId)
         return changed
     }
 

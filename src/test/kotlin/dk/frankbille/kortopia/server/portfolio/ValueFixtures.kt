@@ -117,7 +117,7 @@ fun Server.news(
 
 /** Marks every portfolio to be worked out from the beginning of time. */
 fun Server.recalculate() {
-    db.jdbc.update("UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1")
+    jdbcTemplate.update("UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1")
     bean<dk.frankbille.kortopia.server.portfolio.value.PortfolioValueService>().wake()
     settled()
 }

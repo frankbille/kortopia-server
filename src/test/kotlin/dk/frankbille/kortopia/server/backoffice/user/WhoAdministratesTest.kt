@@ -58,7 +58,7 @@ class WhoAdministratesTest {
         server.settled()
     }
 
-    private fun one(sql: String) = server.db.jdbc.queryForObject(sql, String::class.java)!!
+    private fun one(sql: String) = server.jdbcTemplate.queryForObject(sql, String::class.java)!!
 
     private val pages get() =
         listOf(
@@ -98,7 +98,7 @@ class WhoAdministratesTest {
             "administrator_action",
             "server_state",
         ).associateWith { table ->
-            server.db.jdbc
+            server.jdbcTemplate
                 .queryForList("SELECT * FROM $table")
                 .map { (it - "last_used_at").toString() }
                 .sorted()
@@ -122,7 +122,7 @@ class WhoAdministratesTest {
     private fun tie(
         user: String,
         subject: String,
-    ) = server.db.jdbc.update(
+    ) = server.jdbcTemplate.update(
         "INSERT INTO identity (id, user_id, issuer, subject, provider, created_at) VALUES (?, ?, ?, ?, 'home', 0)",
         "i-$subject",
         user,
@@ -394,7 +394,7 @@ class WhoAdministratesTest {
             val administration = server.bean<UserAdministrationService>()
             val syncKeyService = server.bean<SyncKeyService>()
             Backoffice.signedIn()
-            val row = server.db.jdbc.queryForMap("SELECT id, name, issuer, subject FROM backoffice_session")
+            val row = server.jdbcTemplate.queryForMap("SELECT id, name, issuer, subject FROM backoffice_session")
             val me =
                 BackofficeAdministrator(
                     row["id"] as String,

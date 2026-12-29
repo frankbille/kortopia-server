@@ -55,7 +55,7 @@ class MaintenancePageControllerTest {
             Client(server, key).sets(set("en/moss1"))
             assertThat(browser.get(keys).rows[1][2]).isEqualTo("just now")
 
-            val id = server.db.jdbc.queryForObject("SELECT id FROM sync_key", String::class.java)!!
+            val id = server.jdbcTemplate.queryForObject("SELECT id FROM sync_key", String::class.java)!!
             val ask = browser.get("$keys/$id/withdraw")
             assertThat(ask.text).contains("Withdraw the key “nightly sync”?").contains("This can't be undone")
             assertThat(browser.submit(ask, "$keys/$id/withdraw").location).isEqualTo("$keys?done=withdrawn")
@@ -81,7 +81,7 @@ class MaintenancePageControllerTest {
             assertThat(
                 browser.post(keys, browser.get(keys).form(keys) + mapOf("name" to "nightly", "next" to "1")).status,
             ).isEqualTo(400)
-            assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM sync_key", Int::class.java)).isZero()
+            assertThat(server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM sync_key", Int::class.java)).isZero()
             val made = browser.submit(browser.get(keys), keys, "name" to "<b>nightly</b> & son")
             assertThat(made.html).contains("&lt;b&gt;nightly").doesNotContain("<b>nightly")
         }
@@ -185,7 +185,7 @@ class MaintenancePageControllerTest {
                 listOf(at, "keeper through the API", "Made the user theo"),
             )
             val stored =
-                server.db.jdbc
+                server.jdbcTemplate
                     .queryForList("SELECT * FROM administrator_action")
                     .toString()
             for (secret in listOf("example.org", "teapots", "kettles", apiKey, key, session, admin.key!!, cookie)) {
@@ -198,7 +198,7 @@ class MaintenancePageControllerTest {
         @Test
         fun `what fails isn't in the list`() {
             val browser = Backoffice.signedIn()
-            val keeper = server.db.jdbc.queryForObject("SELECT id FROM app_user", String::class.java)!!
+            val keeper = server.jdbcTemplate.queryForObject("SELECT id FROM app_user", String::class.java)!!
             assertThat(
                 browser
                     .post(

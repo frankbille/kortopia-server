@@ -41,7 +41,7 @@ class PriceDayServiceTest {
         currency: String = "EUR",
         of: Server = server,
     ): List<StoredTotal> =
-        of.db.jdbc.query(
+        of.jdbcTemplate.query(
             """SELECT day, language, prices, value, day_before, compared, rose, fell, from_prices FROM price_day
                WHERE source = ? AND currency = ?
            ORDER BY day, language""",
@@ -64,7 +64,7 @@ class PriceDayServiceTest {
         )
 
     private fun readJumps(of: Server = server): List<StoredJump> =
-        of.db.jdbc.query(
+        of.jdbcTemplate.query(
             """SELECT j.day, s.card_id, j.day_before, j.amount_before, j.offer_before, j.amount, j.offer FROM
                price_jump j
            JOIN price_series s ON s.id = j.series_id ORDER BY j.day, s.card_id, s.source""",
@@ -81,7 +81,7 @@ class PriceDayServiceTest {
         }
 
     private fun readWork(of: Server = server): List<List<Any>> =
-        of.db.jdbc.query("SELECT day, marks, done_at FROM price_day_work ORDER BY day") { row, _ ->
+        of.jdbcTemplate.query("SELECT day, marks, done_at FROM price_day_work ORDER BY day") { row, _ ->
             listOf<Any>(row.getLong(1), row.getLong(2), row.getLong(3))
         }
 
@@ -91,7 +91,7 @@ class PriceDayServiceTest {
     private fun Server.assertRight() {
         settled()
         val points =
-            db.jdbc
+            jdbcTemplate
                 .query(
                     """SELECT s.id, s.source, s.currency, s.language, p.day, p.market, p.low, c.removed
                FROM price_point p JOIN price_series s ON s.id = p.series_id JOIN card c ON c.id = s.card_id""",
@@ -156,7 +156,7 @@ class PriceDayServiceTest {
         }
 
         val storedTotals =
-            db.jdbc.query(
+            jdbcTemplate.query(
                 "SELECT source, currency, day, language, prices, value, day_before, compared, rose, fell, " +
                     "from_prices FROM price_day",
             ) { row, _ ->
@@ -173,7 +173,7 @@ class PriceDayServiceTest {
                     (8..11).map(row::getLong)
             }
         val storedJumps =
-            db.jdbc.query(
+            jdbcTemplate.query(
                 "SELECT day, series_id, day_before, amount_before, offer_before, amount, offer FROM price_jump",
             ) { row, _ ->
                 listOf<Any?>(
@@ -568,7 +568,7 @@ class PriceDayServiceTest {
             server.assertRight()
             val totals = readTotals()
             val jumps = readJumps()
-            val jdbc = server.db.jdbc
+            val jdbc = server.jdbcTemplate
 
             jdbc.update("UPDATE price_day SET value = 1, rose = 9, day_before = NULL WHERE day = ?", toEpochDay(12))
             jdbc.update("DELETE FROM price_day WHERE day = ?", toEpochDay(11))
@@ -613,12 +613,16 @@ class PriceDayServiceTest {
                     )
                 }
                 own.assertRight()
-                val days = own.db.jdbc.queryForList("SELECT day FROM price_day_work ORDER BY day", Long::class.java)
+                val days =
+                    own.jdbcTemplate.queryForList(
+                        "SELECT day FROM price_day_work ORDER BY day",
+                        Long::class.java,
+                    )
                 assertThat(days).hasSize(30)
-                own.db.jdbc.update("UPDATE price_day_work SET done_at = 1 WHERE day IN (?, ?)", days[17], days[25])
+                own.jdbcTemplate.update("UPDATE price_day_work SET done_at = 1 WHERE day IN (?, ?)", days[17], days[25])
 
                 fun findWorkedOutAt(time: Long) =
-                    own.db.jdbc.queryForList(
+                    own.jdbcTemplate.queryForList(
                         "SELECT day FROM price_day_work WHERE done_at = ? ORDER BY day",
                         Long::class.java,
                         time,
@@ -733,7 +737,7 @@ class PriceDayServiceTest {
             val cursor = phone.get("/changes/prices")["cursor"].asString()
 
             fun readFeeds() =
-                server.db.jdbc
+                server.jdbcTemplate
                     .queryForList("SELECT * FROM feed ORDER BY name")
                     .map { it.toString() }
             val before = readFeeds()
@@ -742,7 +746,7 @@ class PriceDayServiceTest {
                 "price_jump",
                 "price_day_work",
             )) {
-                server.db.jdbc.update("DELETE FROM $table")
+                server.jdbcTemplate.update("DELETE FROM $table")
             }
 
             server.bean<PriceDayService>().check(rounds = 1)

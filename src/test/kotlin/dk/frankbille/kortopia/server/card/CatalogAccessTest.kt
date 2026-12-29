@@ -36,8 +36,8 @@ private val DELIVERIES =
 private fun fill(server: Server) {
     val sync = server.sync()
     val day = LocalDate.parse("2030-06-14").toEpochDay()
-    server.db.write {
-        server.db.jdbc.update(
+    server.transaction.executeWithoutResult {
+        server.jdbcTemplate.update(
             "INSERT INTO exchange_rate (day, rates) VALUES (?, ?)",
             day,
             """{"DKK":8,"EUR":1,"USD":1.25}""",

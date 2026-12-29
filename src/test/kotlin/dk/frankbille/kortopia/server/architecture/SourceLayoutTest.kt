@@ -9,7 +9,7 @@ class SourceLayoutTest {
 
     @Test
     fun `a class begins with an empty line`() {
-        assertThat(finishedFiles.flatMap(::classesWithoutAnEmptyLine))
+        assertThat(files.flatMap(::classesWithoutAnEmptyLine))
             .describedAs("Put an empty line after the line where the class begins. See SyncKeyService.kt")
             .isEmpty()
     }
@@ -47,16 +47,10 @@ class SourceLayoutTest {
 
         val DECLARATION = Regex("""^\s*(?!enum )([a-z]+ )*(class|interface|object)\b""")
 
-        /** Not rewritten yet. This list only gets shorter. */
-        val UNFINISHED =
-            Regex(
-                "server/(catalog/|database/Database.kt|web/Legacy)",
-            )
-
-        val finishedFiles =
+        val files =
             File("src/main/kotlin")
                 .walk()
-                .filter { it.extension == "kt" && !UNFINISHED.containsMatchIn(it.path) }
+                .filter { it.extension == "kt" }
                 .toList()
     }
 }

@@ -11,7 +11,6 @@ import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses
 import com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices
-import dk.frankbille.kortopia.server.web.ApiException
 import jakarta.persistence.Entity
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.Nested
@@ -34,13 +33,6 @@ private val CLASSES_WITH_SQL =
         "PriceStatisticsRepository",
         "ServerStatusRepository",
     )
-
-/** Not rewritten yet. This list only gets shorter. */
-private val UNFINISHED =
-    listOf("catalog")
-        .map { "$SERVER.$it" }
-        .toTypedArray()
-private val UNFINISHED_CLASSES = setOf("Database", "LegacyKt", "ApiException")
 
 /**
  * How the code is built. When one of these fails, the message says what to do instead and which class shows how. Change
@@ -261,7 +253,7 @@ class ArchitectureTest {
         }
     }
 
-    private fun ArchRule.verify() = check(finishedClasses)
+    private fun ArchRule.verify() = check(serverClasses)
 
     private companion object {
 
@@ -274,15 +266,10 @@ class ArchitectureTest {
                 .or(assignableTo(EntityManager::class.java))
         val isServiceOrRepository = isService.or(isRepository)
 
-        val finishedClasses =
+        val serverClasses =
             ClassFileImporter()
                 .withImportOption(DoNotIncludeTests())
                 .importPackages(SERVER)
-                .that(
-                    resideInAnyPackage(*UNFINISHED)
-                        .or(isNamedOneOf(UNFINISHED_CLASSES))
-                        .negate(),
-                )
     }
 }
 

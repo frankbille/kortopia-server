@@ -138,7 +138,7 @@ class BackofficeSignInTest {
         val browser = signedIn()
         val users = server.bean<UserService>()
         val mira = server.createUser("mira")
-        server.db.jdbc.update(
+        server.jdbcTemplate.update(
             "INSERT INTO identity (id, user_id, issuer, subject, provider, created_at) VALUES ('i', ?, ?, 'person-1', 'home', 0)",
             mira.id,
             provider.issuer,
@@ -193,7 +193,7 @@ class BackofficeSignInTest {
                 Browser(server).get("/backoffice/sign-in/home", "Sec-Fetch-Site" to site).location,
             ).isEqualTo("/backoffice/sign-in")
         }
-        assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM oidc_attempt", Int::class.java)).isZero()
+        assertThat(server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM oidc_attempt", Int::class.java)).isZero()
         // The app's own way in can be opened from everywhere, but it has a limit of its own.
         repeat(
             61,
@@ -329,7 +329,7 @@ class BackofficeSignInTest {
     fun `keys are only stored as checksums`() {
         val key = signedIn().cookies.getValue("kortopia-backoffice")
         val stored =
-            server.db.jdbc
+            server.jdbcTemplate
                 .queryForList("SELECT * FROM backoffice_session")
                 .toString()
         assertThat(

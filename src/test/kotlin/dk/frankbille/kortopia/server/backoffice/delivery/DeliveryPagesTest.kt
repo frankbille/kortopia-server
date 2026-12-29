@@ -56,7 +56,8 @@ class DeliveryPagesTest {
 
     private fun cardsNow() = server.signedIn("reader").get("/sets/en/moss1")["cards"].size()
 
-    private fun count(table: String) = server.db.jdbc.queryForObject("SELECT COUNT(*) FROM $table", Long::class.java)!!
+    private fun count(table: String) =
+        server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM $table", Long::class.java)!!
 
     @Nested
     inner class TheList {
@@ -275,8 +276,8 @@ class DeliveryPagesTest {
                 assertThat(answer["refused"][3]["detail"].asString()).isEqualTo("There is no field called '(an email)'")
             }
             val kept =
-                server.db.jdbc.queryForList("SELECT * FROM delivery") +
-                    server.db.jdbc.queryForList("SELECT * FROM delivery_refused")
+                server.jdbcTemplate.queryForList("SELECT * FROM delivery") +
+                    server.jdbcTemplate.queryForList("SELECT * FROM delivery_refused")
             val texts = kept.flatMap { it.values }.filterIsInstance<String>()
             assertThat(texts).allMatch { it.length <= 200 && key !in it && email !in it && key.drop(4).take(20) !in it }
             assertThat(count("delivery_refused")).isEqualTo(2L * bad.size)
@@ -291,7 +292,7 @@ class DeliveryPagesTest {
 
         /** added, unchanged and refused of each row of pictures, after its requests, oldest first. */
         private fun pictureRows(): List<List<Int>> =
-            server.db.jdbc.query(
+            server.jdbcTemplate.query(
                 "SELECT requests, added, unchanged, refused FROM delivery WHERE kind = 'images' ORDER BY began_at, id",
             ) { rs, _ -> (1..4).map(rs::getInt) }
 
@@ -342,7 +343,10 @@ class DeliveryPagesTest {
             assertThat(page.text).contains("The first 100 of 180.", "Requests 3")
             assertThat(page.rows.drop(1).map { it[0].toInt() }).isEqualTo((1..60) + (1..40))
             assertThat(
-                server.db.jdbc.queryForList("SELECT number FROM delivery_refused ORDER BY number", Int::class.java),
+                server.jdbcTemplate.queryForList(
+                    "SELECT number FROM delivery_refused ORDER BY number",
+                    Int::class.java,
+                ),
             ).isEqualTo(
                 (1..100).toList(),
             )
@@ -395,7 +399,7 @@ class DeliveryPagesTest {
         @Test
         fun `only the newest ten thousand deliveries are kept`() {
             val now = server.clock.millis()
-            server.db.jdbc.batchUpdate(
+            server.jdbcTemplate.batchUpdate(
                 "INSERT INTO delivery (id, kind, key_id, key_name, began_at, ended_at, requests, outcome, " +
                     "added, changed, unchanged, removed, refused) " +
                     "VALUES (?, 'sets', 'k', 'test', ?, ?, 1, 'saved', 0, 0, 0, 0, 0)",
@@ -406,7 +410,7 @@ class DeliveryPagesTest {
 
             assertThat(count("delivery")).isEqualTo(10_000)
             assertThat(
-                server.db.jdbc.queryForObject("SELECT MIN(began_at) FROM delivery", Long::class.java),
+                server.jdbcTemplate.queryForObject("SELECT MIN(began_at) FROM delivery", Long::class.java),
             ).isEqualTo(now - 20_000 + 4)
             assertThat(list().text).contains("10,000 in total")
         }

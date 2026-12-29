@@ -106,9 +106,9 @@ class OverviewTest {
             val status = server.bean<OverviewPageService>()
             assertThat(status.countHistory()).isEqualTo(RowCount(3))
             // PostgreSQL only knows it after an ANALYZE, which it does by itself on a big table.
-            server.db.jdbc.execute("ANALYZE price_point")
+            server.jdbcTemplate.execute("ANALYZE price_point")
             assertThat(status.countHistory(exact = 2)).isEqualTo(RowCount(3, isAbout = true))
-            server.db.jdbc.execute("TRUNCATE price_point")
+            server.jdbcTemplate.execute("TRUNCATE price_point")
             assertThat(status.countHistory(exact = 2)).isEqualTo(RowCount(0))
         }
     }
@@ -158,7 +158,7 @@ class OverviewTest {
     inner class LastDelivery {
 
         private fun arrivals() =
-            server.db.jdbc
+            server.jdbcTemplate
                 .query("SELECT kind, at FROM last_delivery") { rs, _ ->
                     rs.getString(1) to
                         rs.getLong(2)
@@ -212,7 +212,7 @@ class OverviewTest {
         fun `prices from before their arrival was remembered aren't said to never have come`() {
             catalog()
             sync.prices("2030-06-14", price("en/moss1-001", 100))
-            server.db.jdbc.update("DELETE FROM last_delivery WHERE kind = 'prices'")
+            server.jdbcTemplate.update("DELETE FROM last_delivery WHERE kind = 'prices'")
             assertThat(overview().text).contains("Prices Not recorded yet")
         }
     }

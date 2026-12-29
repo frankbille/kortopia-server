@@ -523,7 +523,7 @@ class PortfolioHistoryServiceTest {
         }
 
         private fun past() =
-            server.db.jdbc.query(
+            server.jdbcTemplate.query(
                 "SELECT copy_id, until_at, version, condition FROM portfolio_copy_past ORDER BY until_at",
             ) { rs, _ ->
                 listOf(rs.getString(1), rs.getLong(2), rs.getString(3), rs.getString(4))

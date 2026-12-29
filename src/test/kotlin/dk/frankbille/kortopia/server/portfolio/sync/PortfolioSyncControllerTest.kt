@@ -304,11 +304,11 @@ class PortfolioSyncControllerTest {
             val removed = add()
             one.sync(kept, removed, remove(removed.copyId))
             val user =
-                server.db.jdbc.queryForObject(
+                server.jdbcTemplate.queryForObject(
                     "SELECT id FROM app_user WHERE username = 'anna'",
                     String::class.java,
                 )!!
-            server.db.jdbc.update(
+            server.jdbcTemplate.update(
                 """WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 199998)
                    INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, added_at, removed_at, rev)
                    SELECT ?, 'filler-' || CAST(i AS TEXT), 'en/moss-1', '{}', '', '', 1, NULL, 0 FROM n""",
@@ -509,7 +509,8 @@ class PortfolioSyncControllerTest {
             assertThat(rows("portfolio_change")).isEqualTo(1)
         }
 
-        private fun rows(table: String) = server.db.jdbc.queryForObject("SELECT COUNT(*) FROM $table", Int::class.java)
+        private fun rows(table: String) =
+            server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM $table", Int::class.java)
 
         @Test
         fun `a trade is saved whole or not at all`() {
@@ -518,8 +519,8 @@ class PortfolioSyncControllerTest {
             one.sync(given)
             val before = one.cursor
             // Makes the last thing a request writes fail: two changes of one request have the same time of arrival. The copies have been written by then.
-            server.db.jdbc.update("DELETE FROM portfolio_change")
-            server.db.jdbc.execute("CREATE UNIQUE INDEX test_failure ON portfolio_change (received_at)")
+            server.jdbcTemplate.update("DELETE FROM portfolio_change")
+            server.jdbcTemplate.execute("CREATE UNIQUE INDEX test_failure ON portfolio_change (received_at)")
             val got = add()
             val trade = listOf(remove(given.copyId), got)
             try {
@@ -528,7 +529,7 @@ class PortfolioSyncControllerTest {
                     post(one.client, "/portfolio/sync", Answer.mapper.writeValueAsString(mapOf("changes" to trade))),
                 ).isEqualTo(500)
             } finally {
-                server.db.jdbc.execute("DROP INDEX test_failure")
+                server.jdbcTemplate.execute("DROP INDEX test_failure")
             }
             assertThat(one.fresh()).containsOnlyKeys(given.copyId)
             one.cursor = before
