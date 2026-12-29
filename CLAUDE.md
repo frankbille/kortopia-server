@@ -88,20 +88,18 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 
 ## Style
 
-`synckey` is the example for everything, and `backoffice/user` for a page: a package for each feature, inside another where it belongs to it (`price.delivery`, not `pricedelivery`), controller → service → repository, JPA and not SQL, own classes for what is sent, full words, one class per file.
-Comments say why. More in "How the code is built" in `docs/ARCHITECTURE.md`.
+`synckey` is the example, and `backoffice/user` for a page. A package for each feature, inside another where it belongs (`price.delivery`), controller → service → repository, JPA and not SQL, one class per file.
 
-**The rules in the build decide** (`ArchitectureTest`, `SourceLayoutTest`, ktlint). When one fails, change the code as the message says. Never loosen a rule or add to its lists to get something through.
-`./gradlew ktlintFormat` does the layout.
+**The rules in the build decide** (`ArchitectureTest`, `SourceLayoutTest`, ktlint). When one fails, change the code as it says; never loosen a rule or add to its lists. `./gradlew ktlintFormat` does the layout.
 
 ## Testing
 
-`./gradlew test` needs Docker, and takes about half a minute. `./gradlew contractTest` holds the API, the settings and the database still, and knows nothing of the code. GitHub runs both, and should be done within 10 minutes.
+`./gradlew test` needs Docker. `./gradlew contractTest` holds the API, the settings and the database still. GitHub runs both, within 10 minutes.
 
-- **A change to `src/contractTest` or its kept answers is a change to the contract.** Say in the pull request what is different and why, and what it means for an app that is out.
-  `./gradlew writeKeptAnswers` writes them again: read every line that changed. Never do it only to make a test pass.
-- **Change `api/openapi.yaml` first.** Test through HTTP, as the app does, with `Server` and `Client`: every answer is then checked against the contract.
-- What has to do with who may see what needs a test that tries to do the forbidden thing.
+- **A change to `src/contractTest` or its kept answers is a change to the contract**, and the pull request says why. After `./gradlew writeKeptAnswers`,
+  read every line that changed. Never run it only to make a test pass.
+- **Change `api/openapi.yaml` first.** Test through HTTP with `Server` and `Client`: every answer is then checked against the contract.
+- Who may see what needs a test that tries the forbidden thing.
 
 ## Text
 
