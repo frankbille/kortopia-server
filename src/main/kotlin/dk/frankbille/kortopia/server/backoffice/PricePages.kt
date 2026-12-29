@@ -84,7 +84,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
             }
         }
         model.addAttribute("newest", newest)
-        model.addAttribute("faults", newest.minOfOrNull { it.day }?.let { changes.countJumps(null, it) } ?: 0)
+        model.addAttribute("faults", newest.maxOfOrNull { it.day }?.let { changes.countJumps(null, it) } ?: 0)
         model.addAttribute("reaches", Reach.choices(reach) { To.prices("", asked.origin?.key, asked.language, "period" to it.key) })
         asked.days?.let { value(it, reach, model) }
         model.addAttribute("priceless", priceless())
