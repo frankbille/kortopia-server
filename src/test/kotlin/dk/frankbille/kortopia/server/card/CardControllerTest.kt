@@ -1,5 +1,14 @@
-package dk.frankbille.kortopia.server.catalog
+package dk.frankbille.kortopia.server.card
 
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.ids
+import dk.frankbille.kortopia.server.fixture.images
+import dk.frankbille.kortopia.server.fixture.picture
+import dk.frankbille.kortopia.server.fixture.removed
+import dk.frankbille.kortopia.server.fixture.saved
+import dk.frankbille.kortopia.server.fixture.set
+import dk.frankbille.kortopia.server.fixture.sets
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
@@ -8,7 +17,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.time.Duration
 
-class ReadingTest {
+class CardControllerTest {
     private val server = Server.shared
     private lateinit var sync: Client
     private lateinit var user: Client

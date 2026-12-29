@@ -3,10 +3,10 @@ package dk.frankbille.kortopia.server
 import dk.frankbille.kortopia.server.backoffice.Catalog
 import dk.frankbille.kortopia.server.catalog.CardIndex
 import dk.frankbille.kortopia.server.catalog.Wanted
-import dk.frankbille.kortopia.server.catalog.card
-import dk.frankbille.kortopia.server.catalog.cards
-import dk.frankbille.kortopia.server.catalog.price
-import dk.frankbille.kortopia.server.catalog.prices
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.price
+import dk.frankbille.kortopia.server.fixture.prices
 import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add

@@ -2,10 +2,10 @@ package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.catalog.card
-import dk.frankbille.kortopia.server.catalog.cards
-import dk.frankbille.kortopia.server.catalog.set
-import dk.frankbille.kortopia.server.catalog.sets
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.set
+import dk.frankbille.kortopia.server.fixture.sets
 import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
 import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.maintenance.MaintenanceService

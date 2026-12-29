@@ -1,9 +1,21 @@
-package dk.frankbille.kortopia.server.catalog
+package dk.frankbille.kortopia.server.imagedelivery
 
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.counts
+import dk.frankbille.kortopia.server.fixture.images
+import dk.frankbille.kortopia.server.fixture.picture
+import dk.frankbille.kortopia.server.fixture.read
+import dk.frankbille.kortopia.server.fixture.refusals
+import dk.frankbille.kortopia.server.fixture.removed
+import dk.frankbille.kortopia.server.fixture.saved
+import dk.frankbille.kortopia.server.fixture.set
+import dk.frankbille.kortopia.server.fixture.sets
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Contract
 import dk.frankbille.kortopia.server.Server
+import dk.frankbille.kortopia.server.web.sha256
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -17,7 +29,7 @@ import java.util.zip.CRC32
 import java.util.zip.DeflaterOutputStream
 import kotlin.io.path.name
 
-class ImagesTest {
+class ImageDeliveryTest {
     private val server = Server.shared
     private val folder = server.bean<KortopiaProperties>().dataDir.resolve("images")
     private lateinit var sync: Client

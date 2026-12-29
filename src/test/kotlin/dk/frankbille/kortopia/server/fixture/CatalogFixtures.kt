@@ -1,4 +1,4 @@
-package dk.frankbille.kortopia.server.catalog
+package dk.frankbille.kortopia.server.fixture
 
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client

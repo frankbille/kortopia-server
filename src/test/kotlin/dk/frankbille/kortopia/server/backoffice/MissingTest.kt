@@ -1,14 +1,14 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.catalog.card
-import dk.frankbille.kortopia.server.catalog.cards
-import dk.frankbille.kortopia.server.catalog.images
-import dk.frankbille.kortopia.server.catalog.picture
-import dk.frankbille.kortopia.server.catalog.price
-import dk.frankbille.kortopia.server.catalog.prices
-import dk.frankbille.kortopia.server.catalog.removed
-import dk.frankbille.kortopia.server.catalog.set
-import dk.frankbille.kortopia.server.catalog.sets
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.images
+import dk.frankbille.kortopia.server.fixture.picture
+import dk.frankbille.kortopia.server.fixture.price
+import dk.frankbille.kortopia.server.fixture.prices
+import dk.frankbille.kortopia.server.fixture.removed
+import dk.frankbille.kortopia.server.fixture.set
+import dk.frankbille.kortopia.server.fixture.sets
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test

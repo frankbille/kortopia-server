@@ -3,14 +3,22 @@ package dk.frankbille.kortopia.server.catalog
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.catalog.prices.PriceDays
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.counts
+import dk.frankbille.kortopia.server.fixture.price
+import dk.frankbille.kortopia.server.fixture.prices
+import dk.frankbille.kortopia.server.fixture.removed
+import dk.frankbille.kortopia.server.fixture.set
+import dk.frankbille.kortopia.server.fixture.sets
+import java.time.Duration
+import java.time.LocalDate
+import kotlin.random.Random
 import org.assertj.core.api.Assertions.assertThat
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
-import java.time.Duration
-import java.time.LocalDate
-import kotlin.random.Random
 
 /** The totals of prices for each day. Today is 2030-06-15, and everything here is made up. */
 class PriceDaysTest {

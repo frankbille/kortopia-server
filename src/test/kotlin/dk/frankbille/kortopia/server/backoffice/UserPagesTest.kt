@@ -2,12 +2,12 @@ package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.catalog.card
-import dk.frankbille.kortopia.server.catalog.cards
-import dk.frankbille.kortopia.server.catalog.price
-import dk.frankbille.kortopia.server.catalog.prices
-import dk.frankbille.kortopia.server.catalog.set
-import dk.frankbille.kortopia.server.catalog.sets
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.price
+import dk.frankbille.kortopia.server.fixture.prices
+import dk.frankbille.kortopia.server.fixture.set
+import dk.frankbille.kortopia.server.fixture.sets
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.copyId

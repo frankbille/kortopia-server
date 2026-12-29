@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.catalog
 
+import dk.frankbille.kortopia.server.fixture.read
 import dk.frankbille.kortopia.server.web.ApiException
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy

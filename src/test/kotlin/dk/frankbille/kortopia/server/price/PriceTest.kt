@@ -1,5 +1,14 @@
-package dk.frankbille.kortopia.server.catalog
+package dk.frankbille.kortopia.server.price
 
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.counts
+import dk.frankbille.kortopia.server.fixture.price
+import dk.frankbille.kortopia.server.fixture.prices
+import dk.frankbille.kortopia.server.fixture.refusals
+import dk.frankbille.kortopia.server.fixture.removed
+import dk.frankbille.kortopia.server.fixture.set
+import dk.frankbille.kortopia.server.fixture.sets
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
@@ -10,7 +19,7 @@ import org.springframework.jdbc.core.queryForObject
 import tools.jackson.databind.JsonNode
 
 /** Today is 2030-06-15. */
-class PricesTest {
+class PriceTest {
     private val server = Server.shared
     private lateinit var sync: Client
     private lateinit var user: Client

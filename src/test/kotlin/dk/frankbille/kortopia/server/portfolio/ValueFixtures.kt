@@ -2,11 +2,11 @@ package dk.frankbille.kortopia.server.portfolio
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.catalog.card
-import dk.frankbille.kortopia.server.catalog.cards
-import dk.frankbille.kortopia.server.catalog.price
-import dk.frankbille.kortopia.server.catalog.prices
-import dk.frankbille.kortopia.server.catalog.sets
+import dk.frankbille.kortopia.server.fixture.card
+import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.price
+import dk.frankbille.kortopia.server.fixture.prices
+import dk.frankbille.kortopia.server.fixture.sets
 import org.assertj.core.api.Assertions.assertThat
 import tools.jackson.databind.JsonNode
 import java.time.Instant
@@ -85,7 +85,7 @@ fun Server.recalculate() {
 
 /** Three cards, and the one who delivers. */
 fun Server.withCards(): Client = sync().also {
-    it.sets(dk.frankbille.kortopia.server.catalog.set("en/moss"))
+    it.sets(dk.frankbille.kortopia.server.fixture.set("en/moss"))
     it.cards(card("en/moss-1"), card("en/moss-2"), card("en/moss-3"))
 }
 
