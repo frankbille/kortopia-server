@@ -309,7 +309,8 @@ class PortfolioSyncControllerTest {
                 )!!
             server.jdbcTemplate.update(
                 """WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 199998)
-                   INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, added_at, removed_at, rev)
+                   INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition,
+                       added_at, removed_at, rev)
                    SELECT ?, 'filler-' || CAST(i AS TEXT), 'en/moss-1', '{}', '', '', 1, NULL, 0 FROM n""",
                 user,
             )

@@ -49,16 +49,6 @@ fun gone(
 /** Sends changes that all have to be taken. */
 fun Phone.does(vararg changes: Map<String, Any>) = assertThat(sync(*changes)).isEmpty()
 
-/** A day as the tests compare them. The defaults are one priced copy and a day like the one before. */
-data class Day(
-    val value: Long,
-    val copies: Int = 1,
-    val unpriced: Int = 0,
-    val older: Int = 0,
-    val fromPrices: Long? = 0,
-    val fromCards: Long? = 0,
-)
-
 /** The first day has nothing to be compared with. */
 fun first(
     value: Long,
@@ -78,26 +68,6 @@ fun JsonNode.toDay() =
     )
 
 fun JsonNode.name() = "${get("source").asString()} ${get("currency").asString()} ${get("day").asString()}"
-
-/** What came since a cursor, and the cursor to ask with next time. */
-class News(
-    val days: List<JsonNode>,
-    val cursor: String,
-) {
-    /** By source, currency and day. */
-    val byName get() = days.associate { it.name() to it.toDay() }
-
-    /** By day of June, of cardmarket in EUR. */
-    val june: Map<Int, Day>
-        get() =
-            days
-                .filter { it.get("source").asString() == "cardmarket" && it.get("currency").asString() == "EUR" }
-                .associate {
-                    val day = it.get("day").asString()
-                    check(day.startsWith("2030-06-")) { day }
-                    day.takeLast(2).toInt() to it.toDay()
-                }
-}
 
 /** Waits for the server to be done, and reads until there is no more. */
 fun Server.news(

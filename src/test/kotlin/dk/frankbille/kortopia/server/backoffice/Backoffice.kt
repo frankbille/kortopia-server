@@ -7,7 +7,8 @@ import dk.frankbille.kortopia.server.provider.FakeProvider
 import org.assertj.core.api.Assertions.assertThat
 
 /**
- * A server with a backoffice, and an administrator with a browser. For tests of the pages; signing in has tests of its own.
+ * A server with a backoffice, and an administrator with a browser. For tests of the pages;
+ * signing in has tests of its own.
  *
  * A new page is made of:
  * - a `@Controller` in the package `backoffice` with `@GetMapping("$BACKOFFICE/things")`. Only administrators get
@@ -64,15 +65,9 @@ object Backoffice {
         val verifier = "v".repeat(43)
         val start =
             server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash(verifier)}&state=${"s".repeat(16)}")
+        val setCookie = start.headers.firstValue("Set-Cookie").get()
         val browser =
-            Browser(server).also {
-                it.cookies["kortopia-sign-in"] =
-                    start.headers
-                        .firstValue("Set-Cookie")
-                        .get()
-                        .substringBefore(';')
-                        .substringAfter('=')
-            }
+            Browser(server).also { it.cookies["kortopia-sign-in"] = setCookie.substringBefore(';').substringAfter('=') }
         val code =
             browser
                 .back(provider.approve(start.headers.firstValue("Location").get()))
