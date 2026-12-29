@@ -155,13 +155,14 @@ class UpgradeTest {
             checkThatPhonesGetNothing()
         }
 
+        /** An iPhone writes ids in capitals. */
         @Test
-        fun `an entry imported with capitals is known in lower case`() {
-            val inLowerCase = PretendPortfolio.importWithLetters(PretendPortfolio.ID_IN_CAPITALS.lowercase())
+        fun `an entry whose id has letters is known in capitals and in lower case`() {
+            for (id in listOf(PretendPortfolio.ID_IN_CAPITALS, PretendPortfolio.ID_IN_CAPITALS.lowercase())) {
+                val answer = world.anna.post("/portfolio/import", PretendPortfolio.importWithLetters(id)).expect(200)
 
-            val answer = world.anna.post("/portfolio/import", inLowerCase).expect(200)
-
-            assertThat(answer.text).isEqualTo("""{"added":0,"known":2}""")
+                assertThat(answer.text).describedAs(id).isEqualTo("""{"added":0,"known":2}""")
+            }
             checkThatPhonesGetNothing()
         }
 
