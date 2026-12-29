@@ -6,7 +6,7 @@
   <th:block th:replace="~{backoffice/prices-parts :: which}"></th:block>
   <p th:if="${months == null}">There are no prices yet.</p>
   <th:block th:unless="${months == null}">
-    <nav th:if="${years.size() > 1}" th:replace="~{backoffice/parts :: choices('Year', ${years})}"></nav>
+    <th:block th:if="${years.size() > 1}"><nav th:replace="~{backoffice/parts :: choices('Year', ${years})}"></nav></th:block>
 
     <p class="ok" th:if="${troubles.isEmpty()}"><span class="icon" aria-hidden="true">✓</span> Prices came every day</p>
     <div class="notice" th:unless="${troubles.isEmpty()}">

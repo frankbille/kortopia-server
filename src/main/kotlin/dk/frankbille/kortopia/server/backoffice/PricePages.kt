@@ -105,7 +105,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         val values = whole.associate { it.day to it.totals.value }
         model.addAttribute("valueChart", Chart.lines("What $which cost $title", first, last.day, listOf(Triple("Value", "main", values)), shown.filterNot { it.isWhole }.map { it.day }, Format::scale))
         val counts = shown.filterNot { it.isMissing }.associate { it.day to it.totals.prices }
-        model.addAttribute("countChart", Chart.bars("How many prices there were $title", first, last.day, counts, shown.filter { it.isMissing }.map { it.day }, Format::number))
+        model.addAttribute("countChart", Chart.bars("How many prices there were $title", first, last.day, counts, shown.filter { it.isMissing }.map { it.day }) { marks -> marks.map(Format::number) })
         model.addAttribute("numbers", shown.asReversed())
     }
 

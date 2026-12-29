@@ -6,7 +6,7 @@
   <p th:text="'A price is here when it is at least ' + ${times} + ' times what it was on the last day before with prices, or the other way around, and the higher of the two is at least ' + ${atLeast} + '.'">A price is here when it is at least 10 times what it was.</p>
   <p class="note">It is the price that the app uses: the usual one, else the lowest offer. So a card is also here when its usual price goes away and only a strange offer is left. A price that jumps and comes back is here twice, and says so. It isn't always a fault, only worth a look.</p>
   <nav th:replace="~{backoffice/parts :: choices('How far back', ${reaches})}"></nav>
-  <nav th:if="${languages != null}" th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav>
+  <th:block th:if="${languages != null}"><nav th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav></th:block>
   <p th:if="${jumps.isEmpty()}">None.</p>
   <div class="table" th:unless="${jumps.isEmpty()}" tabindex="0">
     <table>

@@ -17,7 +17,7 @@ class ChartLine(val name: String, val style: String, points: Map<Long, Long>, ch
 
 /** From days and amounts to places in the picture, which is [WIDTH] wide and [HEIGHT] high and is then stretched to the page. */
 class Scale(val first: Long, val last: Long, lowest: Long, highest: Long) {
-    private val step: Long = generateSequence(1L) { it * 10 }.flatMap { listOf(it, it * 2, it * 5) }.first { lowest / it * it + STEPS * it >= highest }
+    private val step: Long = generateSequence(1L) { it * 10 }.flatMap { if (it < 10) listOf(it, it * 2, it * 5) else listOf(it, it * 2, it * 5 / 2, it * 5) }.first { lowest / it * it + STEPS * it >= highest }
     private val bottom = lowest / step * step
 
     /** From the top. They are equally far apart, so the page needn't know where each is. */
@@ -38,10 +38,10 @@ class Scale(val first: Long, val last: Long, lowest: Long, highest: Long) {
  * as large on a phone as elsewhere. Whoever uses it also shows the numbers as text.
  *
  * @param label what it shows, for those who don't see it
- * @param write how an amount is written on the scale
+ * @param write how the amounts on the scale are written
  */
-class Chart private constructor(val label: String, val scale: Scale, val lines: List<ChartLine>, val bars: String?, val gaps: String, write: (Long) -> String) {
-    val marks = scale.marks.map(write)
+class Chart private constructor(val label: String, val scale: Scale, val lines: List<ChartLine>, val bars: String?, val gaps: String, write: (List<Long>) -> List<String>) {
+    val marks = write(scale.marks)
     val days = scale.days.map(Format::someDay)
 
     companion object {
@@ -49,7 +49,7 @@ class Chart private constructor(val label: String, val scale: Scale, val lines: 
         const val HEIGHT = 250
 
         /** @param lines the name, the style, and the amount of each day that has one */
-        fun lines(label: String, first: Long, last: Long, lines: List<Triple<String, String, Map<Long, Long>>>, gaps: Collection<Long>, write: (Long) -> String): Chart? {
+        fun lines(label: String, first: Long, last: Long, lines: List<Triple<String, String, Map<Long, Long>>>, gaps: Collection<Long>, write: (List<Long>) -> List<String>): Chart? {
             val amounts = lines.flatMap { it.third.values }
             if (amounts.isEmpty()) return null
             val scale = Scale(first, last, amounts.min(), amounts.max())
@@ -57,7 +57,7 @@ class Chart private constructor(val label: String, val scale: Scale, val lines: 
         }
 
         /** A bar for each day, from 0. */
-        fun bars(label: String, first: Long, last: Long, points: Map<Long, Long>, gaps: Collection<Long>, write: (Long) -> String): Chart? {
+        fun bars(label: String, first: Long, last: Long, points: Map<Long, Long>, gaps: Collection<Long>, write: (List<Long>) -> List<String>): Chart? {
             if (points.isEmpty()) return null
             val scale = Scale(first, last, 0, points.values.max())
             val half = half(scale) * 0.8

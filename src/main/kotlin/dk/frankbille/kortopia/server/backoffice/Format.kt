@@ -57,13 +57,13 @@ object Format {
     fun change(hundredths: Long, currency: String): String = (if (hundredths > 0) "+" else if (hundredths < 0) "−" else "") + amount(abs(hundredths), currency)
 
     fun percent(before: Long, now: Long): String = when {
-        before == now -> "0.0%"
-        before == 0L -> "from nothing"
-        else -> (100.0 * (now - before) / before).let { (if (it > 0) "+" else "−") + String.format(Locale.ENGLISH, if (abs(it) < 100) "%.1f%%" else "%,.0f%%", abs(it)) }
+        before == 0L -> if (now == 0L) "0.0%" else "from nothing"
+        else -> (100.0 * (now - before) / before).let { (if (abs(it) < 0.05) "" else if (it > 0) "+" else "−") + String.format(Locale.ENGLISH, if (abs(it) < 100) "%.1f%%" else "%,.0f%%", abs(it)) }
     }
 
-    /** An amount beside a chart, where the currency is said once. */
-    fun scale(hundredths: Long): String = if (hundredths % 100 == 0L) number(hundredths / 100) else String.format(Locale.ENGLISH, "%,d.%02d", hundredths / 100, hundredths % 100)
+    /** Amounts beside a chart, where the currency is said once. */
+    fun scale(hundredths: List<Long>): List<String> =
+        if (hundredths.all { it % 100 == 0L }) hundredths.map { number(it / 100) } else hundredths.map { String.format(Locale.ENGLISH, "%,d.%02d", it / 100, it % 100) }
 
     /** `44.0k`, where there is little room. */
     fun brief(number: Long): String = when {

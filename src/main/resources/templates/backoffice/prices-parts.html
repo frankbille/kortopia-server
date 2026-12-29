@@ -14,8 +14,9 @@
 </header>
 
 <th:block th:fragment="which">
-  <nav th:if="${origins != null}" th:replace="~{backoffice/parts :: choices('Source', ${origins})}"></nav>
-  <nav th:if="${languages != null}" th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav>
+  <!--/* The conditions are outside, as th:replace goes before th:if. */-->
+  <th:block th:if="${origins != null}"><nav th:replace="~{backoffice/parts :: choices('Source', ${origins})}"></nav></th:block>
+  <th:block th:if="${languages != null}"><nav th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav></th:block>
 </th:block>
 
 <!--/* The name of a card in a list. */-->

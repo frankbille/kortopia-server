@@ -84,9 +84,9 @@
         <tr th:each="row : ${priceless}">
           <td th:text="${format.language(row.language)}">English</td>
           <td class="number" th:text="${format.number(row.cards)}">25,000</td>
-          <td class="number"><a th:href="${to.missing('prices', 'all', row.language)}" th:text="${format.number(row.never)}">120</a></td>
+          <td class="number"><a th:remove="${row.never > 0 ? 'none' : 'tag'}" th:href="${to.missing('prices', 'all', row.language)}" th:text="${format.number(row.never)}">120</a></td>
           <td class="number" th:text="${format.number(row.lost)}">12</td>
-          <td class="number"><a th:href="${to.missing('prices', null, row.language)}" th:text="${format.number(row.standsOut)}">20</a></td>
+          <td class="number"><a th:remove="${row.standsOut > 0 ? 'none' : 'tag'}" th:href="${to.missing('prices', null, row.language)}" th:text="${format.number(row.standsOut)}">20</a></td>
         </tr>
       </tbody>
     </table>

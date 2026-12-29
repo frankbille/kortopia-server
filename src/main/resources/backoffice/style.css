@@ -223,6 +223,7 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
 .month tr { border: 0; }
 .month td { height: 2.9rem; padding: .15rem; border: 1px solid var(--line); background: var(--surface); font-size: .75rem; line-height: 1.15; text-align: center; vertical-align: top; }
 .month td .more { font-size: .75rem; }
+.month td strong { display: block; }
 .month td.off { border-color: transparent; background: none; }
 .month td.none, .month td.part { border: 2px solid var(--bad); background: var(--bad-background); color: var(--bad); font-weight: 600; }
 .month td.part { border-style: dashed; }
