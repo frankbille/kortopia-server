@@ -13,9 +13,11 @@ import dk.frankbille.kortopia.server.catalog.text
 import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.portfolio.Values
+import dk.frankbille.kortopia.server.users.Deliverer
 import dk.frankbille.kortopia.server.web.invalid
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.jdbc.core.queryForObject
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -65,17 +67,19 @@ class PriceDelivery(
         @RequestParam currency: String,
         @RequestParam day: String,
         @RequestParam(defaultValue = "false") strict: Boolean,
+        @AuthenticationPrincipal me: Deliverer,
         request: HttpServletRequest,
-    ) = run {
+    ) = deliveries.receive("prices", me) { arriving ->
         if (!source.matches(Regex("[a-z0-9-]{1,40}"))) throw invalid("'source' may have a-z, 0-9 and -")
         if (!currency.matches(Regex("[A-Z]{3}"))) throw invalid("'currency' is three letters, such as EUR")
         val date = day(day) ?: throw invalid("'day' must be a day such as 2026-12-28")
         // Tomorrow is allowed: it is that somewhere already.
         if (date > LocalDate.now(clock).plusDays(1)) throw invalid("'day' is in the future")
+        arriving.about = "$source, $currency, $date"
 
         var batch: Batch? = null
         deliveries.lines(
-            request, "prices", "prices", strict, 0,
+            request, arriving, "prices", strict, 0,
             id = { line -> line.text("card")?.takeIf(::isId) },
             parse = { line ->
                 val price = price(line.into(PriceLine::class.java))
@@ -103,8 +107,8 @@ class PriceDelivery(
                 values.wake()
                 days.wake()
             }
-        }.answer()
-    }
+        }
+    }.answer()
 
     /** At the end, because a phone that sends its portfolio has to wait from here on until this is saved. */
     private fun revalue(batch: Batch) {

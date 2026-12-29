@@ -1,6 +1,7 @@
 package dk.frankbille.kortopia.server.catalog.images
 
 import dk.frankbille.kortopia.server.catalog.Delivered
+import dk.frankbille.kortopia.server.catalog.Arriving
 import dk.frankbille.kortopia.server.catalog.Deliveries
 import dk.frankbille.kortopia.server.catalog.Delivery
 import dk.frankbille.kortopia.server.catalog.Refuse
@@ -9,11 +10,13 @@ import dk.frankbille.kortopia.server.catalog.isId
 import dk.frankbille.kortopia.server.catalog.sha256
 import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.users.Deliverer
 import dk.frankbille.kortopia.server.web.invalid
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.Part
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -49,9 +52,9 @@ internal class ImageDeliveries(
     // Between writing a file and saving the row that mentions it, nobody else may delete files that aren't mentioned.
     private val files = ReentrantLock()
 
-    fun deliver(parts: List<Part>, strict: Boolean): Delivery {
+    fun deliver(parts: List<Part>, arriving: Arriving, strict: Boolean): Delivery {
         val prepared = prepare(parts)
-        return files.withLock { save(prepared, strict) }
+        return files.withLock { save(prepared, arriving, strict) }
     }
 
     /** Checks, unpacks and scales, without holding anybody up. */
@@ -120,11 +123,11 @@ internal class ImageDeliveries(
         db.list(cards),
     ).toMap()
 
-    private fun save(prepared: Prepared, strict: Boolean): Delivery {
+    private fun save(prepared: Prepared, arriving: Arriving, strict: Boolean): Delivery {
         /* Files that may be left without a row: the ones written now, if nothing is saved, and the ones that were replaced. */
         val unsure = HashSet<String>()
         try {
-            return deliveries.save("images", "cards", strict, 0) { change, tally ->
+            return deliveries.save(arriving, "cards", strict, 0) { change, tally ->
                 val before = prepared.tally
                 tally.lines = before.lines
                 write(prepared, change, tally, unsure)
@@ -211,12 +214,14 @@ internal class ImageDeliveries(
 
 @RestController
 @RequestMapping("/api/v1/ingest")
-internal class ImageDeliveryApi(private val images: ImageDeliveries) {
+internal class ImageDeliveryApi(private val images: ImageDeliveries, private val deliveries: Deliveries) {
     @PostMapping("/images")
-    fun deliver(@RequestParam(defaultValue = "false") strict: Boolean, request: HttpServletRequest): ResponseEntity<Delivery> {
+    fun deliver(
+        @RequestParam(defaultValue = "false") strict: Boolean, @AuthenticationPrincipal me: Deliverer, request: HttpServletRequest,
+    ): ResponseEntity<Delivery> = deliveries.receive("images", me) { arriving ->
         if (request.contentType?.lowercase()?.startsWith("multipart/form-data") != true) throw invalid("Send the files as multipart/form-data")
         val parts = request.parts.toList()
         if (parts.size > 200) throw Delivered.tooLarge("At most 200 files in a request")
-        return images.deliver(parts, strict).answer()
-    }
+        images.deliver(parts, arriving, strict)
+    }.answer()
 }

@@ -1,9 +1,7 @@
 package dk.frankbille.kortopia.server.users
 
-import dk.frankbille.kortopia.server.db.Cursors
-import dk.frankbille.kortopia.server.web.invalid
-import dk.frankbille.kortopia.server.web.notFound
 import org.springframework.http.HttpStatus
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -24,48 +22,44 @@ data class UserChange(val email: String?, val password: String?, val administrat
 data class SyncKeyList(val keys: List<SyncKey>)
 data class SyncKeyName(val name: String)
 
-/** Only for administrators, see [Security]. An administrator can't see anybody's portfolio. */
+/** Only for administrators, see [Security]. An administrator can't see anybody's portfolio. What changes something is in [Administration]. */
 @RestController
 @RequestMapping("/api/v1/admin")
-class AdministrationApi(private val users: Users, private val providers: Providers, private val keys: SyncKeys, private val cursors: Cursors) {
+class AdministrationApi(private val users: Users, private val keys: SyncKeys, private val administration: Administration) {
     @GetMapping("/users")
     fun users() = UserList(users.all().map(::answer))
 
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(@RequestBody body: NewUser) = answer(users.create(body.username, body.email, body.password, body.administrator, emailTrusted = true))
+    fun create(@RequestBody body: NewUser, @AuthenticationPrincipal me: SignedIn) =
+        answer(administration.makeUser(me, body.username, body.email, body.password, body.administrator))
 
     @PatchMapping("/users/{user}")
-    fun change(@PathVariable user: String, @RequestBody body: UserChange) =
-        answer(users.change(user, body.email, body.password, body.administrator, body.disabled))
+    fun change(@PathVariable user: String, @RequestBody body: UserChange, @AuthenticationPrincipal me: SignedIn) =
+        answer(administration.change(me, user, body.email, body.password, body.administrator, body.disabled))
 
     @DeleteMapping("/users/{user}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun delete(@PathVariable user: String) = users.delete(user)
+    fun delete(@PathVariable user: String, @AuthenticationPrincipal me: SignedIn) = administration.delete(me, user)
 
     @DeleteMapping("/users/{user}/identities")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun forgetProviders(@PathVariable user: String) = providers.forget(user)
+    fun forgetProviders(@PathVariable user: String, @AuthenticationPrincipal me: SignedIn) = administration.forgetProviders(me, user)
 
     @GetMapping("/sync-keys")
     fun keys() = SyncKeyList(keys.all())
 
     @PostMapping("/sync-keys")
     @ResponseStatus(HttpStatus.CREATED)
-    fun createKey(@RequestBody body: SyncKeyName): NewSyncKey {
-        if (body.name.isBlank() || body.name.length > 100) throw invalid("The key needs a name of at most 100 characters")
-        return keys.create(body.name)
-    }
+    fun createKey(@RequestBody body: SyncKeyName, @AuthenticationPrincipal me: SignedIn): NewSyncKey = administration.makeKey(me, body.name)!!
 
     @DeleteMapping("/sync-keys/{key}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteKey(@PathVariable key: String) {
-        if (!keys.delete(key)) throw notFound("There is no such key")
-    }
+    fun deleteKey(@PathVariable key: String, @AuthenticationPrincipal me: SignedIn) = administration.withdrawKey(me, key)
 
     @PostMapping("/expire-cursors")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun expireCursors() = cursors.expireAll()
+    fun expireCursors(@AuthenticationPrincipal me: SignedIn) = administration.fetchAgain(me)
 
     private fun answer(user: User) =
         UserAnswer(user.id, user.username, user.email, user.administrator, user.disabled, user.passwordHash != null, user.createdAt)

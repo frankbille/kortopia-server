@@ -11,10 +11,10 @@ import java.util.UUID
 
 /** Who is asking. What a controller gets with `@AuthenticationPrincipal`. */
 data class SignedIn(
-    val userId: String, val sessionId: String, val administrator: Boolean, val signedInAt: Long,
+    val userId: String, override val sessionId: String, val administrator: Boolean, val signedInAt: Long,
     /** From when the provider is to be asked again. Null if there is nothing to ask it with. */
     val askAt: Long? = null,
-)
+) : Acting
 
 data class NewKey(val key: String, val expiresAt: Long)
 
@@ -50,6 +50,7 @@ class Sessions(private val db: Database, private val clock: Clock, private val m
                 "INSERT INTO session (id, user_id, key_hash, device, signed_in_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 id, user.id, Keys.hash(key), device, now, now, now + lifetime,
             )
+            active(user.id, now)
             if (person != null && !keep(id, user.id, key, person, token)) throw ApiException(HttpStatus.UNAUTHORIZED, "wrong_login", "Sign in again")
             jdbc.update(
                 "DELETE FROM session WHERE user_id = ? AND id NOT IN (SELECT id FROM session WHERE user_id = ? ORDER BY last_used_at DESC, id LIMIT $MOST)",
@@ -105,8 +106,16 @@ class Sessions(private val db: Database, private val clock: Clock, private val m
         ).firstOrNull() ?: return null
         // The phone has the new key and uses it: the old one is over.
         if (found.renewed) jdbc.update("UPDATE session SET key_hash = next_hash, next_hash = NULL, token_key = next_token_key, next_token_key = NULL WHERE next_hash = ?", hash)
-        if (now - found.lastUsedAt > HOUR) jdbc.update("UPDATE session SET last_used_at = ? WHERE id = ?", now, found.who.sessionId)
+        if (now - found.lastUsedAt > HOUR) db.write {
+            // Not when the session has ended meanwhile, as their user may be gone too.
+            if (jdbc.update("UPDATE session SET last_used_at = ? WHERE id = ?", now, found.who.sessionId) == 1) active(found.who.userId, now)
+        }
         return found.who
+    }
+
+    /** Remembered beside the sessions, which go away when somebody signs out. */
+    private fun active(user: String, now: Long) {
+        jdbc.update("INSERT INTO user_activity (user_id, at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at", user, now)
     }
 
     /**
@@ -146,6 +155,17 @@ class Sessions(private val db: Database, private val clock: Clock, private val m
 
     /** The user is part of the question, so that nobody can end another one's session. */
     fun end(user: String, session: String): Boolean = jdbc.update("DELETE FROM session WHERE id = ? AND user_id = ?", session, user) > 0
+
+    /** On all devices. What the provider can be asked with goes too, as it is in the same row. */
+    fun endAll(user: String): Int = jdbc.update("DELETE FROM session WHERE user_id = ?", user)
+
+    /** Those that can still be used. */
+    fun usable(user: String): List<SessionInfo> = clock.millis().let { now -> of(user, "").filter { it.expiresAt > now } }
+
+    /** How many of those there are: a question that goes with `app_user u`, with [usableArguments]. */
+    val countUsable = "(SELECT COUNT(*) FROM session s WHERE s.user_id = u.id AND s.expires_at > ? AND ${membership.condition})"
+
+    fun usableArguments(): Array<Any> = arrayOf(clock.millis(), *membership.arguments())
 
     /** Also a new key for this session that isn't used yet: somebody else with a copy of the old key can have asked for it. */
     fun endOthers(user: String, except: String) = db.write {

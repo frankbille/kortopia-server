@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Delete ' + ${person.name}, ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.USERS}">Users</a><a th:href="${to.user(person.id)}" th:text="${person.name}">mira</a></nav>
+  <h1 th:text="'Delete ' + ${person.name} + '?'">Delete mira?</h1>
+  <p class="notice" th:if="${why != null}" th:text="'This user can\'t be deleted. ' + ${why} + '.'">This user can't be deleted.</p>
+  <th:block th:if="${why == null}">
+    <div class="notice">
+      <h2><span class="icon" aria-hidden="true">!</span> This can't be undone</h2>
+      <p>This is what will be gone from the server:</p>
+      <ul>
+        <li>The user, and every way they sign in</li>
+        <li th:text="${format.count(portfolio.copies, 'card')} + ' in the portfolio, and what is remembered of those that were removed from it'">412 cards in the portfolio</li>
+        <li th:if="${portfolio.days > 0}" th:text="'What the portfolio was worth on ' + ${format.count(portfolio.days, 'day')}">What the portfolio was worth on 300 days</li>
+        <li th:if="${person.devices > 0}" th:text="'They are signed out on ' + ${format.count(person.devices, 'device')}">They are signed out on 2 devices</li>
+      </ul>
+    </div>
+
+    <h2>What may be left</h2>
+    <ul class="links">
+      <li>Their phone has a copy of the cards, which the server can't remove. The app keeps it until they sign out in the app. It doesn't send the cards to another user by itself, but the server would take them if they were sent again.</li>
+      <li>Backups of the server from before still have everything.</li>
+      <li>The list of what administrators did says that a user with this name was deleted.</li>
+    </ul>
+
+    <h2>If they sign in again</h2>
+    <p th:if="${groupDecides}">A group at the provider decides who may use this server. As long as they are in it, they get a new user without any cards the next time they sign in with the provider.</p>
+    <p th:if="${!groupDecides and signUp}">Anybody can make a user on this server, so they can too. It will be a new one, without any cards.</p>
+    <p th:if="${!groupDecides and !signUp}">They can't, until an administrator makes a new user for them. It will be without any cards.</p>
+    <p th:if="${person.ofTheBackoffice}">A group at the provider also lets them into this backoffice, and will go on doing so.</p>
+    <p th:if="${(groupDecides or signUp or person.ofTheBackoffice) and !person.disabled}">To keep them out, <a th:href="${to.user(person.id)}">turn the user off</a> instead, or take them out of the group.</p>
+    <p class="notice" th:if="${(groupDecides or signUp or person.ofTheBackoffice) and person.disabled}">They are turned off now, and that is what keeps them out. Once the user is deleted, only the group at the provider can.</p>
+
+    <form class="asked" method="post" th:action="@{${to.user(person.id, 'delete')}}">
+      <p class="gone" role="alert" id="wrong" th:if="${wrong}">That isn't the name of this user. Nothing was deleted.</p>
+      <label for="name">To delete, write the name of the user: <strong th:text="${person.name}">mira</strong></label>
+      <input type="text" id="name" name="name" required maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" th:attr="aria-describedby=${wrong} ? 'wrong'">
+      <p class="buttons"><button type="submit" class="bad">Delete for good</button> <a class="button" th:href="${to.user(person.id)}">Don't delete</a></p>
+    </form>
+  </th:block>
+</main>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package dk.frankbille.kortopia.server.users
 
 import dk.frankbille.kortopia.server.Passwords
+import dk.frankbille.kortopia.server.db.Cursors
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
@@ -29,7 +30,9 @@ data class Identity(val id: String, val provider: String, val email: String?)
 
 /** Users and the rules about them. Hashing a password is slow, so it is done before a transaction begins. */
 @Component
-class Users(private val db: Database, private val passwords: Passwords, private val clock: Clock) {
+class Users(
+    private val db: Database, private val passwords: Passwords, private val clock: Clock, private val cursors: Cursors, private val backoffice: BackofficeSessions,
+) {
     private val jdbc = db.jdbc
 
     fun all(): List<User> = jdbc.query("SELECT * FROM app_user ORDER BY username_key", row)
@@ -43,7 +46,11 @@ class Users(private val db: Database, private val passwords: Passwords, private 
         jdbc.query("SELECT * FROM app_user WHERE ${if ('@' in login) "email_key" else "username_key"} = ?", row, key(login)).firstOrNull()
 
     /** @param emailTrusted only when an administrator wrote the email. See [Providers]. */
-    fun create(username: String, email: String?, password: String?, administrator: Boolean, emailTrusted: Boolean): User {
+    fun create(username: String, email: String?, password: String?, administrator: Boolean, emailTrusted: Boolean): User =
+        create(username, email, password, administrator, emailTrusted) {}
+
+    /** @param also what has to be saved together with it, or stops it */
+    fun create(username: String, email: String?, password: String?, administrator: Boolean, emailTrusted: Boolean, also: (User) -> Unit): User {
         val name = Normalizer.normalize(username, Normalizer.Form.NFKC)
         if (!name.matches(USERNAME)) throw invalid("A username has 2 to 40 letters, digits, dots, dashes or underscores")
         val address = email?.trim()?.ifEmpty { null }?.also(::checkEmail)
@@ -55,16 +62,23 @@ class Users(private val db: Database, private val passwords: Passwords, private 
                                          portfolio_rev, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?) ON CONFLICT DO NOTHING""",
                 user.id, name, key(name), address, address?.let(::key), user.emailTrusted, hash, administrator, false, user.createdAt,
             )
-            byId(user.id) ?: throw taken()
+            (byId(user.id) ?: throw taken()).also(also)
         }
     }
 
-    /** Written by an administrator. Ends the user's sessions when they are disabled or get another password. */
-    fun change(id: String, email: String?, password: String?, administrator: Boolean?, disabled: Boolean?): User {
+    fun change(id: String, email: String?, password: String?, administrator: Boolean?, disabled: Boolean?): User = change(id, email, password, administrator, disabled) {}
+
+    /**
+     * Written by an administrator. Ends the user's sessions when they are disabled or get another password.
+     *
+     * @param first what has to be saved together with it, or stops it. It gets the user as they were
+     */
+    fun change(id: String, email: String?, password: String?, administrator: Boolean?, disabled: Boolean?, first: (User) -> Unit): User {
         val before = byId(id) ?: throw noUser()
         val hash = password?.let { hash(it, before.username) }
         val address = email?.trim()?.also { if (it.isNotEmpty()) checkEmail(it) }
         return unique {
+            first(byId(id) ?: throw noUser())
             if (administrator == false || disabled == true) keepAnAdministrator(id)
             if (address != null) {
                 val key = address.ifEmpty { null }?.let(::key)
@@ -75,6 +89,7 @@ class Users(private val db: Database, private val passwords: Passwords, private 
             if (disabled != null) jdbc.update("UPDATE app_user SET disabled = ? WHERE id = ?", disabled, id)
             if (hash != null) jdbc.update("UPDATE app_user SET password_hash = ? WHERE id = ?", hash, id)
             if (hash != null || disabled == true) jdbc.update("DELETE FROM session WHERE user_id = ?", id)
+            if (disabled == true) backoffice.endOf(id) // it wouldn't be let in anyway, and mustn't come back when they are turned on again
             byId(id) ?: throw noUser()
         }
     }
@@ -90,8 +105,13 @@ class Users(private val db: Database, private val passwords: Passwords, private 
     }
 
     /** With everything that is theirs: the tables refer to the user with ON DELETE CASCADE. */
-    fun delete(id: String) = db.write {
+    fun delete(id: String) = delete(id) {}
+
+    /** @param first what has to be saved together with it, or stops it */
+    fun delete(id: String, first: (User) -> Unit) = db.write {
+        first(byId(id) ?: throw noUser())
         keepAnAdministrator(id)
+        backoffice.endOf(id)
         if (jdbc.update("DELETE FROM app_user WHERE id = ?", id) == 0) throw noUser()
     }
 
@@ -104,11 +124,24 @@ class Users(private val db: Database, private val passwords: Passwords, private 
     }
 
     private fun keepAnAdministrator(except: String) {
-        jdbc.update("UPDATE server_state SET epoch = epoch") // one at a time, so that two administrators can't remove each other
-        val user = byId(except) ?: throw noUser()
-        if (!user.administrator || user.disabled) return
-        val others = jdbc.queryForObject<Int>("SELECT COUNT(*) FROM app_user WHERE administrator = ? AND disabled = ? AND id <> ?", true, false, except)
-        if (others == 0) throw ApiException(HttpStatus.CONFLICT, "last_administrator", "The server needs an administrator")
+        cursors.oneAtATime() // so that two administrators can't remove each other
+        whyNeeded(byId(except) ?: throw noUser())?.let { throw ApiException(HttpStatus.CONFLICT, "last_administrator", it) }
+    }
+
+    /**
+     * Why this user can't be turned off, be deleted or stop being an administrator. Null if they can.
+     *
+     * There has to be an administrator, and one with a password for as long as there is one: when the provider is away, that is the only way in. The settings make
+     * a new one only when there are no users at all, so they don't help on a server that is in use.
+     */
+    fun whyNeeded(user: User): String? {
+        if (!user.administrator || user.disabled) return null
+        val others = jdbc.query("SELECT password_hash IS NOT NULL FROM app_user WHERE administrator = ? AND disabled = ? AND id <> ?", { rs, _ -> rs.getBoolean(1) }, true, false, user.id)
+        return when {
+            others.isEmpty() -> "The server needs an administrator"
+            user.passwordHash != null && others.none { it } -> "The server needs an administrator with a password: it is the way in when the provider is away"
+            else -> null
+        }
     }
 
     private fun checkEmail(email: String) {

@@ -73,9 +73,20 @@ class Cursors(private val db: Database) {
         return Position(rev, parts[3])
     }
 
-    fun expireAll() {
-        db.jdbc.update("UPDATE server_state SET epoch = ?", newEpoch())
-        epoch = null
+    /** @param also what has to be saved together with it */
+    fun expireAll(also: () -> Unit = {}) {
+        val new = newEpoch()
+        db.write {
+            db.jdbc.update("INSERT INTO server_state (id, epoch) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET epoch = excluded.epoch", new)
+            also()
+        }
+        // Only now, and not while somebody reads the old one.
+        synchronized(this) { epoch = new }
+    }
+
+    /** Takes the one row that every server has, and keeps it until the transaction is over: for what only one may do at a time. */
+    fun oneAtATime() {
+        db.jdbc.update("INSERT INTO server_state (id, epoch) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET epoch = server_state.epoch", newEpoch())
     }
 
     private fun epoch(): String = epoch ?: synchronized(this) {

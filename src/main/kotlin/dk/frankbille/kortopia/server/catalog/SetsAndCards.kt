@@ -129,15 +129,15 @@ class SetsAndCards(
     private val index: CardIndex,
     private val priceDays: PriceDays,
 ) {
-    fun deliverSets(request: HttpServletRequest, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
-        request, "sets", "cards", strict, allowRemovals,
+    fun deliverSets(request: HttpServletRequest, arriving: Arriving, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
+        request, arriving, "cards", strict, allowRemovals,
         id = { line -> line.text("id")?.takeIf(::isId) },
         parse = { line -> set(line.into(SetLine::class.java)).let { it.id to it } },
         apply = ::writeSets,
     )
 
-    fun deliverCards(request: HttpServletRequest, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
-        request, "cards", "cards", strict, allowRemovals,
+    fun deliverCards(request: HttpServletRequest, arriving: Arriving, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
+        request, arriving, "cards", strict, allowRemovals,
         id = { line -> line.text("id")?.takeIf(::isId) },
         parse = { line -> card(line.into(CardLine::class.java)).let { it.id to it } },
         apply = ::writeCards,

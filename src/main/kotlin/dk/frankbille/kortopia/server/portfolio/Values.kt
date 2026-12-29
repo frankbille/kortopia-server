@@ -62,6 +62,9 @@ class Values(private val db: Database, private val cursors: Cursors) {
         )
     }
 
+    /** What the user's cards are worth with the latest prices, for each source and currency. */
+    fun now(user: String): List<ValueNow> = calculation.now(user)
+
     private fun key(text: String): Triple<Long, String, String> {
         if (text.isEmpty()) return Triple(Int.MIN_VALUE.toLong(), "", "")
         val parts = text.split('.')

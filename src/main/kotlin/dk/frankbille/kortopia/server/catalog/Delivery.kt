@@ -3,6 +3,7 @@ package dk.frankbille.kortopia.server.catalog
 import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.db.Feeds
+import dk.frankbille.kortopia.server.users.Deliverer
 import jakarta.servlet.http.HttpServletRequest
 import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
@@ -91,13 +92,24 @@ class Numbered<T>(val line: Int, val id: String, val value: T)
 
 /** What deliveries of sets, cards, prices and pictures share. */
 @Component
-class Deliveries(private val feeds: Feeds, private val db: Database, private val clock: Clock) {
+class Deliveries(private val feeds: Feeds, private val db: Database, private val clock: Clock, private val remembered: DeliveryLog) {
+    /** Everything about one delivery goes in [work], also checking what is in its address: then it is remembered whatever becomes of it. */
+    fun receive(kind: String, by: Deliverer, work: (Arriving) -> Delivery): Delivery {
+        val arriving = Arriving(kind, by)
+        val delivery = try {
+            work(arriving)
+        } catch (failure: Exception) {
+            if (!arriving.isSaved) remembered.failed(arriving, failure)
+            throw failure
+        }
+        if (!delivery.saved) remembered.notSaved(arriving, delivery)
+        return delivery
+    }
+
     /**
      * All of [work] is saved, or nothing of it.
-     *
-     * @param kind what is delivered, as in `last_delivery`
      */
-    fun save(kind: String, feed: String, strict: Boolean, allowRemovals: Int, work: (Change, Tally) -> Unit): Delivery {
+    fun save(arriving: Arriving, feed: String, strict: Boolean, allowRemovals: Int, work: (Change, Tally) -> Unit): Delivery {
         val tally = Tally()
         val delivery = try {
             feeds.write(feed) { change ->
@@ -105,9 +117,9 @@ class Deliveries(private val feeds: Feeds, private val db: Database, private val
                 tally.endOfChunk()
                 tally.objection(strict, allowRemovals)?.let { throw NotSaved(it) }
                 // Also when nothing was new: it says that the program that delivers is still at it.
-                if (tally.lines > 0) arrived(kind)
-                tally.delivery(null)
-            }
+                if (tally.lines > 0) arrived(arriving.kind)
+                tally.delivery(null).also { remembered.saved(arriving, it) }
+            }.also { arriving.isSaved = true }
         } catch (e: NotSaved) {
             tally.delivery(e.code)
         }
@@ -132,7 +144,7 @@ class Deliveries(private val feeds: Feeds, private val db: Database, private val
      */
     fun <T : Any> lines(
         request: HttpServletRequest,
-        kind: String,
+        arriving: Arriving,
         feed: String,
         strict: Boolean,
         allowRemovals: Int,
@@ -142,7 +154,7 @@ class Deliveries(private val feeds: Feeds, private val db: Database, private val
         last: () -> Unit = {},
     ): Delivery = Delivered.receive(request).use { delivered ->
         delivered.read { lines ->
-            save(kind, feed, strict, allowRemovals) { change, tally ->
+            save(arriving, feed, strict, allowRemovals) { change, tally ->
                 val seen = HashSet<String>()
                 for (chunk in lines.chunked(CHUNK)) {
                     tally.lines += chunk.size

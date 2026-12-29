@@ -386,7 +386,8 @@ class Providers(
         jdbc.update("DELETE FROM oidc_attempt WHERE expires_at <= ?", clock.millis())
     }
 
-    private fun hasAnother(user: String, issuer: String): Boolean =
+    /** Is there a person at this provider tied to the user? */
+    fun hasAnother(user: String, issuer: String): Boolean =
         jdbc.query("SELECT 1 FROM identity WHERE user_id = ? AND issuer = ?", { _, _ -> 1 }, user, issuer).isNotEmpty()
 
     private fun add(user: String, person: Person) {
@@ -396,8 +397,10 @@ class Providers(
         )
     }
 
-    private fun name(person: Person): String? =
-        (person.name ?: person.email?.substringBefore('@') ?: "").filter { it.isLetterOrDigit() || it in "._-" }.take(30).takeIf { it.matches(Users.USERNAME) }
+    private fun name(person: Person): String? = nameFor(person.name ?: person.email?.substringBefore('@') ?: "")
+
+    /** The username that somebody with this name at the provider would get. */
+    fun nameFor(name: String): String? = name.filter { it.isLetterOrDigit() || it in "._-" }.take(30).takeIf { it.matches(Users.USERNAME) }
 
     private fun freeName(person: Person, users: Users): String {
         val base = name(person) ?: "user"

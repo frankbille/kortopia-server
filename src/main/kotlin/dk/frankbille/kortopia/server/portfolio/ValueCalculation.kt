@@ -11,6 +11,9 @@ data class ValueDay(
     val fromPrices: Long?, val fromCards: Long?,
 )
 
+/** What a portfolio is worth with the latest prices of one source. [priced] copies have a price there. */
+data class ValueNow(val source: String, val currency: String, val value: Long, val priced: Long)
+
 /** Cardmarket makes its prices at night and dates them in this zone, so a day of a portfolio has to begin and end there too. */
 val ZONE: ZoneId = ZoneId.of("Europe/Berlin")
 
@@ -75,6 +78,23 @@ class ValueCalculation(private val db: Database) {
             this.low[place] = low?.toInt() ?: NONE
             there[place] = true
         }
+    }
+
+    /** With the latest prices, as the app shows it: the last of [days] ends with the newest delivery, and what the user did since isn't in it. */
+    fun now(user: String): List<ValueNow> {
+        val now = LinkedHashMap<Pair<String, String>, ValueNow>()
+        jdbc.query(
+            """SELECT s.source, s.currency, s.market, s.low, c.condition, COUNT(*) FROM portfolio_copy c JOIN price_series s ON s.card_id = c.card_id AND s.version = c.version
+               WHERE c.user_id = ? AND c.removed_at IS NULL GROUP BY s.source, s.currency, s.market, s.low, c.condition ORDER BY s.source, s.currency""",
+            { rs ->
+                val worth = worth(rs.amount(3)?.toInt(), rs.amount(4)?.toInt(), grade(rs.getString(5)))
+                val copies = rs.getLong(6)
+                val before = now.getOrPut(rs.getString(1) to rs.getString(2)) { ValueNow(rs.getString(1), rs.getString(2), 0, 0) }
+                if (worth != null) now[before.source to before.currency] = before.copy(value = before.value + worth * copies, priced = before.priced + copies)
+            },
+            user,
+        )
+        return now.values.toList()
     }
 
     /** The days from [from] to the newest delivery of each source. The days before [from] must be right already. */

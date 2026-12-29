@@ -53,6 +53,23 @@ object Format {
     /** An amount in hundredths. */
     fun amount(hundredths: Long, currency: String): String = String.format(Locale.ENGLISH, "%,d.%02d %s", hundredths / 100, hundredths % 100, currency)
 
+    /** `about 1,200 EUR`: the first two digits, for what shouldn't be known exactly. */
+    fun roughly(hundredths: Long, currency: String): String {
+        val whole = (hundredths + 50) / 100
+        if (whole < 10) return "under 10 $currency"
+        var step = 1L
+        while (whole / step >= 100) step *= 10
+        return "about ${number((whole + step / 2) / step * step)} $currency"
+    }
+
+    /** How long something took: `850 ms`, `1.7 seconds`, `12 minutes`. */
+    fun took(millis: Long): String = when {
+        millis < 1000 -> "$millis ms"
+        millis < 59_950 -> String.format(Locale.ENGLISH, "%.1f seconds", millis / 1000.0)
+        millis < 3_570_000 -> count((millis + 30_000) / 60_000, "minute")
+        else -> "${count(millis / 3_600_000, "hour")} ${count(millis / 60_000 % 60, "minute")}"
+    }
+
     /** With a sign, for a change. */
     fun change(hundredths: Long, currency: String): String = (if (hundredths > 0) "+" else if (hundredths < 0) "−" else "") + amount(abs(hundredths), currency)
 

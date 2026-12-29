@@ -242,7 +242,7 @@ paths:
       summary: Delete the user, the portfolio and everything else about them, at once and for good
       description: |
         `password` is needed if there is one. Without one, the user must have signed in within the last 10 minutes (`sign_in_again`).
-        The only administrator can't be deleted (`last_administrator`).
+        The only administrator can't be deleted, and neither can the only one with a password (`last_administrator`).
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/DeleteMe" } } } }
       responses:
         "204": { description: "Deleted" }
@@ -675,7 +675,10 @@ paths:
       tags: [Administration]
       operationId: changeUser
       summary: Change a user. Only the fields that are sent
-      description: Disabling a user, or giving them a new password, ends all their sessions.
+      description: |
+        Disabling a user, or giving them a new password, ends all their sessions. Disabling them also signs them out of the backoffice.
+
+        409: `yourself`, nobody can disable themselves. `last_administrator`, the server needs an administrator, and one with a password for as long as it has one.
       requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/UserChange" } } } }
       responses:
         "200": { description: "The user", content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
@@ -688,6 +691,8 @@ paths:
       tags: [Administration]
       operationId: deleteUser
       summary: Delete a user with their portfolio, at once and for good
+      description: |
+        409: `yourself`, nobody can delete themselves here. `last_administrator`, the server needs an administrator, and one with a password for as long as it has one.
       responses:
         "204": { description: "Deleted" }
         "401": { $ref: "#/components/responses/Problem" }
