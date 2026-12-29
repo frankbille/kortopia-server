@@ -85,7 +85,7 @@ class Users(private val db: Database, private val passwords: Passwords, private 
         db.write {
             jdbc.update("UPDATE app_user SET password_hash = ? WHERE id = ?", hash, user.id)
             jdbc.update("DELETE FROM session WHERE user_id = ? AND id <> ?", user.id, session)
-            jdbc.update("UPDATE session SET next_hash = NULL WHERE id = ?", session) // as in Sessions.endOthers
+            jdbc.update("UPDATE session SET next_hash = NULL, next_token_key = NULL WHERE id = ?", session) // as in Sessions.endOthers
         }
     }
 

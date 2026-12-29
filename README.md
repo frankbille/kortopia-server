@@ -96,7 +96,7 @@ All are environment variables. The server refuses to start if something is missi
 | `KORTOPIA_DB_USER`, `KORTOPIA_DB_PASSWORD` | none | For PostgreSQL. The password needs 12 characters |
 | `KORTOPIA_DATA_DIR` | `/data` in the image | The pictures, and SQLite's database |
 | `KORTOPIA_PUBLIC_CATALOG` | `false` | `true`: anybody can read cards, prices and pictures without signing in. They are other people's: think before you hand them out |
-| `KORTOPIA_SIGN_UP` | `false` | `true`: anybody can make a user. It then also tells whether a username is taken |
+| `KORTOPIA_SIGN_UP` | `false` | `true`: anybody can make a user. It then also tells whether a username is taken. Not together with a users' group |
 | `KORTOPIA_EXCHANGE_RATES` | `true` | `false`: fetch no exchange rates. Otherwise the server gets them from the European Central Bank once every working day, see below |
 | `KORTOPIA_EXCHANGE_RATES_URL` | the bank's file | Another address with a file of the same kind, for trying things out |
 | `KORTOPIA_TRUST_PROXY` | `false` | `true` behind a proxy, and **only** then: it says who is asking, which limits how often one address can try to sign in |
@@ -106,6 +106,11 @@ All are environment variables. The server refuses to start if something is missi
 | `KORTOPIA_OIDC_MAIN_ISSUER` | none | Turns on signing in with a provider (OpenID Connect): its issuer address |
 | `KORTOPIA_OIDC_MAIN_CLIENTID`, `..._CLIENTSECRET` | none | From the provider. The secret can be left out if the provider allows it |
 | `KORTOPIA_OIDC_MAIN_NAME` | `main` | What the app calls it |
+| `KORTOPIA_OIDC_MAIN_USERSGROUP` | none | Only people in this group at the provider may use the app, and they get a user by themselves. See [Groups and the backoffice](#groups-and-the-backoffice) |
+| `KORTOPIA_OIDC_MAIN_ADMINSGROUP` | none | People in this group may use the backoffice. Without it there is no backoffice |
+| `KORTOPIA_OIDC_MAIN_GROUPSSCOPE` | `groups` | What the server asks the provider for, to be told the groups. For Pocket ID: `client_groups`. If yours needs nothing special: `openid` |
+| `KORTOPIA_OIDC_MAIN_GROUPSCLAIM` | the scope | Where in the provider's answer the groups are |
+| `KORTOPIA_GROUP_DAYS` | `30` | With a users' group: how many days somebody stays signed in when the provider says nothing about them, because the app isn't used or the provider can't be reached |
 | `KORTOPIA_VERSION` | `latest` | Only for the compose files: which image to use |
 | `KORTOPIA_PORT` | `8080` | Only for `docker-compose.yml`: the port on this machine |
 | `JDK_JAVA_OPTIONS` | see the `Dockerfile` | Java's own settings, such as `-Xmx256m`. Setting it replaces them all |
@@ -116,6 +121,44 @@ For more providers, add variables with another word than `MAIN`. At the provider
 **Exchange rates** are the only thing the server fetches from the internet by itself, apart from signing in with a provider. It asks `www.ecb.europa.eu` for one public file, and sends nothing about
 the server, its users or their cards. If it doesn't work, everything else goes on, the last rates stay, and the log says so. What was fetched is still given to the app when it is turned off.
 In Coolify, add `KORTOPIA_EXCHANGE_RATES` with `false` to the environment variables; a service made from an older compose file needs the line from [docker-compose.coolify.yml](docker-compose.coolify.yml) too.
+
+### Groups and the backoffice
+
+The backoffice is a small website on the server, at `https://<your server>/backoffice`, that shows how the server is doing. One signs in to it with a provider, never with a password.
+The provider's groups decide who may do that, and who may use the app. With [Pocket ID](https://pocket-id.org) 3.1 or newer:
+
+1. **Administration > Groups**: make two groups, such as `kortopia-users` and `kortopia-admins`, and put people in them. Somebody can be in both. It is the **name** that counts, not the friendly name, and
+   capital letters matter.
+2. **Administration > Clients > the server's client > Access**: choose **Selected groups** and tick **both** groups. With "All users", Pocket ID leaves `client_groups` empty, and then nobody gets in.
+   The client's callback address stays as it is; the backoffice uses the same one.
+3. On the server, first only the administrators' group. Nothing changes for the app yet:
+
+   ```sh
+   KORTOPIA_OIDC_MAIN_ADMINSGROUP=kortopia-admins
+   KORTOPIA_OIDC_MAIN_GROUPSSCOPE=client_groups
+   ```
+4. Open `/backoffice` and sign in. Pocket ID asks once whether the server may see your groups: leave it ticked. If you get in, the groups arrive as they should.
+5. Then the users' group, `KORTOPIA_OIDC_MAIN_USERSGROUP=kortopia-users`. From now on it decides who may use the app. `KORTOPIA_SIGN_UP` must be `false`, or the server won't start.
+   The next time somebody signs in from the app, Pocket ID also asks about **offline access**. Leave it ticked: it is what lets them stay signed in.
+   Whoever is signed in already signs in once more, at the latest 30 days after they last did so with the provider. It is the same user, and the phone keeps what it has.
+
+What then happens:
+
+- Somebody new in the users' group gets a user the first time they sign in. Whoever signs in with the provider already keeps their user and portfolio. An administrator without the users' group can't use the app.
+- **Somebody with only a password isn't known by the provider**, so the group doesn't count for them. If they come with the provider and have the same name or email as a user here, they get `no_user` rather than a second, empty
+  user. They sign in with the password and add the provider in the app (`POST /api/v1/me/identities`), or an administrator writes their email from the provider on the user.
+- **Whoever uses the app stays signed in.** While it is in use, the server asks the provider about once an hour whether they still may. Whoever doesn't use it for 30 days signs in again. The time is set at the provider, in Pocket ID as
+  *Refresh token inactivity timeout* on the client, and here with `KORTOPIA_GROUP_DAYS`. The shorter one counts, so change both.
+- **Taken out of the users' group, or turned off at the provider**: out of the app about an hour later, when it is used. If the provider can't be reached, it goes on for up to 30 days after its last answer. To do it at once, turn their user off
+  (`PATCH /api/v1/admin/users/<id>` with `{"disabled": true}`). Do both: somebody who is still in the group, and changes both name and email there, is a new person to the server.
+  Their portfolio is never deleted.
+- **An account that was made again at the provider** is another person to the server, and gets `no_user`. Write the email on the user (`PATCH /api/v1/admin/users/<id>` with `{"email": "..."}`), and
+  call `DELETE /api/v1/admin/users/<id>/identities`. The next time they sign in, they have their portfolio again. An administrator signs in with the password and adds the provider instead.
+- **Taken out of the administrators' group**: out of the backoffice within 8 hours.
+- Somebody the provider knows can't sign in with a password instead. An administrator with a password can: that is the way in when the provider is away.
+- The tokens that the server asks with are in the database, but can only be read with a key that is on the phone.
+- **Another provider** has to know the scope `offline_access`, and say so. Otherwise everybody signs in again every 30 days (`KORTOPIA_GROUP_DAYS`), and it can take as long before somebody is out.
+- **To go back**, empty the settings again. The backoffice is gone, and the app works as before.
 
 Tags of the image: `latest` is the newest on `main`, `sha-<12 characters>` is one exact version and never moves, and `1.2.3` is a release.
 

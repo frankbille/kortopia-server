@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import java.net.URI
 import java.time.Duration
 
 data class SignIn(val login: String, val password: String, val device: String)
@@ -31,10 +32,12 @@ data class SessionAnswer(val key: String, val expiresAt: Long, val user: Me)
 class SignInApi(
     private val users: Users,
     private val sessions: Sessions,
+    private val refreshes: Refreshes,
     private val passwords: Passwords,
     private val attempts: Attempts,
     private val providers: Providers,
     private val settings: Settings,
+    private val cookies: BackofficeCookies,
 ) {
     @PostMapping("/sign-in")
     fun signIn(@RequestBody body: SignIn, request: HttpServletRequest): SessionAnswer {
@@ -59,15 +62,15 @@ class SignInApi(
     }
 
     @PostMapping("/renew")
-    fun renew(@AuthenticationPrincipal me: SignedIn): SessionAnswer {
-        val key = sessions.renew(me.sessionId)
+    fun renew(@AuthenticationPrincipal me: SignedIn, request: HttpServletRequest): SessionAnswer {
+        val key = sessions.renew(me, request.key()!!)
         return SessionAnswer(key.key, key.expiresAt, users.me(me))
     }
 
     @PostMapping("/sign-out")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun signOut(@AuthenticationPrincipal me: SignedIn) {
-        sessions.end(me.userId, me.sessionId)
+    fun signOut(@AuthenticationPrincipal me: SignedIn, request: HttpServletRequest) {
+        refreshes.leaving(me, request.key()!!) { sessions.end(me.userId, me.sessionId) }
     }
 
     @GetMapping("/oidc/{provider}/start")
@@ -82,26 +85,45 @@ class SignInApi(
     @GetMapping("/oidc/{provider}/callback")
     fun callback(
         @PathVariable provider: String, @RequestParam state: String?, @RequestParam code: String?, @RequestParam error: String?, @RequestParam iss: String?,
-        @CookieValue(COOKIE) browser: String?,
+        @CookieValue(COOKIE) browser: String?, request: HttpServletRequest,
     ): ResponseEntity<Unit> {
-        val app = providers.callback(provider, state, code, error, iss, browser)
-        return ResponseEntity.status(HttpStatus.FOUND).location(app).header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO)).build()
+        val backoffice = cookies.signIn.read(request)
+        val back = try {
+            providers.callback(provider, state, code, error, iss, browser, backoffice)
+        } catch (error: ApiException) {
+            // Somebody who can only have come from the backoffice gets its page, and not an answer for programs.
+            if (error.status != HttpStatus.BAD_REQUEST || backoffice == null || browser != null) throw error
+            Back.NotToBackoffice(SignInProblem.AGAIN)
+        }
+        val answer = ResponseEntity.status(HttpStatus.FOUND)
+        // Nowhere else than to the app's address in the settings, or to these two pages of our own.
+        return when (back) {
+            is Back.ToApp -> answer.location(back.url).header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
+            is Back.ToBackoffice -> answer.location(URI(BACKOFFICE)).header(HttpHeaders.SET_COOKIE, cookies.signIn.clear(), cookies.session.write(back.key, BackofficeSessions.LASTS))
+            is Back.NotToBackoffice -> answer.location(signInPage(back.problem)).header(HttpHeaders.SET_COOKIE, cookies.signIn.clear())
+        }.build()
     }
 
     @PostMapping("/oidc/finish")
     fun finish(@RequestBody body: ProviderCodeSignIn, request: HttpServletRequest): SessionAnswer {
         checkDevice(body.device)
         attempts.begin(Attempts.provider(request.address()))
-        return begin(providers.userOf(providers.finish(body.code, body.verifier), users), body.device)
+        val person = providers.finish(body.code, body.verifier)
+        try {
+            return begin(providers.userOf(person, users), body.device, person)
+        } catch (refused: Exception) {
+            person.refresh?.let { refreshes.giveBack(person.provider, it) }
+            throw refused
+        }
     }
 
-    private fun begin(user: User, device: String): SessionAnswer {
-        val key = sessions.begin(user, device) ?: throw wrong()
+    private fun begin(user: User, device: String, person: Person? = null): SessionAnswer {
+        val key = sessions.begin(user, device, person) ?: throw wrong()
         return SessionAnswer(key.key, key.expiresAt, users.me(user))
     }
 
     private fun cookie(value: String, age: Duration): String = ResponseCookie.from(COOKIE, value).path("/api/v1/auth/oidc").httpOnly(true)
-        .secure(settings.publicUrl.startsWith("https:")).sameSite("Lax").maxAge(age).build().toString() // Lax: the provider's page sends the browser back here
+        .secure(settings.isHttps).sameSite("Lax").maxAge(age).build().toString() // Lax: the provider's page sends the browser back here
 
     private fun checkDevice(device: String) {
         if (device.isBlank() || device.length > 100) throw invalid("The device needs a name of at most 100 characters")

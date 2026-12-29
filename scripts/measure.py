@@ -7,7 +7,7 @@ With more than 365 days, only the cards of the portfolio have prices further bac
 (kortopia-measure-<database>...), and removes them with their data afterwards. Nothing in the data is real. Don't run two at once for
 numbers to keep: they disturb each other.
 """
-import concurrent.futures, gzip, json, os, random, re, secrets, subprocess, sys, time, urllib.request, uuid
+import base64, concurrent.futures, gzip, hashlib, json, os, random, re, secrets, subprocess, sys, time, urllib.request, uuid
 
 KIND, IMAGE = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "ghcr.io/frankbille/kortopia-server:latest"
 APP, DB, NET, VOLUME = (f"kortopia-measure-{KIND}{part}" for part in ("", "-db", "-net", "-data"))
@@ -49,6 +49,9 @@ def report(what, seconds, size=None, note=""):
 
 def start():
     settings = ["-e", "KORTOPIA_ADMIN_USERNAME=keeper", "-e", "KORTOPIA_ADMIN_PASSWORD=" + PASSWORD, "-e", "KORTOPIA_EXCHANGE_RATES=false"]
+    # The backoffice, with a provider that isn't there: it is only asked when somebody signs in.
+    for name, value in {"PUBLIC_URL": f"http://localhost:{PORT}", "OIDC_MAIN_ISSUER": "http://localhost:1", "OIDC_MAIN_CLIENTID": "measure", "OIDC_MAIN_ADMINSGROUP": "admins"}.items():
+        settings += ["-e", f"KORTOPIA_{name}={value}"]
     if KIND == "postgres":
         settings += ["-e", f"KORTOPIA_DB_URL=jdbc:postgresql://{DB}:5432/kortopia", "-e", "KORTOPIA_DB_USER=kortopia", "-e", "KORTOPIA_DB_PASSWORD=" + DB_PASSWORD]
     begin = time.perf_counter()
@@ -155,6 +158,26 @@ def wait_values(key, cursor="", there=bool):
         time.sleep(0.02)
 
 
+def open_backoffice():
+    """The key of a session that is put straight into the database. Only while the server is stopped."""
+    key = "kpb_" + secrets.token_urlsafe(32)
+    hashed = base64.urlsafe_b64encode(hashlib.sha256(key.encode()).digest()).decode().rstrip("=")
+    row = f"INSERT INTO backoffice_session VALUES ('measure', '{hashed}', 'main', 'http://localhost:1', 'nobody', 'admins', 'measure', 0, {(TODAY + 9) * 86400_000})"
+    if KIND == "postgres": sh("docker", "exec", DB, "psql", "-q", "-U", "kortopia", "-c", row)
+    else: sqlite("c.execute(sys.argv[1]); c.commit()", row)
+    return key
+
+
+def page(path, key):
+    """Seconds, and bytes on the wire."""
+    request = urllib.request.Request(f"http://localhost:{PORT}{path}", headers={"Accept-Encoding": "gzip", "Cookie": "kortopia-backoffice=" + key})
+    begin = time.perf_counter()
+    with urllib.request.urlopen(request, timeout=300) as answer:
+        size = len(answer.read())
+        assert answer.url.endswith(path), f"{path} asks to sign in"
+    return time.perf_counter() - begin, size
+
+
 def noon(days_ago): return (TODAY - days_ago) * 86400_000 + 36000_000
 
 
@@ -233,7 +256,11 @@ try:
     report("A copy added a year ago: until the days are right", seconds, note=f"{len(days):,} days changed")
     used = memory(APP)
     sh("docker", "stop", APP), sh("docker", "rm", APP)
+    backoffice = open_backoffice()
     report("Start with all this in the database", start())
+    for what, path in {"overview": "/backoffice"}.items(): # and each page that is added
+        first, times = page(path, backoffice), sorted(page(path, backoffice) for _ in range(30))
+        report(f"Backoffice: {what} (median of 30)", *times[15], f"{first[0] * 1000:.0f} ms the first time")
     print(f"\nMemory of the server: {empty} after the start, {used} after all of the above." + (f" PostgreSQL: {memory(DB)}." if KIND == "postgres" else ""))
 finally:
     clean()

@@ -12,7 +12,7 @@ data class ValueDay(
 )
 
 /** Cardmarket makes its prices at night and dates them in this zone, so a day of a portfolio has to begin and end there too. */
-private val ZONE = ZoneId.of("Europe/Berlin")
+val ZONE: ZoneId = ZoneId.of("Europe/Berlin")
 
 fun dayOf(time: Long): Long = Instant.ofEpochMilli(time).atZone(ZONE).toLocalDate().toEpochDay()
 

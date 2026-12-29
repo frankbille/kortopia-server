@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Below a long list: th:replace="~{backoffice/pager :: pager(${paging})}", where paging is a Paging. */-->
+<nav th:fragment="pager(paging)" class="pager" aria-label="Pages of the list" th:if="${paging.pages > 1}">
+  <a class="button" rel="prev" th:if="${paging.previous != null}" th:href="${paging.previous}">Previous</a>
+  <p th:text="'Page ' + ${format.number(paging.page)} + ' of ' + ${format.number(paging.pages)} + ' · ' + ${format.number(paging.total)} + ' in total'">Page 1 of 2</p>
+  <a class="button" rel="next" th:if="${paging.next != null}" th:href="${paging.next}">Next</a>
+</nav>
+</body>
+</html>

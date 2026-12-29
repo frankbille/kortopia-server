@@ -87,6 +87,8 @@ class Attempts(private val clock: Clock) {
 
         fun signUp(address: String) = Limit("sign-up from $address", 10, Duration.ofHours(1))
         fun provider(address: String) = Limit("provider from $address", 60, Duration.ofMinutes(15))
+        /** Not together with the app's, which another site can use up by sending the browser there. */
+        fun backoffice(address: String) = Limit("backoffice from $address", 60, Duration.ofMinutes(15))
         fun password(user: String) = Limit("password of $user", 10, Duration.ofMinutes(15))
     }
 }

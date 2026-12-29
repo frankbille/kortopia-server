@@ -127,14 +127,14 @@ class SetsAndCards(
     private val clock: Clock,
 ) {
     fun deliverSets(request: HttpServletRequest, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
-        request, "cards", strict, allowRemovals,
+        request, "sets", "cards", strict, allowRemovals,
         id = { line -> line.text("id")?.takeIf(::isId) },
         parse = { line -> set(line.into(SetLine::class.java)).let { it.id to it } },
         apply = ::writeSets,
     )
 
     fun deliverCards(request: HttpServletRequest, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
-        request, "cards", strict, allowRemovals,
+        request, "cards", "cards", strict, allowRemovals,
         id = { line -> line.text("id")?.takeIf(::isId) },
         parse = { line -> card(line.into(CardLine::class.java)).let { it.id to it } },
         apply = ::writeCards,

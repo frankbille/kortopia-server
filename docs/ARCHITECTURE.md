@@ -6,6 +6,7 @@ Kotlin, Spring Boot and plain SQL. One program, one database (PostgreSQL, or SQL
 kortopia-sync (another repo) --- sync key ---> /ingest   \
                                                            >  database + pictures
 the app ---------------- a person's key ---> everything else /
+a browser --------------- a cookie --------> /backoffice
 the European Central Bank <--- once a day --- exchange rates
 ```
 
@@ -15,6 +16,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
 | `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
 | `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
+| `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `users` |
 | `rates` | Exchange rates: `RateFetcher` gets them, `judge` says which to believe, `RatesApi` gives them out |
 | `db` | The connection, and `Feeds`: how changes get their numbers |
 | `web` | Errors, limits on size, the log of requests, caching |
@@ -59,6 +61,15 @@ itself needs to search by has a column. The order of fields in the text must sta
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
 
+## Backoffice pages
+
+Pages are made on the server with Thymeleaf (`templates/backoffice`), without JavaScript, with one style sheet of our own. How to add one, and how to test it, is written at `Backoffice` in the tests.
+
+- **A page never loads everything into memory, or holds up the app.** The database counts, and long lists are shown a page at a time (`Paging` and `pager.html`). Reading has no transaction.
+- **`price_point` is never gone through.** Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
+- `last_delivery` says when each kind was last saved, also when nothing in it was new. `Deliveries` writes it.
+- What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
+
 ## Exchange rates
 
 `exchange_rate` has a row for each day, with the rates as the app gets them. Why it is like this is in [DECISIONS.md](DECISIONS.md#exchange-rates).
@@ -90,6 +101,11 @@ itself needs to search by has a column. The order of fields in the text must sta
 - What lasts needs the password again: a new password, a new way to sign in, deleting the user.
 - The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.
 - Providers: the steps, and what protects each of them, are described at `Providers`.
+- Groups: `Providers.judge` says what they mean, and `Membership` how long that lasts. Every request with a person's key asks `Membership.condition`.
+- **`Refreshes` asks the provider again while the app is in use**, beside the request. A refresh token is good for one use, so `take` lets one ask at a time, and the next token is saved before the answer is believed. Nothing is held while the provider
+  is asked: no transaction and no connection. `SealedTokens` says how the token is locked. When a session gets another key, `next_token_key` has to follow `next_hash` in every statement.
+- **The backoffice has rules of its own in `Security.kt`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
+  being written for it. What changes something is a `POST` from a form with `th:action`, which gets the token by itself; a `GET` never changes anything.
 
 ## Development
 
@@ -127,5 +143,7 @@ the next one starts, so they can't overtake each other, and an old run that is s
 - A migration that has been released is never edited. Add a new one, with SQL for both databases.
 - **Two pull requests that are open at the same time need different numbers for their migrations**, and may be merged in any order. So Flyway also runs one with a lower number than the last (`out-of-order`), and a migration
   may only need those that are on `main` already.
+  But an image that has the higher number and not the lower one then doesn't start on that database (`Detected applied migration not resolved locally`), so going back is harder. If it can still be changed, give the one that comes last the highest number.
+  That is why there is no number 3.
 - Kotlin's version follows Spring Boot's.
 - Spring Boot's own user with a password in the log is turned off in `Application`. Keep it so.

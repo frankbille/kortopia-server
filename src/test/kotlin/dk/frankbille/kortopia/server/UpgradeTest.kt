@@ -9,6 +9,7 @@ import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
 import dk.frankbille.kortopia.server.rates.FakeBank
 import dk.frankbille.kortopia.server.rates.RateFetcher
+import dk.frankbille.kortopia.server.users.Keys
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
 import org.flywaydb.core.Flyway
@@ -79,6 +80,32 @@ class UpgradeTest {
     }
 
     @Test
+    fun `somebody who signs in with a provider stays signed in, also when a group begins to decide`() {
+        val key = Keys.new(Keys.SESSION)
+        val now = TestClock.START.toEpochMilli()
+        fun fill(created: Long): (DataSource) -> Unit = { database ->
+            Flyway.configure().dataSource(database).target("2").load().migrate()
+            val jdbc = JdbcTemplate(database)
+            for (name in listOf(Server.ADMIN, "mira")) {
+                jdbc.update("INSERT INTO app_user VALUES (?, ?, ?, NULL, NULL, ?, NULL, ?, ?, 0, 0)", "id-$name", name, name, false, name == Server.ADMIN, false)
+            }
+            jdbc.update("INSERT INTO identity VALUES ('i', 'id-mira', 'http://localhost:1', 'person-1', 'home', NULL, ?)", created)
+            jdbc.update("INSERT INTO session VALUES ('s', 'id-mira', ?, NULL, 'iPhone', ?, ?, ?)", Keys.hash(key), created, created, now + 86_400_000L * 150)
+            jdbc.update("INSERT INTO oidc_attempt (state_hash, provider, nonce, verifier, browser_hash, app_challenge, app_state, expires_at) VALUES ('a', 'home', 'n', 'v', 'b', 'c', 's', ?)", now + 1000)
+        }
+        val provider = arrayOf("--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=http://localhost:1", "--kortopia.oidc.home.client-id=x")
+        val groups = provider + arrayOf("--kortopia.oidc.home.users-group=users", "--kortopia.oidc.home.admins-group=admins")
+        val day = 86_400_000L
+        for ((settings, created, status) in listOf(Triple(provider, now - 100 * day, 200), Triple(groups, now - 2 * day, 200), Triple(groups, now - 100 * day, 401))) {
+            Server(*settings, prepare = fill(created)).use {
+                val me = Client(it, key).get("/me")
+                assertThat(me.status).isEqualTo(status)
+                if (status == 200) assertThat(me["id"].asString()).isEqualTo("id-mira")
+            }
+        }
+    }
+
+    @Test
     fun `a database from the version before gets exchange rates, and nothing else changes`(): Unit = FakeBank().use { bank ->
         lateinit var before: Map<String, List<String>>
         val server = Server(
@@ -103,11 +130,53 @@ class UpgradeTest {
         }
     }
 
-    /** Every table that was there before. */
+    /** Numbers 1, 2 and 4 are what the server that is in use has. There is no number 3. */
+    @Test
+    fun `a database that has the exchange rates already gets the groups, and nothing else changes`() {
+        val key = Keys.new(Keys.SESSION)
+        val now = TestClock.START.toEpochMilli()
+        lateinit var before: Map<String, List<String>>
+        val server = Server(
+            "--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=http://localhost:1", "--kortopia.oidc.home.client-id=x",
+            "--kortopia.oidc.home.admins-group=admins",
+            prepare = { database ->
+                fillVersionTwo(database)
+                Flyway.configure().dataSource(database).target("4").load().migrate()
+                val jdbc = JdbcTemplate(database)
+                assertThat(migrations(jdbc)).containsExactly("1", "2", "4")
+                jdbc.update("INSERT INTO exchange_rate VALUES (?, ?)", newest, """{"DKK":8,"EUR":1,"USD":1.25}""")
+                jdbc.update("INSERT INTO identity VALUES ('i', 'id-anna', 'http://localhost:1', 'person-1', 'home', NULL, ?)", now)
+                jdbc.update("INSERT INTO session VALUES ('s', 'id-anna', ?, NULL, 'iPhone', ?, ?, ?)", Keys.hash(key), now, now, now + 86_400_000L)
+                before = everything(jdbc)
+            },
+        )
+        server.use {
+            server.settled()
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5")
+            assertThat(everything(server.db.jdbc)).isEqualTo(before)
+            assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
+            assertThat(server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java)).containsExactly(now)
+
+            val anna = Client(server, key)
+            assertThat(anna.get("/me")["id"].asString()).isEqualTo("id-anna")
+            assertThat(anna.get("/rates")["day"].asString()).isEqualTo("2030-06-14")
+            assertThat(values(anna)).containsExactly(tuple(day(0), 1340L, 2, 0, null, null))
+            val phone = Phone(anna)
+            phone.sync()
+            assertThat(phone.copies.keys).containsExactlyInAnyOrder(FIRST, SECOND)
+            assertThat(phone.sync(add(card = moss(1)))).isEmpty()
+        }
+    }
+
+    /** In the order they were run. */
+    private fun migrations(jdbc: JdbcTemplate) =
+        jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success = ? ORDER BY installed_rank", String::class.java, true)
+
+    /** Every table that was there in version 2 or 4, without the columns that number 5 adds. */
     private fun everything(jdbc: JdbcTemplate) = listOf(
         "server_state", "feed", "card_set", "card", "card_image", "price_series", "price_point", "price_source", "app_user", "session", "identity",
         "oidc_attempt", "sync_key", "portfolio_copy", "portfolio_change", "portfolio_value", "portfolio_value_work", "portfolio_copy_past",
-    ).associateWith { table -> jdbc.queryForList("SELECT * FROM $table").map { it.toString() }.sorted() }
+    ).associateWith { table -> jdbc.queryForList("SELECT * FROM $table").map { row -> (row - ADDED).toString() }.sorted() }
 
     /** As the version before leaves it, with the value of a day worked out already. */
     private fun fillVersionTwo(database: DataSource) {
@@ -192,6 +261,9 @@ class UpgradeTest {
     }
 
     private companion object {
+        val ADDED = setOf(
+            "confirmed_at", "refreshes", "backoffice", "in_users_group", "refresh_token", "identity_id", "token_provider", "token_key", "next_token_key", "ask_at",
+        )
         const val FIRST = "00000000-0000-4000-8000-000000000001"
         const val SECOND = "00000000-0000-4000-8000-000000000002"
     }

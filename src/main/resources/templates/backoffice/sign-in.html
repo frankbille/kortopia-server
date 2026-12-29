@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Sign in', ~{::main})}">
+<body>
+<main class="small">
+  <h1>Kortopia backoffice</h1>
+  <p class="notice" role="alert" th:if="${problem != null}" th:text="${problem}">What went wrong</p>
+  <p>For the administrators of this server.</p>
+  <p th:each="provider : ${providers}"><a class="button" th:href="${provider.address}" th:text="'Sign in with ' + ${provider.name}">Sign in</a></p>
+</main>
+</body>
+</html>

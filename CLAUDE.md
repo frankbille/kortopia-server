@@ -96,4 +96,5 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 
 ## Text
 
-Everything is in plain and short English. The server has no texts for users: the app shows its own, in English and Danish, chosen by the `code` of an answer.
+Everything is in plain and short English. The server has no texts for users of the app: it shows its own, in English and Danish, chosen by the `code` of an answer.
+The backoffice is the exception. Its pages are for administrators and have their text here, in English only.

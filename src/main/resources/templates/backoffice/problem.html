@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Kortopia</title>
+  <link rel="stylesheet" th:href="${style}">
+</head>
+<body>
+<main class="small">
+  <h1>That didn't work</h1>
+  <p th:text="${detail} + '.'">What went wrong</p>
+  <p><a class="button" href="/backoffice">To the overview</a></p>
+</main>
+</body>
+</html>

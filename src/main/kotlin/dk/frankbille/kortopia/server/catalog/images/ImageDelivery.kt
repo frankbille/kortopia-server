@@ -124,7 +124,7 @@ internal class ImageDeliveries(
         /* Files that may be left without a row: the ones written now, if nothing is saved, and the ones that were replaced. */
         val unsure = HashSet<String>()
         try {
-            return deliveries.save("cards", strict, 0) { change, tally ->
+            return deliveries.save("images", "cards", strict, 0) { change, tally ->
                 val before = prepared.tally
                 tally.lines = before.lines
                 write(prepared, change, tally, unsure)

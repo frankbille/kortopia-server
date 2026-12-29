@@ -49,6 +49,23 @@ class SettingsTest {
     }
 
     @Test
+    fun `groups need names that can work`() {
+        fun with(vararg providers: Settings.Provider) =
+            problems(Settings(publicUrl = "https://cards.example.org", oidc = providers.withIndex().associate { "p${it.index}" to it.value }))
+        val provider = Settings.Provider("Home", "https://id.example.org", "app", "", usersGroup = "users", adminsGroup = "admins")
+        assertThat(with(provider)).isEmpty()
+        assertThat(provider.scopeOfGroups to provider.claimOfGroups).isEqualTo("groups" to "groups")
+        assertThat(provider.copy(groupsScope = "client_groups").claimOfGroups).isEqualTo("client_groups")
+        assertThat(with(provider.copy(groupsScope = "two scopes"))).hasSize(1)
+        assertThat(with(provider.copy(groupsScope = "openid"))).describedAs("the claim has to have a name").hasSize(1)
+        assertThat(with(provider.copy(groupsScope = "openid", groupsClaim = "roles"))).isEmpty()
+        assertThat(with(provider, provider.copy(clientId = "another", usersGroup = ""))).describedAs("a way around the group").hasSize(1)
+        assertThat(with(provider, provider.copy(clientId = "another", adminsGroup = "others"))).hasSize(1)
+        assertThat(problems(Settings(publicUrl = "https://cards.example.org", signUp = true, oidc = mapOf("home" to provider)))).describedAs("another way around it").hasSize(1)
+        assertThat(problems(Settings(groupDays = 0))).hasSize(1)
+    }
+
+    @Test
     fun `exchange rates are fetched unless turned off, and from an https address`() {
         assertThat(Settings().exchangeRates).isTrue()
         for (url in listOf("", "https://rates.example.org/daily.xml", "http://localhost:8000/daily.xml", "http://127.0.0.1:8000/daily.xml")) {

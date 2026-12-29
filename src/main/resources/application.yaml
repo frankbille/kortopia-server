@@ -16,6 +16,9 @@ spring:
     file-size-threshold: 0
   web.resources.add-mappings: false
   mvc.problemdetails.enabled: false
+  thymeleaf:
+    check-template-location: false
+    servlet.produce-partial-output-while-processing: false # a page that fails halfway becomes a page that says so
 
 server:
   port: 8080
@@ -25,7 +28,7 @@ server:
   compression:
     enabled: true
     min-response-size: 1KB
-    mime-types: application/json,application/x-ndjson,application/problem+json
+    mime-types: application/json,application/x-ndjson,application/problem+json,text/html,text/css
   tomcat:
     max-part-count: 210
     max-http-form-post-size: 64KB

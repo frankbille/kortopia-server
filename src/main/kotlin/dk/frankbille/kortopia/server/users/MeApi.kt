@@ -32,6 +32,7 @@ fun Users.me(who: SignedIn): Me = me(byId(who.userId) ?: throw ApiException(Http
 class MeApi(
     private val users: Users,
     private val sessions: Sessions,
+    private val refreshes: Refreshes,
     private val passwords: Passwords,
     private val attempts: Attempts,
     private val providers: Providers,
@@ -55,15 +56,23 @@ class MeApi(
 
     @DeleteMapping("/sessions/{session}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun end(@PathVariable session: String, @AuthenticationPrincipal me: SignedIn) {
-        if (!sessions.end(me.userId, session)) throw notFound("There is no such session")
+    fun end(@PathVariable session: String, @AuthenticationPrincipal me: SignedIn, request: HttpServletRequest) {
+        val ended = if (session == me.sessionId) refreshes.leaving(me, request.key()!!) { sessions.end(me.userId, session) } else sessions.end(me.userId, session)
+        if (!ended) throw notFound("There is no such session")
     }
 
     @PostMapping("/identities")
     fun addIdentity(@RequestBody body: NewIdentity, @AuthenticationPrincipal me: SignedIn, request: HttpServletRequest): Me {
         attempts.begin(Attempts.provider(request.address()))
         confirm(me, body.password) // a new way in outlives this session
-        providers.link(me.userId, providers.finish(body.code, body.verifier))
+        val person = providers.finish(body.code, body.verifier)
+        var kept = false
+        try {
+            providers.link(me.userId, person)
+            kept = sessions.addToken(me, request.key()!!, person)
+        } finally {
+            if (!kept) person.refresh?.let { refreshes.giveBack(person.provider, it) }
+        }
         return users.me(me)
     }
 
@@ -75,8 +84,9 @@ class MeApi(
 
     @PostMapping("/delete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun delete(@RequestBody body: DeleteMe, @AuthenticationPrincipal me: SignedIn) {
-        users.delete(confirm(me, body.password).id)
+    fun delete(@RequestBody body: DeleteMe, @AuthenticationPrincipal me: SignedIn, request: HttpServletRequest) {
+        val user = confirm(me, body.password)
+        refreshes.leaving(me, request.key()!!) { users.delete(user.id) }
     }
 
     /** A phone that was left unlocked must not be enough for what can't be undone, or gives somebody a way in for good. */

@@ -58,6 +58,10 @@ info = call("GET", "/server")[0]
 step(f"the server is up, version {info['version']}")
 
 call("GET", "/me", status=401)
+try: closed = urllib.request.urlopen(BASE + "/backoffice", timeout=30).geturl()
+except urllib.error.HTTPError as error: closed = error.code
+assert closed == 401 or str(closed).endswith("/backoffice/sign-in"), closed
+step("the backoffice is closed" if closed == 401 else "the backoffice asks to sign in")
 call("POST", "/auth/sign-in", {"login": os.environ["KORTOPIA_ADMIN_USERNAME"], "password": "a wrong password", "device": "smoke"}, status=401)
 admin = sign_in(os.environ["KORTOPIA_ADMIN_USERNAME"], os.environ["KORTOPIA_ADMIN_PASSWORD"], "smoke")
 name, password = "smoke-" + uuid.uuid4().hex[:8], uuid.uuid4().hex

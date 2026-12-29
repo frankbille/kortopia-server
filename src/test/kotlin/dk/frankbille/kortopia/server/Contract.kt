@@ -51,6 +51,11 @@ object Contract {
         val (template, item) = strict.get("paths").properties().filter { (template, _) -> matches(template, path) }
             .minByOrNull { (template, _) -> template.count { it == '{' } } ?: error("$path isn't in the contract")
         val operation = item.get(method.lowercase()) ?: error("$method $template isn't in the contract")
+        if (status == 503 && operation.get("responses").get("503") == null) {
+            // Can be the answer to anything, so it is said once, at the top of the contract.
+            check(contentType?.substringBefore(';') == "application/problem+json" && json.readTree(body).get("code")?.asString() == "unavailable") { "$method $template answers 503: ${String(body)}" }
+            return validate("$method $template 503", json.createObjectNode().put("\$ref", "#/components/schemas/Problem"), String(body))
+        }
         val response = resolve(operation.get("responses").get("$status") ?: error("$method $template doesn't say that it can answer $status: ${String(body.copyOf(minOf(body.size, 500)))}"))
         val content = response.get("content")
         if (content == null) {

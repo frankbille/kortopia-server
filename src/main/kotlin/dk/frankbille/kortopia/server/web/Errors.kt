@@ -3,6 +3,7 @@ package dk.frankbille.kortopia.server.web
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.slf4j.LoggerFactory
+import org.springframework.core.annotation.Order
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -39,6 +40,7 @@ fun HttpServletResponse.problem(json: ObjectMapper, status: HttpStatus, code: St
 }
 
 @RestControllerAdvice
+@Order // after the one for the backoffice
 class Errors : ResponseEntityExceptionHandler() {
     @ExceptionHandler(ApiException::class)
     fun api(error: ApiException): ResponseEntity<Any> {
