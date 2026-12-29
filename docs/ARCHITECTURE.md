@@ -100,15 +100,15 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
 - **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, and compares all of it with the cards each time the server starts.
   To change what is in it, change `CardIndexService.indexCard`: the next start does the rest, without a migration. Nothing the app gets comes from it.
-- Addresses are made in `To`, because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
+- Addresses are made in `PageAddresses` (`to` on the pages), because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
 - **What the pages about prices ask is in `PriceTotals`** (the days, and which of them stand out) **and `PriceChanges`** (single cards). Two sources or currencies are never added together: a page shows one `Origin` at a time.
 - **Charts are SVG in the page**, drawn by `Chart` and shown with `chart.html`. The picture is stretched to the width, and the amounts and days are ordinary text beside it. The browser is told to use no style from the page itself, so what lines look like is in
   `style.css`, where they differ in more than colour. Days are joined only when they follow each other. Whoever uses a chart shows the numbers as text too.
 - In Thymeleaf, `th:replace` goes before `th:if` on the same tag. Put the condition on a `th:block` around it.
 - **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `SecurityConfiguration` for all of `/backoffice` is what guards them.
-- **What the pages about users ask is in `People`.** `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
-- **A page changes something only through the service that the API uses too**, and then sends the browser on (`Said`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
-  Something new to do is a function there that begins with `check` and `remember`, and a name in `Deed`.
+- **What the pages about users show is put together in `UserPageService`** (`backoffice.user`). It counts portfolios through `portfolio.copy` and `portfolio.change`, which only read. `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
+- **A page changes something only through the service that the API uses too**, and then sends the browser on (`Notice`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
+  The service calls `requireAdministrator` first and `recordAction` when it is done, and something new has a name in `AdministratorActionType`.
 - **`DeliveryRecordService` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
 - A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
 

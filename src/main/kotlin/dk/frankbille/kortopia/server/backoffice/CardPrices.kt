@@ -33,7 +33,7 @@ class CardChart(val version: String, val origin: Origin, val chart: Chart?, val 
                     version, Origin(source, currency),
                     Chart.lines(
                         "The price of $version in $currency from ${Format.day(first)} to ${Format.day(last)}", first, last,
-                        listOf(Triple("Usual price", "main", of { it.market }), Triple("Lowest offer", "other", of { it.low })), emptyList(), Format::scale,
+                        listOf(ChartSeries("Usual price", "main", of { it.market }), ChartSeries("Lowest offer", "other", of { it.low })), emptyList(), Format::scale,
                     ),
                     all.asReversed(), main.maxByOrNull { it.market ?: it.low!! }, main.minByOrNull { it.market ?: it.low!! },
                     ((there.ifEmpty { all }.first().day)..(newest[Origin(source, currency)] ?: last)).filter { it !in days },

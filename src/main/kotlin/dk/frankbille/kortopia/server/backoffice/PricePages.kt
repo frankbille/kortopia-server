@@ -44,7 +44,7 @@ data class DayRow(val day: PriceDay, val came: Long?)
 
 /** Prices: what came, what it adds up to, what changed the most, and what looks wrong. Whatever costs time to count is ready in `price_day`, see `PriceDayService`. */
 @Controller
-@RequestMapping(To.PRICES)
+@RequestMapping(PageAddresses.PRICES)
 class PricePages(private val totals: PriceTotals, private val changes: PriceChanges, private val catalog: Catalog, private val clock: Clock) {
     @ModelAttribute("left")
     fun left() = totals.left()
@@ -75,7 +75,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
     @GetMapping
     fun overview(@RequestParam from: String?, @RequestParam language: String?, @RequestParam period: String?, model: Model): String {
         val reach = Reach.of(period)
-        val asked = Asked(from, language) { _, origin, tongue -> To.prices("", origin, tongue, "period" to reach.key) }
+        val asked = Asked(from, language) { _, origin, tongue -> PageAddresses.prices("", origin, tongue, QueryParameter("period", reach.key)) }
         asked.addTo(model)
         val newest = totals.origins().flatMap { origin ->
             val day = totals.of(origin).newest ?: return@flatMap emptyList()
@@ -85,7 +85,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         }
         model.addAttribute("newest", newest)
         model.addAttribute("faults", newest.maxOfOrNull { it.day }?.let { changes.countJumps(null, it) } ?: 0)
-        model.addAttribute("reaches", Reach.choices(reach) { To.prices("", asked.origin?.key, asked.language, "period" to it.key) })
+        model.addAttribute("reaches", Reach.choices(reach) { PageAddresses.prices("", asked.origin?.key, asked.language, QueryParameter("period", it.key)) })
         asked.days?.let { value(it, reach, model) }
         model.addAttribute("priceless", priceless())
         return "backoffice/prices"
@@ -104,7 +104,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         val which = if (all.language == null) "all cards" else "all ${Format.language(all.language)} cards"
         val title = "from ${Format.day(first)} to ${Format.day(until)}"
         val values = whole.associate { it.day to it.totals.value }
-        model.addAttribute("valueChart", Chart.lines("What $which cost $title", first, until, listOf(Triple("Value", "main", values)), shown.filterNot { it.isWhole }.map { it.day }, Format::scale))
+        model.addAttribute("valueChart", Chart.lines("What $which cost $title", first, until, listOf(ChartSeries("Value", "main", values)), shown.filterNot { it.isWhole }.map { it.day }, Format::scale))
         val counts = shown.filterNot { it.isMissing }.associate { it.day to it.totals.prices }
         model.addAttribute("countChart", Chart.bars("How many prices there were $title", first, until, counts, shown.filter { it.isMissing }.map { it.day }) { marks -> marks.map(Format::number) })
         model.addAttribute("numbers", shown.asReversed())
@@ -119,7 +119,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
 
     @GetMapping("/days")
     fun days(@RequestParam from: String?, @RequestParam language: String?, @RequestParam year: String?, request: HttpServletRequest, model: Model): String {
-        val asked = Asked(from, language) { _, origin, tongue -> To.prices("/days", origin, tongue, "year" to year) }
+        val asked = Asked(from, language) { _, origin, tongue -> PageAddresses.prices("/days", origin, tongue, QueryParameter("year", year)) }
         asked.addTo(model)
         val all = asked.days?.takeIf { it.days.isNotEmpty() } ?: return "backoffice/price-days"
         val years = all.days.map { LocalDate.ofEpochDay(it.day).year }.distinct().sortedDescending()
@@ -128,7 +128,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         val values = all.days.associateBy { it.day }
         val rows = ofYear.asReversed().map { day -> DayRow(day, day.totals.before?.let(values::get)?.let { day.totals.value - it.totals.value - day.totals.fromPrices }) }
         val paging = Paging.of(request, rows.size.toLong(), size = 31)
-        model.addAttribute("years", years.map { Choice(it.toString(), To.prices("/days", asked.origin!!.key, asked.language, "year" to it.toString()), it == shown) })
+        model.addAttribute("years", years.map { Choice(it.toString(), PageAddresses.prices("/days", asked.origin!!.key, asked.language, QueryParameter("year", it.toString())), it == shown) })
         model.addAttribute("year", shown)
         model.addAttribute("troubles", all.troubles.filter { LocalDate.ofEpochDay(it.last).year == shown || LocalDate.ofEpochDay(it.first).year == shown })
         model.addAttribute("months", calendar(ofYear))
@@ -159,7 +159,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         val inPercent = by == "percent"
         val atLeast = LEAST.firstOrNull { it.toString() == least } ?: 1L
         fun address(origin: String?, tongue: String?, since: Since = period, percent: Boolean = inPercent, amount: Long = atLeast) =
-            To.prices("/changes", origin, tongue, "since" to since.key, "by" to "percent".takeIf { percent }, "least" to amount.toString().takeIf { amount != 1L })
+            PageAddresses.prices("/changes", origin, tongue, QueryParameter("since", since.key), QueryParameter("by", "percent".takeIf { percent }), QueryParameter("least", amount.toString().takeIf { amount != 1L }))
         val asked = Asked(from, language) { _, origin, tongue -> address(origin, tongue) }
         asked.addTo(model)
         val origin = asked.origin ?: return "backoffice/price-changes"
@@ -191,7 +191,7 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         val tongues = totals.origins().flatMap { totals.of(it).languages }.distinct().sortedBy(Format::language)
         val tongue = language?.takeIf { it in tongues }
         val first = if (month) dayOf(clock.millis()) - 30 else 0
-        fun address(all: Boolean, tongue: String?) = To.page("${To.PRICES}/faults", "period" to "all".takeIf { all }, "language" to tongue)
+        fun address(all: Boolean, tongue: String?) = PageAddresses.page("${PageAddresses.PRICES}/faults", QueryParameter("period", "all".takeIf { all }), QueryParameter("language", tongue))
         val paging = Paging.of(request, changes.countJumps(tongue, first))
         model.addAttribute("reaches", listOf(Choice("The last 30 days", address(false, tongue), month), Choice("All days", address(true, tongue), !month)))
         model.addAttribute("languages", tongues.takeIf { it.size > 1 }?.let { listOf(Choice("All languages", address(!month, null), tongue == null)) + it.map { one -> Choice(Format.language(one), address(!month, one), one == tongue) } })

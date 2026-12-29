@@ -12,7 +12,7 @@ import org.assertj.core.api.Assertions.assertThat
  * A new page is made of:
  * - a `@Controller` in the package `backoffice` with `@GetMapping("$BACKOFFICE/things")`. Only administrators get there, without saying so
  * - `templates/backoffice/things.html`, built like `overview.html`. `format` writes numbers, sizes and times
- * - a line in `MENU` in `Frame.kt`
+ * - a line in `MENU` in `Menu.kt`
  * - for a long list, [Paging]: `Paging.of(request, total)`, then `LIMIT ? OFFSET ?` with its size and offset, and `pager.html` below the list
  *
  * And tested like this. Each request is checked for what holds for every page, see [Browser].

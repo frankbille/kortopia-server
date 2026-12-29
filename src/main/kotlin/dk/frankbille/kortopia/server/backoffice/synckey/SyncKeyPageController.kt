@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice.synckey
 
 import dk.frankbille.kortopia.server.backoffice.Notice
-import dk.frankbille.kortopia.server.backoffice.To
+import dk.frankbille.kortopia.server.backoffice.PageAddresses
 import dk.frankbille.kortopia.server.exceptions.InvalidInputException
 import dk.frankbille.kortopia.server.session.BACKOFFICE
 import dk.frankbille.kortopia.server.session.BackofficeAdministrator
@@ -89,7 +89,7 @@ class SyncKeyPageController(
         @AuthenticationPrincipal administrator: BackofficeAdministrator,
     ): ResponseEntity<Unit> {
         syncKeyService.withdrawSyncKey(administrator, syncKeyId)
-        return Notice.WITHDRAWN.redirectTo(To.KEYS)
+        return Notice.WITHDRAWN.redirectTo(PageAddresses.KEYS)
     }
 
     private fun parseSyncKeyId(text: String): String =

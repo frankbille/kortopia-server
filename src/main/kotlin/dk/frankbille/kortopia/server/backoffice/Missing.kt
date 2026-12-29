@@ -6,11 +6,11 @@ import dk.frankbille.kortopia.server.db.Database
 enum class Lack(val what: String) {
     PICTURES("picture"), PRICES("price");
 
-    fun has(counts: Counts) = if (this == PICTURES) counts.pictures else counts.prices
-    fun lacks(counts: Counts) = counts.cards - has(counts)
+    fun has(counts: CardCounts) = if (this == PICTURES) counts.pictures else counts.prices
+    fun lacks(counts: CardCounts) = counts.cards - has(counts)
 
     /** Those that had it before. A picture is never taken away again. */
-    fun lost(counts: Counts) = if (this == PICTURES) 0 else counts.lost
+    fun lost(counts: CardCounts) = if (this == PICTURES) 0 else counts.lost
 }
 
 /** Which of the cards that lack something. The names are in the address. */

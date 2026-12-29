@@ -221,13 +221,13 @@ class MissingTest {
 
     @Test
     fun `a cell is only text`() {
-        for (formula in listOf("=a", "+a", "-a", "@a", "＝a", "＋a", "－a", "＠a", " =a")) assertThat(Csv.cell(formula)).isEqualTo("'$formula")
-        assertThat(Csv.cell("\t=a")).isEqualTo("' =a")
-        assertThat(Csv.cell("\ra")).isEqualTo(" a")
-        assertThat(Csv.cell("=a,\"b\"")).isEqualTo("\"'=a,\"\"b\"\"\"")
-        assertThat(Csv.cell("a;b")).isEqualTo("\"a;b\"")
-        assertThat(Csv.cell("a\r\nb\nc")).isEqualTo("a b c")
-        assertThat(Csv.cell("a=b - c")).isEqualTo("a=b - c")
-        assertThat(Csv.cell("")).isEmpty()
+        for (formula in listOf("=a", "+a", "-a", "@a", "＝a", "＋a", "－a", "＠a", " =a")) assertThat(Csv.escapeCell(formula)).isEqualTo("'$formula")
+        assertThat(Csv.escapeCell("\t=a")).isEqualTo("' =a")
+        assertThat(Csv.escapeCell("\ra")).isEqualTo(" a")
+        assertThat(Csv.escapeCell("=a,\"b\"")).isEqualTo("\"'=a,\"\"b\"\"\"")
+        assertThat(Csv.escapeCell("a;b")).isEqualTo("\"a;b\"")
+        assertThat(Csv.escapeCell("a\r\nb\nc")).isEqualTo("a b c")
+        assertThat(Csv.escapeCell("a=b - c")).isEqualTo("a=b - c")
+        assertThat(Csv.escapeCell("")).isEmpty()
     }
 }

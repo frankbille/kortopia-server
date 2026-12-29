@@ -24,7 +24,7 @@ enum class Kind(val key: String, val title: String, val lack: Lack?) {
 
 /** What is missing, in one place. Each list can be downloaded as it is shown, but with all its lines. */
 @Controller
-@RequestMapping(To.MISSING)
+@RequestMapping(PageAddresses.MISSING)
 class MissingPages(private val catalog: Catalog, private val db: Database, private val clock: Clock) {
     @ModelAttribute("preparing")
     fun preparing() = false // nothing here needs the index
@@ -84,7 +84,7 @@ class MissingPages(private val catalog: Catalog, private val db: Database, priva
         val cards: Condition get() = (if (lack == null) Condition("c.removed = TRUE") else lacking(db, lack, show, all)).inLanguage(language)
 
         fun address(show: Show = this.show, language: String? = this.language, file: Boolean = false) =
-            To.page("${To.MISSING}/${kind.key}" + if (file) "/csv" else "", "show" to show.key.takeIf { lack != null }, "language" to language)
+            PageAddresses.page("${PageAddresses.MISSING}/${kind.key}" + if (file) "/csv" else "", QueryParameter("show", show.key.takeIf { lack != null }), QueryParameter("language", language))
 
         val explanation = when {
             this.kind == Kind.EMPTY_SETS -> "Sets that no card is in."
@@ -128,14 +128,14 @@ class MissingPages(private val catalog: Catalog, private val db: Database, priva
         val name = listOfNotNull("kortopia-missing", list.kind.key, list.show.key.takeIf { list.lack != null }, list.language, Format.shortDayOf(clock.millis())).joinToString("-")
         Csv.send(response, name) { csv ->
             if (list.isSets) {
-                csv.line("Id", "Language", "Name", "Series", "Released", "Printed size", "Cards", "Last changed")
+                csv.writeLine("Id", "Language", "Name", "Series", "Released", "Printed size", "Cards", "Last changed")
                 for ((set, counts) in list.sets) {
-                    csv.line(set.id, Format.language(set.language), set.name, set.series, set.released, set.official, counts.cards, Format.shortDayOf(set.changed))
+                    csv.writeLine(set.id, Format.language(set.language), set.name, set.series, set.released, set.official, counts.cards, Format.shortDayOf(set.changed))
                 }
             } else {
-                csv.line("Id", "Language", "Set id", "Set", "Number", "Name", "Linked to", if (list.kind == Kind.REMOVED) "Removed" else "Last changed")
+                csv.writeLine("Id", "Language", "Set id", "Set", "Number", "Name", "Linked to", if (list.kind == Kind.REMOVED) "Removed" else "Last changed")
                 catalog.eachLacking(list.cards, list.kind == Kind.PRICES) {
-                    csv.line(
+                    csv.writeLine(
                         it.id, Format.language(it.language), it.set, it.setName, it.number, it.name, it.references.map(CardReference::text).distinct().joinToString(" "),
                         Format.shortDayOf(it.changed),
                     )

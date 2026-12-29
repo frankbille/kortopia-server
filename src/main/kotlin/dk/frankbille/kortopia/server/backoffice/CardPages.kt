@@ -20,7 +20,7 @@ data class Choice(val title: String, val address: String, val here: Boolean, val
 
 /** From the languages to a card. Only administrators get here, pictures included: see `SecurityConfiguration`. */
 @Controller
-@RequestMapping(To.CARDS)
+@RequestMapping(PageAddresses.CARDS)
 internal class CardPages(private val catalog: Catalog, private val images: ImageSender, private val changes: PriceChanges, private val prices: PriceTotals) {
     @ModelAttribute("preparing")
     fun preparing() = catalog.isPreparing
@@ -34,8 +34,8 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
         val wanted = Wanted(q.orEmpty())
         if (!wanted.isEmpty) return search(q!!, wanted, language?.takeIf { it in languages }, sets, request, model)
 
-        val sorting = Sorting(sort, "-cards") { To.page(To.CARDS, "sort" to it) }
-        val groups = languages.map { (language, all) -> group(Format.language(language), To.language(language), all, language) }
+        val sorting = Sorting(sort, "-cards") { PageAddresses.page(PageAddresses.CARDS, QueryParameter("sort", it)) }
+        val groups = languages.map { (language, all) -> group(Format.language(language), PageAddresses.language(language), all, language) }
         model.addAttribute("sorting", sorting)
         model.addAttribute("groups", sorting.sorted(groups) { it })
         model.addAttribute("total", sets.map { it.counts }.sum())
@@ -64,9 +64,9 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
         // Without a name: the sets that have no series.
         val sets = if (series == null) all else all.filter { it.set.series.orEmpty() == series }
         if (sets.isEmpty()) throw notFound(if (series == null) "There are no sets in that language" else "There is no such series")
-        val here = To.language(language)
-        val sorting = Sorting(sort, "-released") { To.page(here, "series" to series, "sort" to it) }
-        val groups = all.groupBy { it.set.series.orEmpty() }.map { (name, sets) -> group(name.ifEmpty { "Without a series" }, To.series(language, name), sets) }
+        val here = PageAddresses.language(language)
+        val sorting = Sorting(sort, "-released") { PageAddresses.page(here, QueryParameter("series", series), QueryParameter("sort", it)) }
+        val groups = all.groupBy { it.set.series.orEmpty() }.map { (name, sets) -> group(name.ifEmpty { "Without a series" }, PageAddresses.series(language, name), sets) }
         val paging = Paging.of(request, sets.size.toLong())
         model.addAttribute("language", language)
         model.addAttribute("series", series)
@@ -79,7 +79,7 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
     }
 
     private fun group(name: String, address: String, sets: List<SetCounts>, note: String? = null) =
-        Group(name, address, note, sets.mapNotNull { it.set.released }.maxOrNull(), sets.map { it.counts }.sum())
+        CardGroup(name, address, note, sets.mapNotNull { it.set.released }.maxOrNull(), sets.map { it.counts }.sum())
 
     @GetMapping("/{language}/set/{set}")
     fun set(@PathVariable language: String, @PathVariable set: String, @RequestParam show: String?, request: HttpServletRequest, model: Model): String {
@@ -92,7 +92,7 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
         model.addAttribute("set", found.set)
         model.addAttribute("counts", counts)
         model.addAttribute("missingNumbers", catalog.missingNumbers(found))
-        model.addAttribute("choices", Only.entries.map { Choice(titles.getValue(it), To.page(found.set.address, "show" to it.key), it == only, total.getValue(it)) })
+        model.addAttribute("choices", Only.entries.map { Choice(titles.getValue(it), PageAddresses.page(found.set.address, QueryParameter("show", it.key)), it == only, total.getValue(it)) })
         model.addAttribute("paging", paging)
         model.addAttribute("cards", catalog.ofSet(found.set.id, only, paging.size, paging.offset))
         return "backoffice/set"
@@ -109,7 +109,7 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
         val charts = CardChart.of(changes.ofCard(found.card.id, reach.from(newest.values.maxOrNull() ?: 0)), newest)
         model.addAttribute("charts", charts.take(CHARTS))
         model.addAttribute("moreCharts", charts.size - CHARTS)
-        model.addAttribute("reaches", Reach.choices(reach) { To.page(found.card.address, "period" to it.key) })
+        model.addAttribute("reaches", Reach.choices(reach) { PageAddresses.page(found.card.address, QueryParameter("period", it.key)) })
         return "backoffice/card"
     }
 

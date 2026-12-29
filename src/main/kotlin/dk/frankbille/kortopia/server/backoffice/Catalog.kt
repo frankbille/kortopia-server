@@ -17,14 +17,14 @@ data class SetInfo(
     val id: String, val language: String, val name: String, val names: List<OtherName>, val series: String?, val code: String?, val released: String?,
     val official: Long?, val changed: Long, val removed: Boolean,
 ) {
-    val address get() = To.set(id)
+    val address get() = PageAddresses.set(id)
     val releaseDay: LocalDate? get() = released?.let(::parseDay)
 }
 
 data class OtherName(val language: String, val name: String)
 
-data class SetCounts(val set: SetInfo, val counts: Counts) {
-    val group get() = Group(set.name, set.address, set.code ?: set.id.substringAfter('/'), set.released, counts)
+data class SetCounts(val set: SetInfo, val counts: CardCounts) {
+    val group get() = CardGroup(set.name, set.address, set.code ?: set.id.substringAfter('/'), set.released, counts)
 }
 
 /** A price as it is now. [behind] is how many days older it is than the newest from the same source. */
@@ -52,8 +52,8 @@ data class CardInfo(
     val id: String, val name: String, val number: String, val printed: String?, val versions: List<VersionPrice>, val picture: String?,
     val set: String, val setName: String, val references: List<CardReference>, val changed: Long, val removed: Boolean,
 ) {
-    val address get() = To.card(id)
-    val setAddress get() = To.set(set)
+    val address get() = PageAddresses.card(id)
+    val setAddress get() = PageAddresses.set(set)
     val language get() = id.substringBefore('/')
 }
 
@@ -97,7 +97,7 @@ class Catalog(private val db: Database, private val json: ObjectMapper, private 
         SetCounts(it, counts(listOf(it), Condition("c.set_id = ?", id), Condition("s.card_id IN (SELECT id FROM card WHERE set_id = ?)", id))[id] ?: empty(it))
     }
 
-    private fun empty(set: SetInfo) = Counts(sets = 1, printed = set.official ?: 0)
+    private fun empty(set: SetInfo) = CardCounts(sets = 1, printed = set.official ?: 0)
 
     private fun setsWhere(where: String, vararg arguments: Any): List<SetInfo> =
         jdbc.query("SELECT id, language, body, updated_at, removed FROM card_set WHERE $where", { rs, _ ->
@@ -115,7 +115,7 @@ class Catalog(private val db: Database, private val json: ObjectMapper, private 
      *
      * The printed sizes are given to the database, as it would have to read the JSON of a set for each card, and PostgreSQL refuses some of what may be in it.
      */
-    private fun counts(sets: List<SetInfo>, cards: Condition, prices: Condition): Map<String, Counts> {
+    private fun counts(sets: List<SetInfo>, cards: Condition, prices: Condition): Map<String, CardCounts> {
         val sizes = sets.associate { it.id to (it.official ?: 0) }
         return jdbc.query(
             """WITH t AS MATERIALIZED (${db.paired})
@@ -126,7 +126,7 @@ class Catalog(private val db: Database, private val json: ObjectMapper, private 
                WHERE c.removed = FALSE AND ${cards.sql} GROUP BY c.set_id""",
             { rs, _ ->
                 val comparable = rs.getLong(7) > 0
-                rs.getString(1) to Counts(
+                rs.getString(1) to CardCounts(
                     1, rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5) - rs.getLong(4),
                     printed = if (comparable) sizes.getValue(rs.getString(1)) else 0, found = if (comparable) rs.getLong(6) else 0,
                 )
@@ -247,7 +247,7 @@ class Catalog(private val db: Database, private val json: ObjectMapper, private 
         return CardInfo(
             id, body.text("name").orEmpty(), body.text("number").orEmpty(), body.text("printed"),
             versions.map { version -> VersionPrice(version, prices.filter { it.version == version }) },
-            rs.getString("small_image")?.let { To.picture(id, "small", it) } ?: rs.getString("large_image")?.let { To.picture(id, "large", it) },
+            rs.getString("small_image")?.let { PageAddresses.picture(id, "small", it) } ?: rs.getString("large_image")?.let { PageAddresses.picture(id, "large", it) },
             rs.getString("set_id"), json.readTree(rs.getString("set_body")).text("name").orEmpty(), references(json.readTree(rs.getString("details"))),
             rs.getLong("updated_at"), rs.getBoolean("removed"),
         )
@@ -280,7 +280,7 @@ class Catalog(private val db: Database, private val json: ObjectMapper, private 
             "SELECT size, sha256, content_type, bytes, width, height, derived, updated_at FROM card_image WHERE card_id = ? ORDER BY size",
             { rs, _ ->
                 PictureInfo(
-                    rs.getString(1), To.picture(id, rs.getString(1), rs.getString(2)), rs.getString(3).substringAfter('/').uppercase(), rs.getLong(4), rs.getInt(5),
+                    rs.getString(1), PageAddresses.picture(id, rs.getString(1), rs.getString(2)), rs.getString(3).substringAfter('/').uppercase(), rs.getLong(4), rs.getInt(5),
                     rs.getInt(6), rs.getBoolean(7), rs.getLong(8),
                 )
             },

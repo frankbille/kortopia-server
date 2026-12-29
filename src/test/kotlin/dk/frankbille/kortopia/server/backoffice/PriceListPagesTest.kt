@@ -124,7 +124,7 @@ class PriceListPagesTest {
         day(13, 300, 70)
         day(14, 150, 80)
         sync.day(june(14), card to 900L, source = "tcgplayer", currency = "USD")
-        fun shown(address: String) = browser.get(To.card(card) + address).also { assertThat(it.status).describedAs(address).isEqualTo(200) }
+        fun shown(address: String) = browser.get(PageAddresses.card(card) + address).also { assertThat(it.status).describedAs(address).isEqualTo(200) }
         server.settled()
 
         val page = shown("")
@@ -151,7 +151,7 @@ class PriceListPagesTest {
         val quarter = shown("?period=3-months")
         assertThat(quarter.rows.map { it[0] }).contains("2030-06-10").doesNotContain("2030-01-05")
 
-        assertThat(browser.get(To.card(priceless)).text).doesNotContain("Prices over time")
+        assertThat(browser.get(PageAddresses.card(priceless)).text).doesNotContain("Prices over time")
         sync.cards(removed(card))
         server.settled()
         assertThat(shown("").text).contains("This card was removed", "Prices over time")
@@ -164,7 +164,7 @@ class PriceListPagesTest {
         sync.day("2030-01-05", card to 100L)
         for (day in 12..14) sync.day(june(day), card to null)
         server.settled()
-        val text = browser.get(To.card(card) + "?period=3-months").text
+        val text = browser.get(PageAddresses.card(card) + "?period=3-months").text
         assertThat(text).contains("No price in this time.").doesNotContain("No price on 1 day")
     }
 
@@ -191,7 +191,7 @@ class PriceListPagesTest {
             }
         }
         for (query in listOf("period=abc", "period=$nasty")) {
-            val card = browser.get(To.card(cards[0]) + "?$query")
+            val card = browser.get(PageAddresses.card(cards[0]) + "?$query")
             assertThat(card.status).isEqualTo(200)
             assertThat(card.html).doesNotContain("<zz").contains("Prices over time")
         }
@@ -205,7 +205,7 @@ class PriceListPagesTest {
         val keys = listOf(server.admin().key, server.signedIn("mira").key, sync.key).map { it!! }
         val others = listOf(emptyArray<String>()) +
             keys.flatMap { listOf(arrayOf("Authorization", "Bearer $it"), arrayOf("Cookie", "kortopia-backoffice=$it")) }
-        for (address in listOf("", "/days", "/changes", "/faults").map { To.PRICES + it }) {
+        for (address in listOf("", "/days", "/changes", "/faults").map { PageAddresses.PRICES + it }) {
             for (headers in others) {
                 val request = HttpRequest.newBuilder(URI("http://localhost:${server.port}$address"))
                 if (headers.isNotEmpty()) request.header(headers[0], headers[1])

@@ -49,7 +49,7 @@ class DeliveryPages(private val db: Database) {
         fun count(where: String) = jdbc.queryForObject<Long>("SELECT COUNT(*) FROM delivery $where")!!
         val (all, wrong) = count("") to count(TROUBLE)
         val paging = Paging.of(request, if (trouble) wrong else all)
-        model.addAttribute("choices", listOf(Choice("All", To.DELIVERIES, !trouble, all), Choice("With something refused or not saved", To.page(To.DELIVERIES, "show" to "trouble"), trouble, wrong)))
+        model.addAttribute("choices", listOf(Choice("All", PageAddresses.DELIVERIES, !trouble, all), Choice("With something refused or not saved", PageAddresses.page(PageAddresses.DELIVERIES, QueryParameter("show", "trouble")), trouble, wrong)))
         model.addAttribute("deliveries", jdbc.query("SELECT * FROM delivery ${if (trouble) TROUBLE else ""} ORDER BY began_at DESC, id DESC LIMIT ? OFFSET ?", ::row, paging.size, paging.offset))
         model.addAttribute("paging", paging)
         return "backoffice/deliveries"
