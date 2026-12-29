@@ -93,19 +93,20 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
 
     private fun value(all: PriceDaysOf, reach: Reach, model: Model) {
         val last = all.newestWhole ?: return
-        val shown = all.days.filter { it.day >= reach.from(last.day) && it.day <= last.day }
+        val until = all.days.last().day
+        val shown = all.days.filter { it.day >= reach.from(until) }
         val whole = shown.filter { it.isWhole }
         val currency = all.origin.currency
         val first = shown.first().day
         model.addAttribute("last", last)
         model.addAttribute("currency", currency)
-        model.addAttribute("periods", all.periods())
+        model.addAttribute("periods", totals.periods(all))
         val which = if (all.language == null) "all cards" else "all ${Format.language(all.language)} cards"
-        val title = "from ${Format.day(first)} to ${Format.day(last.day)}"
+        val title = "from ${Format.day(first)} to ${Format.day(until)}"
         val values = whole.associate { it.day to it.totals.value }
-        model.addAttribute("valueChart", Chart.lines("What $which cost $title", first, last.day, listOf(Triple("Value", "main", values)), shown.filterNot { it.isWhole }.map { it.day }, Format::scale))
+        model.addAttribute("valueChart", Chart.lines("What $which cost $title", first, until, listOf(Triple("Value", "main", values)), shown.filterNot { it.isWhole }.map { it.day }, Format::scale))
         val counts = shown.filterNot { it.isMissing }.associate { it.day to it.totals.prices }
-        model.addAttribute("countChart", Chart.bars("How many prices there were $title", first, last.day, counts, shown.filter { it.isMissing }.map { it.day }) { marks -> marks.map(Format::number) })
+        model.addAttribute("countChart", Chart.bars("How many prices there were $title", first, until, counts, shown.filter { it.isMissing }.map { it.day }) { marks -> marks.map(Format::number) })
         model.addAttribute("numbers", shown.asReversed())
     }
 

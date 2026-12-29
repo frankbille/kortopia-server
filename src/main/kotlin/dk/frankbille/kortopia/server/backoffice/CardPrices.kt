@@ -36,7 +36,7 @@ class CardChart(val version: String, val origin: Origin, val chart: Chart?, val 
                         listOf(Triple("Usual price", "main", of { it.market }), Triple("Lowest offer", "other", of { it.low })), emptyList(), Format::scale,
                     ),
                     all.asReversed(), main.maxByOrNull { it.market ?: it.low!! }, main.minByOrNull { it.market ?: it.low!! },
-                    ((there.firstOrNull()?.day ?: last)..(newest[Origin(source, currency)] ?: last)).filter { it !in days },
+                    ((there.ifEmpty { all }.first().day)..(newest[Origin(source, currency)] ?: last)).filter { it !in days },
                 )
             }
         }

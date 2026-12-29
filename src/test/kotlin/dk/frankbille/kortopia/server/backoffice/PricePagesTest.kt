@@ -87,7 +87,7 @@ class PricePagesTest {
     fun `cards without a price are counted as on the pages about what is missing`() {
         priceless()
         val page = page()
-        assertThat(page.rows).contains(listOf("English", "3", "1", "1", "2"))
+        assertThat(page.rows).contains(listOf("English", "2 of 3", "1", "1", "2"))
         fun listed(query: String) = browser.get("/backoffice/missing/prices/csv$query").html.trimEnd().split("\r\n").size - 1
         // Never had one, and had one and lost it, are all without a price.
         assertThat(listed("?show=all&language=en")).isEqualTo(1 + 1)
@@ -98,8 +98,8 @@ class PricePagesTest {
     @Test
     fun `a number of cards without a price links to a list of that many`() {
         priceless()
-        val link = Regex("<a href=\"(/backoffice/missing/prices\\?show=all[^\"]*)\">1</a>").find(page().html)
-        if (link != null) assertThat(browser.get(link.groupValues[1].replace("&amp;", "&")).cardIds).describedAs("Never had one: 1").hasSize(1)
+        val link = Regex("<a href=\"(/backoffice/missing/prices\\?show=all[^\"]*)\">2</a>").find(page().html)!!
+        assertThat(browser.get(link.groupValues[1].replace("&amp;", "&")).cardIds).hasSize(2)
     }
 
     @Test
@@ -119,7 +119,7 @@ class PricePagesTest {
         assertThat(line.times('M')).describedAs(line).isEqualTo(2)
         assertThat(line.times('L')).describedAs(line).isEqualTo(2)
         assertThat(overview.paths("bars").single().times('M')).isEqualTo(4)
-        assertThat(overview.paths("gap").map { it.times('M') }).containsExactly(2, 2)
+        assertThat(overview.paths("gap").map { it.times('M') }).containsExactly(3, 3)
         assertThat(overview.rows).contains(listOf("2030-06-11", "No prices", "0"))
         // Since the day before is since the last one with prices.
         assertThat(overview.period("The day before")[0]).isEqualTo("The day before 12 June 2030")
@@ -247,7 +247,7 @@ class PricePagesTest {
         sync.day(june(11), cards, 1000)
         sync.day(june(12), cards, 20_000)
         sync.day(june(14), cards, 20_000)
-        assertThat(page().text).describedAs("nothing jumped on the 14th, or on the 10th in dollars").doesNotContain("like a fault", "like faults")
+        assertThat(page().text).describedAs("nothing jumped on the 14th, or on the 10th in dollars").doesNotContain("that day look")
     }
 
     @Test

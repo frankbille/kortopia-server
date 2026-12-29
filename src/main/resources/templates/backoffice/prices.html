@@ -14,12 +14,13 @@
           <tr th:each="row : ${newest}" th:classappend="${row.tooFew != null} ? 'old'">
             <td><span th:text="${format.language(row.language)}">English</span> <span class="more" th:text="${row.origin.title}">cardmarket, EUR</span> <span class="more" th:text="${format.day(row.day)}">14 June 2030</span></td>
             <td class="number"><span th:text="${format.number(row.totals.prices)}">32,000</span> <strong th:if="${row.tooFew != null}" th:text="'of ' + ${format.about(row.tooFew.usually)}">of about 32,000</strong></td>
+            <td class="number" colspan="3" th:if="${row.totals.prices == 0}">None came</td>
             <th:block th:if="${row.totals.before != null}">
               <td class="number" th:text="${format.number(row.totals.rose)}">12,000</td>
               <td class="number" th:text="${format.number(row.totals.fell)}">9,000</td>
               <td class="number"><span th:text="${format.number(row.totals.same)}">11,000</span> <span class="more" th:if="${row.totals.before < row.day - 1}" th:text="'since ' + ${format.day(row.totals.before)}">since 12 June 2030</span></td>
             </th:block>
-            <td class="number" colspan="3" th:if="${row.totals.before == null}">No day before to compare with</td>
+            <td class="number" colspan="3" th:if="${row.totals.before == null and row.totals.prices > 0}">No day before to compare with</td>
           </tr>
         </tbody>
       </table>
@@ -51,7 +52,7 @@
         </tbody>
       </table>
     </div>
-    <p class="note">Each day is compared with the one before it, by the versions that have a price on both. A price is the usual one, else the lowest offer.</p>
+    <p class="note">What rose or fell is about the versions that have a price on both days, and the rest is what came or went. A price is the usual one, else the lowest offer.</p>
 
     <nav th:replace="~{backoffice/parts :: choices('How far back', ${reaches})}"></nav>
     <section class="figure">
@@ -79,12 +80,12 @@
   <p th:if="${priceless.isEmpty()}">There are no cards yet.</p>
   <div class="table" th:unless="${priceless.isEmpty()}" tabindex="0">
     <table class="tight">
-      <thead><tr><th>Language</th><th class="number">Cards</th><th class="number">Never had one</th><th class="number">Had one and lost it</th><th class="number">Stand out</th></tr></thead>
+      <thead><tr><th>Language</th><th class="number">Without a price</th><th class="number">Never had one</th><th class="number">Had one and lost it</th><th class="number">Stand out</th></tr></thead>
       <tbody>
         <tr th:each="row : ${priceless}">
           <td th:text="${format.language(row.language)}">English</td>
-          <td class="number" th:text="${format.number(row.cards)}">25,000</td>
-          <td class="number"><a th:remove="${row.never > 0 ? 'none' : 'tag'}" th:href="${to.missing('prices', 'all', row.language)}" th:text="${format.number(row.never)}">120</a></td>
+          <td class="number"><a th:remove="${row.never + row.lost > 0 ? 'none' : 'tag'}" th:href="${to.missing('prices', 'all', row.language)}" th:text="${format.number(row.never + row.lost)}">132</a> <span class="more" th:text="'of ' + ${format.number(row.cards)}">of 25,000</span></td>
+          <td class="number" th:text="${format.number(row.never)}">120</td>
           <td class="number" th:text="${format.number(row.lost)}">12</td>
           <td class="number"><a th:remove="${row.standsOut > 0 ? 'none' : 'tag'}" th:href="${to.missing('prices', null, row.language)}" th:text="${format.number(row.standsOut)}">20</a></td>
         </tr>

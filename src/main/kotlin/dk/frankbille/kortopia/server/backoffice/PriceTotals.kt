@@ -43,7 +43,7 @@ data class Trouble(val first: Long, val last: Long, val day: PriceDay) {
     val text get() = Format.days(first, last) + ": " + if (day.isMissing) "no prices" else "only a part, " + day.tooFew.joinToString(", ") { it.text }
 }
 
-/** How the value of all cards changed from the day [from]: [fromPrices] is what rose and fell, and the rest is prices that came or went. */
+/** How the value of all cards changed from the day [from]: [fromPrices] is by the cards that have a price on both days, and the rest is prices that came or went. */
 data class Period(val title: String, val from: Long, val before: Long, val change: Long, val fromPrices: Long) {
     val fromCards get() = change - fromPrices
 }
@@ -68,13 +68,12 @@ class PriceDaysOf(val origin: Origin, val language: String?, val languages: List
     /** The last whole day that is at least [ago] days before [day]. */
     fun wholeBefore(day: Long, ago: Long): PriceDay? = days.lastOrNull { it.isWhole && it.day <= day - ago }
 
-    fun periods(): List<Period> {
-        val now = newestWhole ?: return emptyList()
+    /** What the last whole day is compared with, by name. */
+    val before: List<Pair<String, PriceDay>> by lazy {
+        val now = newestWhole ?: return@lazy emptyList()
         val first = days.first { it.isWhole }
-        val from = listOf("The day before" to wholeBefore(now.day, 1), "A week" to wholeBefore(now.day, 7), "A month" to wholeBefore(now.day, 30), "A year" to wholeBefore(now.day, 365), "All days" to first)
-        return from.filter { (_, day) -> day != null && day.day < now.day }.map { (title, day) ->
-            Period(title, day!!.day, day.totals.value, now.totals.value - day.totals.value, days.filter { it.day > day.day && it.day <= now.day }.sumOf { it.totals.fromPrices })
-        }
+        listOf("The day before" to wholeBefore(now.day, 1), "A week" to wholeBefore(now.day, 7), "A month" to wholeBefore(now.day, 30), "A year" to wholeBefore(now.day, 365), "All days" to first)
+            .mapNotNull { (title, day) -> day?.takeIf { it.day < now.day }?.let { title to it } }
     }
 }
 
@@ -84,6 +83,22 @@ class PriceTotals(private val db: Database, private val clock: Clock) {
     private val jdbc = db.jdbc
 
     fun origins(): List<Origin> = jdbc.query("SELECT source, currency FROM price_source ORDER BY source, currency") { rs, _ -> Origin(rs.getString(1), rs.getString(2)) }
+
+    /**
+     * The two days themselves are compared, by the cards that have a price on both. To add up the days between them would be faster and nearly the same, but where one of those is
+     * only a part, what rose over it would seem to be prices that went and came.
+     */
+    fun periods(of: PriceDaysOf): List<Period> {
+        val now = of.newestWhole ?: return emptyList()
+        val fromPrices = jdbc.query(
+            """SELECT b.day, SUM(COALESCE(p.market, p.low) - COALESCE(b.market, b.low)) FROM price_point p JOIN price_point b ON b.series_id = p.series_id
+               JOIN price_series s ON s.id = p.series_id JOIN card c ON c.id = s.card_id
+               WHERE p.day = ? AND b.day ${db.amongNumbers} AND s.source = ? AND s.currency = ? AND c.removed = FALSE ${if (of.language == null) "" else "AND s.language = ?"} GROUP BY b.day""",
+            { rs, _ -> rs.getLong(1) to rs.getLong(2) },
+            *listOfNotNull<Any>(now.day, db.list(of.before.map { it.second.day }.distinct()), of.origin.source, of.origin.currency, of.language).toTypedArray(),
+        ).toMap()
+        return of.before.map { (title, day) -> Period(title, day.day, day.totals.value, now.totals.value - day.totals.value, fromPrices[day.day] ?: 0) }
+    }
 
     /** Of each source. */
     fun newestDays(): Map<Origin, Long> =
