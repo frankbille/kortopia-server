@@ -1,14 +1,14 @@
 package dk.frankbille.kortopia.server.cardindex
 
+import dk.frankbille.kortopia.server.Client
+import dk.frankbille.kortopia.server.Server
+import dk.frankbille.kortopia.server.feed.FeedName
+import dk.frankbille.kortopia.server.feed.FeedService
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.counts
 import dk.frankbille.kortopia.server.fixture.set
 import dk.frankbille.kortopia.server.fixture.sets
-import dk.frankbille.kortopia.server.Client
-import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.feed.FeedName
-import dk.frankbille.kortopia.server.feed.FeedService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -25,12 +25,15 @@ class CardIndexServiceTest {
         sync.sets(set("en/moss1"))
     }
 
-    private fun rows() = server.db.jdbc.query("SELECT card_id, names, keys, number FROM card_index ORDER BY card_id") { rs, _ -> (1..4).map { rs.getString(it) } }
+    private fun readRows() =
+        server.db.jdbc.query("SELECT card_id, names, keys, number FROM card_index ORDER BY card_id") { row, _ ->
+            (1..4).map { row.getString(it) }
+        }
 
     @Test
     fun `rows that are gone or wrong are made again, without telling the phones`() {
         sync.cards(card("en/moss1-001"), card("en/moss1-002"), card("en/moss1-003"))
-        val right = rows()
+        val right = readRows()
         assertThat(right).hasSize(3)
         val phone = server.signedIn("reader")
         val cursor = phone.get("/changes/cards")["cursor"].asString()
@@ -41,7 +44,7 @@ class CardIndexServiceTest {
         server.db.jdbc.update("UPDATE card_index SET number = NULL WHERE card_id = ?", "en/moss1-003")
 
         assertThat(index.check()).isEqualTo(3)
-        assertThat(rows()).isEqualTo(right)
+        assertThat(readRows()).isEqualTo(right)
         assertThat(index.check()).isZero()
         assertThat(server.bean<FeedService>().findLastRevision(FeedName.CARDS)).isEqualTo(head)
         val changes = phone.get("/changes/cards?cursor=$cursor")
@@ -53,14 +56,24 @@ class CardIndexServiceTest {
         sync.cards(card("en/moss1-001"))
         server.db.jdbc.update("UPDATE card_index SET names = 'left alone'")
         assertThat(sync.cards(card("en/moss1-001")).counts()).containsExactly(0, 0, 1, 0)
-        assertThat(rows().single()[1]).isEqualTo("left alone")
+        assertThat(readRows().single()[1]).isEqualTo("left alone")
         assertThat(index.check()).isEqualTo(1)
     }
 
     @Test
     fun `names with control characters can be delivered`() {
-        sync.cards(card("en/moss1-001", more = arrayOf("name" to "Peb\u0000blit", "number" to "0\u00001", "names" to mapOf("fr" to "Cail\u0001lou"))))
-        assertThat(rows().single()[1]).contains("peb blit", "cail lou")
+        sync.cards(
+            card(
+                "en/moss1-001",
+                more =
+                    arrayOf(
+                        "name" to "Peb\u0000blit",
+                        "number" to "0\u00001",
+                        "names" to mapOf("fr" to "Cail\u0001lou"),
+                    ),
+            ),
+        )
+        assertThat(readRows().single()[1]).contains("peb blit", "cail lou")
         assertThat(index.check()).isZero()
     }
 }
