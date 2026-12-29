@@ -8,6 +8,7 @@ class Answer(
     val headers: java.net.http.HttpHeaders,
     val bytes: ByteArray,
 ) {
+
     val text get() = String(bytes)
     val json: JsonNode by lazy { mapper.readTree(bytes) }
 
@@ -16,6 +17,7 @@ class Answer(
     val lines: List<JsonNode> get() = text.lines().filter { it.isNotBlank() }.map(mapper::readTree)
 
     companion object {
+
         val mapper = ObjectMapper()
     }
 }

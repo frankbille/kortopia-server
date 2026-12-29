@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 
 class AttemptLimitServiceTest {
+
     private val attempts = AttemptLimitService(Clock.fixed(Instant.parse("2030-06-15T12:00:00Z"), ZoneOffset.UTC))
 
     /** A wrong password. False if it was stopped before it was tried. */

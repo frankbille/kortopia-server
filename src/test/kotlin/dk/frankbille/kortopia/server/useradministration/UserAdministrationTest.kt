@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 
 class UserAdministrationTest {
+
     private val server = Server.shared
 
     @BeforeEach
@@ -32,15 +33,20 @@ class UserAdministrationTest {
                     "password" to "seven green teapots",
                 ),
             )
+
         assertThat(made.status).isEqualTo(201)
+
         val id = made["id"].asString()
         val session = Client(server, signIn("åse.2", "seven green teapots")["key"].asString())
 
         assertThat(admin.patch("/admin/users/$id", mapOf("disabled" to true))["disabled"].asBoolean()).isTrue()
         assertThat(session.get("/me").status).isEqualTo(401)
         assertThat(signIn("åse.2", "seven green teapots").status).isEqualTo(401)
+
         admin.patch("/admin/users/$id", mapOf("disabled" to false))
-        assertThat(session.get("/me").status).describedAs("the session is gone for good").isEqualTo(401)
+        assertThat(session.get("/me").status)
+            .describedAs("the session is gone for good")
+            .isEqualTo(401)
 
         assertThat(
             admin.patch("/admin/users/$id", mapOf("password" to "eight blue kettles", "email" to "")).json.has("email"),
@@ -62,12 +68,15 @@ class UserAdministrationTest {
     fun `two users can't have the same name or email, however it is written`() {
         val admin = server.admin()
         admin.post("/admin/users", mapOf("username" to "Mira", "email" to "mira@example.org"))
+
         assertThat(admin.post("/admin/users", mapOf("username" to "mIRA")).status).isEqualTo(409)
         assertThat(
             admin.post("/admin/users", mapOf("username" to "other", "email" to "MIRA@example.org")).status,
         ).isEqualTo(409)
+
         val other = admin.post("/admin/users", mapOf("username" to "other"))["id"].asString()
         assertThat(admin.patch("/admin/users/$other", mapOf("email" to "Mira@Example.org")).status).isEqualTo(409)
+
         for (name in listOf("a", "mira@example.org", "with space", "x".repeat(41), "a/b", "")) {
             assertThat(
                 admin.post("/admin/users", mapOf("username" to name), wrong = true).status,
@@ -79,9 +88,11 @@ class UserAdministrationTest {
     fun `there is always an administrator, also when two remove each other at once`() {
         val admin = server.admin()
         val me = admin.get("/me")["id"].asString()
+
         assertThat(admin.patch("/admin/users/$me", mapOf("administrator" to false)).status).isEqualTo(409)
         assertThat(admin.patch("/admin/users/$me", mapOf("disabled" to true)).status).isEqualTo(409)
         assertThat(admin.delete("/admin/users/$me").status).isEqualTo(409)
+
         val users = server.bean<UserService>()
         repeat(5) { round ->
             server.createUser("second$round", isAdministrator = true)
@@ -126,9 +137,12 @@ class UserAdministrationTest {
     fun `a sync key is shown once, can only deliver, and is replaced and revoked`() {
         val admin = server.admin()
         val made = admin.post("/admin/sync-keys", mapOf("name" to "nightly"))
+
         assertThat(made.status).isEqualTo(201)
+
         val key = made["key"].asString()
         assertThat(key).startsWith("kpk_")
+
         val listed = admin.get("/admin/sync-keys")
         assertThat(listed["keys"].single().get("name").asString()).isEqualTo("nightly")
         assertThat(listed.text).doesNotContain(key)
@@ -143,6 +157,7 @@ class UserAdministrationTest {
         for (path in listOf("/me", "/me/sessions", "/admin/users", "/sets", "/changes/cards", "/changes/prices")) {
             assertThat(sync.get(path).status).describedAs(path).isEqualTo(403)
         }
+
         assertThat(sync.post("/portfolio/sync", mapOf("changes" to emptyList<Any>())).status).isEqualTo(403)
         assertThat(sync.post("/auth/renew").status).isEqualTo(403)
 

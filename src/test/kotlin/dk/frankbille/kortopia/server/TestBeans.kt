@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Primary
 
 @Configuration
 class TestBeans {
+
     @Bean
     @Primary
     fun testClock() = TestClock()

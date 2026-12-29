@@ -9,6 +9,7 @@ class CatalogPhone(
     private val user: Client,
     private val query: String = "",
 ) {
+
     var cursor = ""
     val sets = HashSet<String>()
     val cards = HashMap<String, String>()

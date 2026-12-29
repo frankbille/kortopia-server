@@ -7,12 +7,12 @@ class CardJsonTest {
 
     @Test
     fun `puts the pictures and details into a card`() {
-        val sha = "0123456789abcdef".repeat(4)
+        val checksum = "0123456789abcdef".repeat(4)
 
         assertThat(cardJson("""{"id":"a"}""", null, null)).isEqualTo("""{"id":"a","images":{}}""")
-        assertThat(cardJson("""{"id":"a"}""", sha, null, """{"extra":{"a":{}}}"""))
+        assertThat(cardJson("""{"id":"a"}""", checksum, null, """{"extra":{"a":{}}}"""))
             .isEqualTo("""{"id":"a","images":{"small":"0123456789abcdef"},"extra":{"a":{}}}""")
-        assertThat(cardJson("""{"id":"}"}""", sha, sha))
+        assertThat(cardJson("""{"id":"}"}""", checksum, checksum))
             .isEqualTo("""{"id":"}","images":{"small":"0123456789abcdef","large":"0123456789abcdef"}}""")
         assertThat(fieldsOf("""{"extra":{"a":{}}}""")).isEqualTo(""""extra":{"a":{}}""")
     }

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class CardIndexServiceTest {
+
     private val server = Server.shared
     private val index get() = server.bean<CardIndexService>()
     private lateinit var sync: Client
@@ -34,7 +35,9 @@ class CardIndexServiceTest {
     fun `rows that are gone or wrong are made again, without telling the phones`() {
         sync.cards(card("en/moss1-001"), card("en/moss1-002"), card("en/moss1-003"))
         val right = readRows()
+
         assertThat(right).hasSize(3)
+
         val phone = server.signedIn("reader")
         val cursor = phone.get("/changes/cards")["cursor"].asString()
         val head = server.bean<FeedService>().findLastRevision(FeedName.CARDS)
@@ -47,6 +50,7 @@ class CardIndexServiceTest {
         assertThat(readRows()).isEqualTo(right)
         assertThat(index.check()).isZero()
         assertThat(server.bean<FeedService>().findLastRevision(FeedName.CARDS)).isEqualTo(head)
+
         val changes = phone.get("/changes/cards?cursor=$cursor")
         for (field in listOf("sets", "cards", "removedSets", "removedCards")) assertThat(changes[field].size()).isZero()
     }

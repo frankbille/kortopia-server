@@ -53,7 +53,9 @@ class ExchangeRateSchedulerTest {
                 assertThat(bank.requests).hasSize(1)
                 bank.publish(monday)
 
-                assertThat(server.stepUntil("${monday}T$hour:10:00Z", bank)).describedAs(friday).isEmpty()
+                assertThat(server.stepUntil("${monday}T$hour:10:00Z", bank))
+                    .describedAs(friday)
+                    .isEmpty()
                 server.fetch("${monday}T$hour:14:59Z")
                 assertThat(bank.requests).hasSize(1)
                 server.fetch("${monday}T$hour:15:00Z")
@@ -120,15 +122,21 @@ class ExchangeRateSchedulerTest {
 
                 server.fetch("2030-06-${17 + index}T14:20:00Z")
 
-                assertThat(bank.requests.size - asked).describedAs(name).isEqualTo(if (name == "away") 0 else 1)
-                assertThat(server.findDays()).describedAs(name).containsExactly("2030-06-14")
+                assertThat(bank.requests.size - asked)
+                    .describedAs(name)
+                    .isEqualTo(if (name == "away") 0 else 1)
+                assertThat(server.findDays())
+                    .describedAs(name)
+                    .containsExactly("2030-06-14")
                 val lines =
                     output.all
                         .substring(logged)
                         .lines()
                         .filter { "exchange rate" in it.lowercase() }
                 assertThat(lines).describedAs(name).hasSize(1)
-                assertThat(lines.single()).contains("WARN").contains("The last ones are from 2030-06-14")
+                assertThat(lines.single())
+                    .contains("WARN")
+                    .contains("The last ones are from 2030-06-14")
             }
             assertThat(server.signedIn("reader").get("/rates")["day"].asString()).isEqualTo("2030-06-14")
         }

@@ -27,6 +27,7 @@ import javax.sql.DataSource
 
 /** A database with data in it, as the version before left it, gets this version. Everything here is made up. */
 class UpgradeTest {
+
     /** The day of the newest prices: the day before the clock of the tests. */
     private val newest = LocalDate.parse("2030-06-14").toEpochDay()
 
@@ -128,7 +129,9 @@ class UpgradeTest {
                     now + 86_400_000L * 150,
                 )
                 jdbc.update(
-                    "INSERT INTO oidc_attempt (state_hash, provider, nonce, verifier, browser_hash, app_challenge, app_state, expires_at) VALUES ('a', 'home', 'n', 'v', 'b', 'c', 's', ?)",
+                    "INSERT INTO oidc_attempt (state_hash, provider, nonce, verifier, browser_hash, " +
+                        "app_challenge, app_state, expires_at) " +
+                        "VALUES ('a', 'home', 'n', 'v', 'b', 'c', 's', ?)",
                     now + 1000,
                 )
             }
@@ -215,7 +218,8 @@ class UpgradeTest {
                     assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4")
                     jdbc.update("INSERT INTO exchange_rate VALUES (?, ?)", newest, """{"DKK":8,"EUR":1,"USD":1.25}""")
                     jdbc.update(
-                        "INSERT INTO identity VALUES ('i', 'id-anna', 'http://localhost:1', 'person-1', 'home', NULL, ?)",
+                        "INSERT INTO identity VALUES ('i', 'id-anna', 'http://localhost:1', 'person-1', 'home', " +
+                            "NULL, ?)",
                         now,
                     )
                     jdbc.update(
@@ -283,20 +287,15 @@ class UpgradeTest {
                     val cards =
                         (1..4500).map {
                             val id = "ja/koke${it % 3 + 1}-$it"
-                            val body = """{"id":"$id","name":"ガラリ","names":{"fr":"Mousséon"},"number":"${(it / 3).toString().padStart(
-                                4,
-                                '0',
-                            )}"}"""
+                            val number = (it / 3).toString().padStart(4, '0')
+                            val body = """{"id":"$id","name":"ガラリ","names":{"fr":"Mousséon"},"number":"$number"}"""
                             arrayOf<Any?>(id, id.substringBefore('-'), "ja", it, body, "{}", null, null, it == 9, 1, 0)
                         }
                     jdbc.batchUpdate(
                         "INSERT INTO card VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         cards,
-                        IntArray(11) { i ->
-                            if (i ==
-                                6 ||
-                                i == 7
-                            ) {
+                        IntArray(11) { column ->
+                            if (column == 6 || column == 7) {
                                 Types.VARCHAR
                             } else {
                                 SqlTypeValue.TYPE_UNKNOWN
@@ -365,17 +364,17 @@ class UpgradeTest {
                 server.db.jdbc.query(
                     """SELECT day, prices, value, day_before, compared, rose, fell, from_prices FROM price_day
                    WHERE source = 'cardmarket' AND currency = 'EUR' AND language = 'en' ORDER BY day""",
-                ) { rs, _ ->
-                    val dayBefore = rs.getLong(4).takeUnless { rs.wasNull() }
+                ) { row, _ ->
+                    val dayBefore = row.getLong(4).takeUnless { row.wasNull() }
                     tuple(
-                        rs.getLong(1) - newest,
-                        rs.getLong(2),
-                        rs.getLong(3),
+                        row.getLong(1) - newest,
+                        row.getLong(2),
+                        row.getLong(3),
                         dayBefore?.minus(newest),
-                        rs.getLong(5),
-                        rs.getLong(6),
-                        rs.getLong(7),
-                        rs.getLong(8),
+                        row.getLong(5),
+                        row.getLong(6),
+                        row.getLong(7),
+                        row.getLong(8),
                     )
                 }
             assertThat(totals).containsExactly(
@@ -389,7 +388,10 @@ class UpgradeTest {
         }
     }
 
-    /** What the server before this one leaves, with somebody signed in to the app and to the backoffice, and pictures and keys. */
+    /**
+     * What the server before this one leaves, with somebody signed in to the app and to the backoffice, and pictures
+     * and keys.
+     */
     @Test
     fun `a database that has the totals gets who was active and who are administrators, and nothing else changes`() {
         val now = TestClock.START.toEpochMilli()
@@ -418,7 +420,8 @@ class UpgradeTest {
                         user: String,
                         usedAt: Long,
                     ) = jdbc.update(
-                        "INSERT INTO session (id, user_id, key_hash, device, signed_in_at, last_used_at, expires_at) VALUES (?, ?, ?, 'iPhone', ?, ?, ?)",
+                        "INSERT INTO session (id, user_id, key_hash, device, signed_in_at, last_used_at, " +
+                            "expires_at) VALUES (?, ?, ?, 'iPhone', ?, ?, ?)",
                         id,
                         user,
                         Keys.hash(id),
@@ -438,7 +441,8 @@ class UpgradeTest {
                         Triple("b2", "mira", now - 6000),
                     )) {
                         jdbc.update(
-                            """INSERT INTO backoffice_session (id, key_hash, provider, issuer, subject, admins_group, name, signed_in_at, expires_at)
+                            """INSERT INTO backoffice_session (id, key_hash, provider, issuer, subject,
+                               admins_group, name, signed_in_at, expires_at)
                            VALUES (?, ?, 'home', 'http://localhost:1', 'person-1', 'admins', ?, ?, ?)""",
                             id,
                             Keys.hash(id),
@@ -458,12 +462,12 @@ class UpgradeTest {
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
             assertThat(
-                jdbc.query("SELECT user_id, at FROM user_activity") { rs, _ -> rs.getString(1) to rs.getLong(2) },
+                jdbc.query("SELECT user_id, at FROM user_activity") { row, _ -> row.getString(1) to row.getLong(2) },
             ).containsExactly("id-anna" to now - 5000)
             assertThat(
                 jdbc.query(
                     "SELECT subject, name, signed_in_at FROM backoffice_administrator",
-                ) { rs, _ -> tuple(rs.getString(1), rs.getString(2), rs.getLong(3)) },
+                ) { row, _ -> tuple(row.getString(1), row.getString(2), row.getLong(3)) },
             ).containsExactly(tuple("person-1", "mira", now - 6000))
             // The key goes on working, and what it brings is remembered from now on.
             Client(server, key).cards(card("en/moss-3", "en/moss"))
@@ -581,9 +585,9 @@ class UpgradeTest {
         }
 
         insert("card_set", "en/moss", "en", """{"id":"en/moss","name":"Moss Hollow"}""", false, 1, 0)
-        for (n in 1..2) {
-            val body = """{"id":"en/moss-$n","set":"en/moss","name":"Pebblit","number":"$n"}"""
-            insert("card", "en/moss-$n", "en/moss", "en", n, body, "{}", null, null, false, 1, 0)
+        for (number in 1..2) {
+            val body = """{"id":"en/moss-$number","set":"en/moss","name":"Pebblit","number":"$number"}"""
+            insert("card", "en/moss-$number", "en/moss", "en", number, body, "{}", null, null, false, 1, 0)
         }
 
         // By day, from four days before the newest one. The day in the middle is missing.
@@ -644,6 +648,7 @@ class UpgradeTest {
     }
 
     private companion object {
+
         val ADDED =
             setOf(
                 "confirmed_at",

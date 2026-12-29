@@ -12,6 +12,7 @@ class Client(
     private val server: Server,
     val key: String?,
 ) {
+
     fun get(
         path: String,
         vararg headers: Pair<String, String>,

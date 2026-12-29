@@ -12,8 +12,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 
-/** `api/openapi.yaml`, and the check that the server does what it says. Every answer in the tests goes through [check]. */
+/**
+ * `api/openapi.yaml`, and the check that the server does what it says. Every answer in the tests goes through [check].
+ */
 object Contract {
+
     private val METHODS = setOf("get", "post", "put", "patch", "delete")
     private val json = ObjectMapper()
     private val document =
@@ -46,7 +49,10 @@ object Contract {
             }
         }
 
-    /** The schemas used in JSON answers that don't allow more fields. A generated client would refuse an answer from a newer server. */
+    /**
+     * The schemas used in JSON answers that don't allow more fields. A generated client would refuse an answer from a
+     * newer server.
+     */
     fun closedAnswers(): Set<String> {
         val found = sortedSetOf<String>()
         val seen = HashSet<String>()
@@ -106,9 +112,8 @@ object Contract {
             resolve(
                 operation.get("responses").get("$status")
                     ?: error(
-                        "$method $template doesn't say that it can answer $status: ${String(
-                            body.copyOf(minOf(body.size, 500)),
-                        )}",
+                        "$method $template doesn't say that it can answer $status: " +
+                            String(body.copyOf(minOf(body.size, 500))),
                     ),
             )
         val content = response.get("content")
@@ -120,9 +125,8 @@ object Contract {
         val media =
             content.get(type)
                 ?: error(
-                    "$method $template answers $status as $type, and the contract says ${content.properties().map {
-                        it.key
-                    }}",
+                    "$method $template answers $status as $type, and the contract says " +
+                        content.properties().map { it.key },
                 )
         if (type == null || !(type.endsWith("/json") || type.endsWith("+json"))) return // not the lines of NDJSON
         validate("$method $template $status", media.get("schema"), String(body))

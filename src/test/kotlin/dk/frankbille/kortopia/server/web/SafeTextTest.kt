@@ -4,6 +4,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
 class SafeTextTest {
+
     @Test
     fun `short and ordinary text is unchanged`() {
         for (text in listOf(
@@ -68,6 +69,7 @@ class SafeTextTest {
         )) {
             assertThat(safeText(text, 200).length).isLessThanOrEqualTo(200)
         }
+
         assertThat(System.nanoTime() - begin).isLessThan(2_000_000_000)
     }
 }

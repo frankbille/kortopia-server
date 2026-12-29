@@ -14,6 +14,7 @@ import java.nio.file.Files
 /** The server refuses to start rather than run unsafely. */
 @ExtendWith(OutputCaptureExtension::class)
 class SettingsRulesTest {
+
     private val good = DatabaseProperties("jdbc:postgresql://db/kortopia", "kortopia", "f3a9c17be2d84460")
 
     private fun findProblems(settings: KortopiaProperties): List<String> =

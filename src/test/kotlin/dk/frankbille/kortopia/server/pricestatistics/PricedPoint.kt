@@ -9,5 +9,6 @@ class PricedPoint(
     val market: Long?,
     val low: Long?,
 ) {
+
     val worth get() = market ?: low
 }

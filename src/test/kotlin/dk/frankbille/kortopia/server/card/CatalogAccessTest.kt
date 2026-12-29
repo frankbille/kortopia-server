@@ -58,6 +58,7 @@ private fun Client.deliverStatuses() =
     }
 
 class CatalogAccessTest {
+
     private val server = Server.shared
 
     @BeforeEach

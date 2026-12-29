@@ -15,7 +15,8 @@ val USUAL = mapOf("DKK" to "8.0", "USD" to "1.25", "JPY" to "200")
 /** A file in the shape of the bank's, the newest day first. A rate is written just as it is given. */
 fun bankXml(days: List<Pair<String, Map<String, String>>>): String =
     """<?xml version="1.0" encoding="UTF-8"?>
-<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+<gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01"
+    xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
 <gesmes:subject>Reference rates</gesmes:subject>
 <gesmes:Sender><gesmes:name>An invented bank</gesmes:name></gesmes:Sender>
 <Cube>

@@ -7,6 +7,7 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class DeliveryLineReaderTest {
+
     private fun read(
         text: String,
         limits: DeliveryLimits = DeliveryLimits(),

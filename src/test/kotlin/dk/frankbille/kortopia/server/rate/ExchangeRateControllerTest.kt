@@ -125,7 +125,9 @@ class ExchangeRateControllerTest {
             assertThat(history["days"].get(0).get("rates").readRate("DKK")).isEqualByComparingTo("8")
 
             for (wrong in listOf("from=yesterday", "to=2030-13-01", "from=2030-6-1", "from=2030-06-17&to=2030-06-14")) {
-                assertThat(user.get("/rates/history?$wrong").status).describedAs(wrong).isEqualTo(400)
+                assertThat(user.get("/rates/history?$wrong").status)
+                    .describedAs(wrong)
+                    .isEqualTo(400)
             }
         }
 

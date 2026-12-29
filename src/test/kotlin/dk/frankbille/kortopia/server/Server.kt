@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.sql.DataSource
 
 /**
- * The whole server with a database of its own, on PostgreSQL in a container. Tests talk to it over HTTP, as the app does.
+ * The whole server with a database of its own, on PostgreSQL in a container. Tests talk to it over HTTP, as the app
+ * does.
  *
  * @param prepare is run on the empty database before the server starts, as to fill it as an older version left it
  */
@@ -32,6 +33,7 @@ class Server(
     vararg settings: String,
     prepare: ((DataSource) -> Unit)? = null,
 ) : AutoCloseable {
+
     private val dataDir = Files.createTempDirectory("kortopia-test")
     private val databaseSettings: Array<String> = newDatabase()
     val context: ConfigurableApplicationContext =
@@ -92,7 +94,10 @@ class Server(
         createUser(ADMIN, password = PASSWORD, isAdministrator = true, isEmailTrusted = true)
     }
 
-    /** The value of portfolios and the totals of prices for each day are worked out after the answer. This waits until there is nothing left to do. */
+    /**
+     * The value of portfolios and the totals of prices for each day are worked out after the answer. This waits until
+     * there is nothing left to do.
+     */
     fun settled() {
         val until = System.nanoTime() + Duration.ofSeconds(10).toNanos()
         for (left in listOf("portfolio_value_work WHERE from_day IS NOT NULL", "price_day_work WHERE todo = TRUE")) {
@@ -138,7 +143,8 @@ class Server(
         val before = db.jdbc.queryForObject("SELECT COUNT(*) FROM administrator_action", Long::class.java)
         val changed = bean<UserAdministrationService>().changeUser(administrator, userId, input)
         db.jdbc.update(
-            "DELETE FROM administrator_action WHERE number > (SELECT COALESCE(MAX(number), 0) FROM (SELECT number FROM administrator_action ORDER BY number LIMIT ?) kept)",
+            "DELETE FROM administrator_action WHERE number > (SELECT COALESCE(MAX(number), 0) " +
+                "FROM (SELECT number FROM administrator_action ORDER BY number LIMIT ?) kept)",
             before,
         )
         db.jdbc.update("DELETE FROM session WHERE id = ?", administrator.sessionId)
@@ -159,12 +165,14 @@ class Server(
     override fun close() = context.close()
 
     companion object {
+
         const val ADMIN = "keeper"
         const val PASSWORD = "correct horse battery staple"
         private val databases = AtomicInteger()
 
         /**
-         * Without autovacuum: it could count the rows of a table just when a test has emptied it. The database would then go on believing that it is nearly
+         * Without autovacuum: it could count the rows of a table just when a test has emptied it. The database would
+         * then go on believing that it is nearly
          * empty, and work out thousands of prices in a way that takes minutes.
          */
         private val postgres by lazy {

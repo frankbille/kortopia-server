@@ -117,8 +117,10 @@ fun Client.images(
     val body = ByteArrayOutputStream()
     for ((name, content) in files) {
         body.write(
-            "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"; filename=\"file\"\r\nContent-Type: image/png\r\n\r\n"
-                .toByteArray(),
+            (
+                "--$boundary\r\nContent-Disposition: form-data; name=\"$name\"; filename=\"file\"\r\n" +
+                    "Content-Type: image/png\r\n\r\n"
+            ).toByteArray(),
         )
         body.write(content)
         body.write("\r\n".toByteArray())

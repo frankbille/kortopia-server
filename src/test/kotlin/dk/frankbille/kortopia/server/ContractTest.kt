@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 
 class ContractTest {
+
     @Test
     fun `the server has exactly the addresses that are written down`() {
         val mappings =

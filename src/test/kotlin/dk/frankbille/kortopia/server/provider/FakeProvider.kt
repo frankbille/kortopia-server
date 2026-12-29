@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
 class FakeProvider(
     private val refreshes: Boolean = false,
 ) : AutoCloseable {
+
     private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     val issuer = "http://127.0.0.1:${http.address.port}"
     val key: RSAKey = RSAKeyGenerator(2048).keyID("one").generate()
@@ -189,7 +190,9 @@ class FakeProvider(
         check(authorize.startsWith("$issuer/authorize?")) { authorize }
         val query = parse(authorize.substringAfter('?'))
         check(
-            query["client_id"] == CLIENT && query["response_type"] == "code" && query["code_challenge_method"] == "S256",
+            query["client_id"] == CLIENT &&
+                query["response_type"] == "code" &&
+                query["code_challenge_method"] == "S256",
         ) {
             authorize
         }
@@ -230,6 +233,7 @@ class FakeProvider(
     override fun close() = http.stop(0)
 
     companion object {
+
         const val CLIENT = "kortopia-test"
         const val CODE = "code-from-provider"
 

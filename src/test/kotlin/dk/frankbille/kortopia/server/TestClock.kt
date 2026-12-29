@@ -7,6 +7,7 @@ import java.time.ZoneOffset
 
 /** Time stands still, until a test moves it. */
 class TestClock : Clock() {
+
     @Volatile
     var now: Instant = START
 
@@ -21,6 +22,7 @@ class TestClock : Clock() {
     }
 
     companion object {
+
         val START: Instant = Instant.parse("2030-06-15T12:00:00Z")
     }
 }
