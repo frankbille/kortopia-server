@@ -16,7 +16,7 @@
   <dl class="tiles">
     <div><dt>Sets</dt><dd th:text="${format.number(status.sets)}">0</dd></div>
     <div><dt>Cards</dt><dd th:text="${format.number(status.cards)}">0</dd></div>
-    <div><dt>Pictures</dt><dd th:text="${format.number(status.pictures)}">0</dd></div>
+    <div><dt>Cards with a picture</dt><dd th:text="${format.number(status.pictures)}">0</dd></div>
     <div><dt>Prices now</dt><dd th:text="${format.number(status.prices)}">0</dd></div>
     <div><dt>Prices over all days</dt><dd th:text="${status.history.text}">0</dd></div>
     <div>
@@ -58,12 +58,12 @@
     </table>
   </div>
 
-  <h2>Space</h2>
+  <h2>The server</h2>
   <dl class="list">
-    <div><dt>Database</dt><dd th:text="${format.size(status.databaseBytes)}">1.2 GB</dd></div>
-    <div><dt>Pictures</dt><dd th:text="${format.size(status.pictureBytes)}">1.2 GB</dd></div>
+    <div><dt>Version</dt><dd th:text="${status.version}">dev</dd></div>
+    <div><dt>Space for the database</dt><dd th:text="${format.size(status.databaseBytes)}">1.2 GB</dd></div>
+    <div><dt>Space for pictures</dt><dd th:text="${format.size(status.pictureBytes)}">1.2 GB</dd></div>
     <div><dt>Free on the disk</dt><dd th:text="${format.size(status.freeBytes)} + ' of ' + ${format.size(status.diskBytes)}">12.0 GB of 40.0 GB</dd></div>
-    <div><dt>Server version</dt><dd th:text="${status.version}">dev</dd></div>
   </dl>
 </main>
 </body>

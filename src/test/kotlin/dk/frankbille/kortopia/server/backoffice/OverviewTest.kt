@@ -38,9 +38,9 @@ class OverviewTest {
         val page = overview()
         assertThat(page.status).isEqualTo(200)
         assertThat(page.text).contains("Something looks wrong There are no cards").doesNotContain("All is well", "There are no prices")
-        assertThat(page.text).contains("Sets 0 Cards 0 Pictures 0 Prices now 0 Prices over all days 0 Users 1")
+        assertThat(page.text).contains("Sets 0 Cards 0 Cards with a picture 0 Prices now 0 Prices over all days 0 Users 1")
         assertThat(page.text).contains("Sets Never Cards Never Pictures Never Prices Never").contains("Newest prices Not yet.")
-        assertThat(page.text).contains("Pictures 0 bytes").doesNotContain("turned off")
+        assertThat(page.text).contains("Space for pictures 0 bytes").doesNotContain("turned off")
         assertThat(page.html).contains("aria-current=\"page\"")
     }
 
@@ -50,9 +50,9 @@ class OverviewTest {
         sync.sets(removed("en/moss2"))
         sync.cards(card("en/moss1-001"), card("en/moss1-002"), card("en/moss1-003"))
         sync.cards(removed("en/moss1-003"))
-        // The same picture for two cards is one file, and so is the small one made from it.
+        // The same picture for two cards is one file.
         val picture = picture(600, 825)
-        sync.images("large:en/moss1-001" to picture, "large:en/moss1-002" to picture)
+        sync.images("large:en/moss1-001" to picture, "large:en/moss1-002" to picture, "small:en/moss1-001" to picture, "small:en/moss1-002" to picture)
         sync.prices("2030-06-13", price("en/moss1-001", 100))
         sync.prices("2030-06-14", price("en/moss1-001", 110), price("en/moss1-002", null, low = 5), price("en/moss1-002", null, version = "reverse"))
         val users = server.bean<Users>()
@@ -61,10 +61,10 @@ class OverviewTest {
 
         val page = overview()
         assertThat(page.text).contains("All is well")
-        assertThat(page.text).contains("Sets 1 Cards 2 Pictures 2 Prices now 2 Prices over all days 4 Users 2 1 turned off")
+        assertThat(page.text).contains("Sets 1 Cards 2 Cards with a picture 2 Prices now 2 Prices over all days 4 Users 2 1 turned off")
         assertThat(page.text).contains("Sets 15 June 2030, 14:00 just now Cards 15 June 2030, 14:00 just now")
         assertThat(page.rows).contains(listOf("cardmarket", "EUR", "14 June 2030"))
-        assertThat(page.text).containsPattern("Database [0-9.]+ (KB|MB) Pictures [0-9.]+ KB Free on the disk [0-9,.]+ (GB|TB) of")
+        assertThat(page.text).containsPattern("Version dev Space for the database [0-9.]+ (KB|MB) Space for pictures ${Regex.escape(Format.size(picture.size.toLong()))} Free on the disk [0-9,.]+ (GB|TB) of")
         // Nothing about who is here.
         assertThat(page.html).doesNotContain("bo@example.org", "example.org", sync.key!!)
     }

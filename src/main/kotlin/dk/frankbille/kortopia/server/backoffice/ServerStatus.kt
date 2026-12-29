@@ -35,6 +35,7 @@ data class Status(
     val sources: List<PriceSource>,
     val sets: Long,
     val cards: Long,
+    /** Cards that have one. */
     val pictures: Long,
     val pictureBytes: Long,
     val prices: Long,
@@ -79,10 +80,9 @@ class ServerStatus(private val db: Database, private val settings: Settings, pri
         }
         val sets = one("SELECT COUNT(*) FROM card_set WHERE removed = FALSE")
         val cards = one("SELECT COUNT(*) FROM card WHERE removed = FALSE")
-        // Cards with the same picture share its file.
-        val (pictures, pictureBytes) = jdbc.query(
-            "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM (SELECT sha256, MAX(bytes) AS bytes FROM card_image GROUP BY sha256) files",
-        ) { rs, _ -> rs.getLong(1) to rs.getLong(2) }.single()
+        val pictures = one("SELECT COUNT(*) FROM card WHERE removed = FALSE AND (large_image IS NOT NULL OR small_image IS NOT NULL)")
+        // Of the files: two sizes for a card, and cards with the same picture share it.
+        val pictureBytes = one("SELECT COALESCE(SUM(bytes), 0) FROM (SELECT MAX(bytes) AS bytes FROM card_image GROUP BY sha256) files")
         val prices = one("SELECT COUNT(*) FROM price_series WHERE market IS NOT NULL OR low IS NOT NULL")
         val (free, disk) = disk()
         return Status(

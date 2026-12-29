@@ -17,7 +17,6 @@ a browser --------------- a cookie --------> /backoffice
 | `users` | Signing in, sessions, providers, administration, sync keys. `Security` says who may do what, all in one place |
 | `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `users` |
 | `db` | The connection, and `Feeds`: how changes get their numbers |
-| `backoffice` | The website for administrators: its pages, and what they ask the database |
 | `web` | Errors, limits on size, the log of requests, caching |
 | the package itself | `Settings`, `Passwords`, `Housekeeping` |
 
