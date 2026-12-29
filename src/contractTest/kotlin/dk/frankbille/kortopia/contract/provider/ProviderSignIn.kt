@@ -14,7 +14,6 @@ class ProviderSignIn(
     private val person: PretendPerson,
 ) {
 
-
     /** With its name. */
     var cookie = ""
         private set

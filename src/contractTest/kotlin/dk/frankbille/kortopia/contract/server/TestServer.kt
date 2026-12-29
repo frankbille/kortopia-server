@@ -17,7 +17,7 @@ import java.util.concurrent.Semaphore
  */
 class TestServer(
     program: ServerProgram = ServerProgram.underTest,
-    private val settings: Map<String, String> = emptyMap(),
+    private var settings: Map<String, String> = emptyMap(),
     private val emptyButSet: Set<String> = emptySet(),
 ) : AutoCloseable {
 
@@ -60,13 +60,15 @@ class TestServer(
         process.stop()
     }
 
-    /** The same database and folder, with this version of the server. */
+    /** The same database and folder, with this version of the server, and with [changed] settings from now on. */
     fun startAgain(
         program: ServerProgram = ServerProgram.underTest,
+        changed: Map<String, String> = emptyMap(),
     ) {
         if (process.isRunning) {
             stop()
         }
+        settings = settings + changed
         process = start(program)
     }
 

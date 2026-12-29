@@ -6,6 +6,8 @@ import java.security.KeyPairGenerator
 import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.util.Base64
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /** Signs what the [PretendProvider] says about somebody, with a key of its own (RS256). */
 class ProviderSignature {
@@ -29,8 +31,7 @@ class ProviderSignature {
 
     /** As a JSON Web Token. */
     fun sign(claims: Map<String, Any>): String {
-        val header = mapOf("alg" to "RS256", "typ" to "JWT", "kid" to KEY_ID)
-        val content = json(header) + "." + json(claims)
+        val content = content("RS256", claims)
         val signature = Signature.getInstance("SHA256withRSA").run {
             initSign(keys.private)
             update(content.toByteArray())
@@ -38,6 +39,29 @@ class ProviderSignature {
         }
         return content + "." + base64(signature)
     }
+
+    /** A token that says it needs no signature. */
+    fun unsigned(claims: Map<String, Any>): String =
+        content("none", claims) + "."
+
+    /** A token signed with something both sides know, such as the client's secret, and not with the key. */
+    fun signWithSecret(
+        claims: Map<String, Any>,
+        secret: String,
+    ): String {
+        val content = content("HS256", claims)
+        val signature = Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(secret.toByteArray(), algorithm))
+            doFinal(content.toByteArray())
+        }
+        return content + "." + base64(signature)
+    }
+
+    private fun content(
+        algorithm: String,
+        claims: Map<String, Any>,
+    ): String =
+        json(mapOf("alg" to algorithm, "typ" to "JWT", "kid" to KEY_ID)) + "." + json(claims)
 
     private fun json(value: Map<String, Any>): String =
         base64(Answer.mapper.writeValueAsBytes(value))
