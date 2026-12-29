@@ -7,6 +7,7 @@ import dk.frankbille.kortopia.server.settings.SettingsRules
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories
 import org.springframework.transaction.annotation.EnableTransactionManagement
 import org.springframework.transaction.annotation.RollbackOn
 
@@ -14,6 +15,7 @@ private const val MOST_CONNECTIONS = 10
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(KortopiaProperties::class)
+@EnableJpaRepositories("dk.frankbille.kortopia.server", queryEnhancerSelector = PlainQueryEnhancerSelector::class)
 @EnableTransactionManagement(proxyTargetClass = true, rollbackOn = RollbackOn.ALL_EXCEPTIONS)
 class DatabaseConfiguration {
 

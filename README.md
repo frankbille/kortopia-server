@@ -113,7 +113,7 @@ All are environment variables. The server refuses to start if something is missi
 | `KORTOPIA_GROUP_DAYS` | `30` | With a users' group: how many days somebody stays signed in when the provider says nothing about them, because the app isn't used or the provider can't be reached |
 | `KORTOPIA_VERSION` | `latest` | Only for the compose files: which image to use |
 | `KORTOPIA_PORT` | `8080` | Only for `docker-compose.yml`: the port on this machine |
-| `JDK_JAVA_OPTIONS` | see the `Dockerfile` | Java's own settings, such as `-Xmx256m`. Setting it replaces them all |
+| `JDK_JAVA_OPTIONS` | see the `Dockerfile` | Java's own settings, such as `-Xmx224m`. Setting it replaces them all |
 
 For more providers, add variables with another word than `MAIN`. At the provider, register the address
 `https://<your server>/api/v1/auth/oidc/main/callback`, with the same word in small letters.
