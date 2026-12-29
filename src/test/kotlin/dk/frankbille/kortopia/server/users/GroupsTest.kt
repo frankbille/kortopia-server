@@ -102,12 +102,17 @@ class GroupsTest {
 
     @Test
     fun `two devices that come for the first time together get the same user`() {
-        person("mira", "users")
-        val codes = (1..4).map { code() }
-        val answers = codes.map { CompletableFuture.supplyAsync { server.anonymous().post("/auth/oidc/finish", it + ("device" to "x")) } }.map { it.get() }
-        assertThat(answers.map { it.status }).containsOnly(200)
-        assertThat(answers.map { it["user"].get("id").asString() }.toSet()).hasSize(1)
-        assertThat(usernames()).containsExactly("mira")
+        // Many times, as it depends on who comes in between whom. PostgreSQL lets them write at the same time.
+        val names = (1..15).map { "mira$it" }
+        for (name in names) {
+            server.bean<Attempts>().forgetAll()
+            person(name, "users")
+            val codes = (1..4).map { code() }
+            val answers = codes.map { CompletableFuture.supplyAsync { server.anonymous().post("/auth/oidc/finish", it + ("device" to "x")) } }.map { it.get() }
+            assertThat(answers.map { it.status }).describedAs(name).containsOnly(200)
+            assertThat(answers.map { it["user"].get("id").asString() }.toSet()).describedAs(name).hasSize(1)
+        }
+        assertThat(usernames()).containsExactlyInAnyOrderElementsOf(names)
     }
 
     @Test

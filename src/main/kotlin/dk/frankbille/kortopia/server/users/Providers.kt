@@ -231,17 +231,19 @@ class Providers(
     }
 
     private fun findOrMake(person: Person, users: Users): User = db.write {
-        jdbc.query(
+        fun already(): User? = jdbc.query(
             "SELECT u.* FROM app_user u JOIN identity i ON i.user_id = u.id WHERE i.issuer = ? AND i.subject = ?", Users.row, person.issuer, person.subject,
-        ).firstOrNull()?.let { return@write if (it.disabled) throw noUser() else it }
+        ).firstOrNull()?.also { if (it.disabled) throw noUser() }
+        already()?.let { return@write it }
         val email = person.email?.takeIf { person.emailVerified }
         val known = email?.let(users::byLogin)
         if (known != null && known.emailTrusted && !known.administrator && !known.disabled && !hasAnother(known.id, person.issuer)) {
             add(known.id, person)
             return@write known
         }
-        if (!settings.signUp && person.inUsersGroup != true) throw noUser()
-        if (person.inUsersGroup == true && looksLikeSomebody(person, users)) throw notTied()
+        if (!settings.signUp && person.inUsersGroup != true) return@write already() ?: throw noUser()
+        // On PostgreSQL, another device of the same person can have been saved since we looked. Then this is the user it made, and not somebody else's.
+        if (person.inUsersGroup == true && looksLikeSomebody(person, users)) return@write already() ?: throw notTied()
         // Without an email that already belongs to somebody: this is then another user.
         val new = users.create(freeName(person, users), email.takeIf { known == null }, null, administrator = false, emailTrusted = false)
         add(new.id, person)
