@@ -3,10 +3,17 @@ package dk.frankbille.kortopia.server.web
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
-class RememberedTest {
+class SafeTextTest {
     @Test
     fun `short and ordinary text is unchanged`() {
-        for (text in listOf("", "Pebblit in Moss Hollow", "en/moss1-001", "kp is not a key", "me @ home", "Ærø æøå 苔")) {
+        for (text in listOf(
+            "",
+            "Pebblit in Moss Hollow",
+            "en/moss1-001",
+            "kp is not a key",
+            "me @ home",
+            "Ærø æøå 苔",
+        )) {
             assertThat(safeText(text, 100)).isEqualTo(text)
         }
     }
@@ -45,14 +52,22 @@ class RememberedTest {
         assertThat(safeText("abcdef", 5)).isEqualTo("abcd…")
         assertThat(safeText("a\uD83D\uDE00cd", 3)).isEqualTo("a\uD83D\uDE00…")
         assertThat(safeText("ab\uD83D\uDE00d", 3)).isEqualTo("ab…")
-        assertThat(safeText("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00", 3)).isEqualTo("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00")
+        assertThat(
+            safeText("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00", 3),
+        ).isEqualTo("\uD83D\uDE00\uD83D\uDE00\uD83D\uDE00")
         assertThat(safeText("x".repeat(100_000), 200)).hasSize(200)
     }
 
     @Test
     fun `a very long text takes no time`() {
         val begin = System.nanoTime()
-        for (text in listOf("y".repeat(1_000_000), "y@".repeat(500_000), "kpk_".repeat(250_000))) assertThat(safeText(text, 200).length).isLessThanOrEqualTo(200)
+        for (text in listOf(
+            "y".repeat(1_000_000),
+            "y@".repeat(500_000),
+            "kpk_".repeat(250_000),
+        )) {
+            assertThat(safeText(text, 200).length).isLessThanOrEqualTo(200)
+        }
         assertThat(System.nanoTime() - begin).isLessThan(2_000_000_000)
     }
 }
