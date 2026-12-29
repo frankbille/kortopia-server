@@ -1,0 +1,7 @@
+GET /api/v1/sets
+
+304
+cache-control: private, no-cache
+etag: W/"<a checksum>"
+
+(empty)

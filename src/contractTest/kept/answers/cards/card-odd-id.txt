@@ -1,0 +1,18 @@
+GET /api/v1/cards/en/moss1-%253F+%C3%A9
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "id": "en/moss1-%3F+é",
+  "set": "en/moss1",
+  "name": "Mossy <\\> <U+2028> 🌿",
+  "number": "?",
+  "versions": [
+    ""
+  ],
+  "reprinted": false,
+  "stamped": false,
+  "images": {}
+}

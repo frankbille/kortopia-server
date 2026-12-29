@@ -1,0 +1,35 @@
+GET /api/v1/sets
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "sets": [
+    {
+      "id": "en/moss1",
+      "language": "en",
+      "name": "Moss Hollow",
+      "names": {
+        "da": "Mosdalen",
+        "ja": "こけの谷"
+      },
+      "series": "Hollow",
+      "code": "MHO",
+      "releaseDate": "2024-03-01",
+      "official": 98
+    },
+    {
+      "id": "ja/koke1",
+      "language": "ja",
+      "name": "こけの谷",
+      "releaseDate": "2023-11-10"
+    },
+    {
+      "id": "en/fern1",
+      "language": "en",
+      "name": "Fern \"Gully\" & Sons"
+    }
+  ]
+}

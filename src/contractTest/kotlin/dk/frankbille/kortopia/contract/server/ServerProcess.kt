@@ -1,0 +1,84 @@
+package dk.frankbille.kortopia.contract.server
+
+import java.net.ServerSocket
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+
+/** The server, running as a program of its own. All it is told is in [environment], as when it runs in a container. */
+class ServerProcess(
+    program: ServerProgram,
+    environment: Map<String, String>,
+) {
+
+    val port = freePort()
+    private val folder: Path = Files.createTempDirectory("kortopia-contract")
+    private val log: Path = folder.resolve("log.txt")
+
+    /** Where it puts what it receives until it is done with it. */
+    val temporaryFiles: Path = Files.createDirectory(folder.resolve("temporary"))
+
+    private val process: Process = ProcessBuilder(command(program))
+        .directory(folder.toFile())
+        .redirectErrorStream(true)
+        .redirectOutput(log.toFile())
+        .apply {
+            // Nothing from the machine the tests run on may matter. These are as in the image.
+            environment().clear()
+            environment()["LANG"] = "en_US.UTF-8"
+            environment()["LC_ALL"] = "en_US.UTF-8"
+            environment()["TZ"] = "UTC"
+            environment()["SERVER_PORT"] = port.toString()
+            environment().putAll(environment)
+        }
+        .start()
+
+    init {
+        Runtime.getRuntime().addShutdownHook(Thread { process.destroyForcibly() })
+    }
+
+    val isRunning: Boolean
+        get() = process.isAlive
+
+    /** All it has written so far. */
+    fun output(): String =
+        Files.readString(log)
+
+    /** Asks it to stop, as `docker stop` does, and gives what it ends with. */
+    fun stop(): Int {
+        process.destroy()
+        return exitCode()
+    }
+
+    /** Waits until it stops by itself. */
+    fun exitCode(): Int {
+        if (!process.waitFor(STOPS_WITHIN.toSeconds(), TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            error("The server didn't stop within $STOPS_WITHIN:\n${output()}")
+        }
+        return process.exitValue()
+    }
+
+    private fun command(program: ServerProgram): List<String> =
+        listOf(
+            Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            // The memory it has in the image.
+            "-Xmx256m",
+            "-XX:+UseSerialGC",
+            "-XX:+ExitOnOutOfMemoryError",
+            "--enable-native-access=ALL-UNNAMED",
+            "-Djava.io.tmpdir=$temporaryFiles",
+            "-jar",
+            program.jar.toString(),
+        )
+
+    private fun freePort(): Int =
+        ServerSocket(0).use { it.localPort }
+
+    private companion object {
+
+        /** Docker waits 10 seconds before it kills. */
+        val STOPS_WITHIN: Duration = Duration.ofSeconds(60)
+    }
+}

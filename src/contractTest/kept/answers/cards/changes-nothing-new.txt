@@ -1,0 +1,14 @@
+GET /api/v1/changes/cards?cursor=<epoch>.hMcQqEDj.3.
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.hMcQqEDj.3.",
+  "more": false,
+  "sets": [],
+  "cards": [],
+  "removedSets": [],
+  "removedCards": []
+}
