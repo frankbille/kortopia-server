@@ -1,5 +1,9 @@
 package dk.frankbille.kortopia.server.carddelivery
 
+import dk.frankbille.kortopia.server.Answer
+import dk.frankbille.kortopia.server.Client
+import dk.frankbille.kortopia.server.Contract
+import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.counts
@@ -10,10 +14,6 @@ import dk.frankbille.kortopia.server.fixture.removed
 import dk.frankbille.kortopia.server.fixture.saved
 import dk.frankbille.kortopia.server.fixture.set
 import dk.frankbille.kortopia.server.fixture.sets
-import dk.frankbille.kortopia.server.Answer
-import dk.frankbille.kortopia.server.Client
-import dk.frankbille.kortopia.server.Contract
-import dk.frankbille.kortopia.server.Server
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -30,33 +30,47 @@ class CardDeliveryTest {
         user = server.signedIn("reader")
     }
 
-    private fun cursor() = user.get("/changes/cards").saved200()["cursor"].asString()
+    private fun fetchCursor() = user.get("/changes/cards").expectOk()["cursor"].asString()
 
-    private fun Answer.saved200() = also { assertThat(status).describedAs(text).isEqualTo(200) }
+    private fun Answer.expectOk() = also { assertThat(status).describedAs(text).isEqualTo(200) }
 
-    private fun changedSince(cursor: String) = user.get("/changes/cards?cursor=$cursor").saved200().json
+    private fun fetchChangesSince(cursor: String) = user.get("/changes/cards?cursor=$cursor").expectOk().json
 
-    private val set = set(
-        "en/mh", "series" to "Moss", "code" to "MH", "releaseDate" to "2029-04-01", "official" to 12,
-        "names" to mapOf("ja" to "koke", "da" to "Moshul"),
-    )
-    private val card = card(
-        "en/mh-001", "en/mh", "printed" to "1/12", "position" to 1, "versions" to listOf("normal", "reverse"), "illustrator" to "A. Nobody",
-        "rarity" to "Common", "category" to "Creature", "reprinted" to true,
-        "references" to listOf(mapOf("source" to "elsewhere", "id" to "77", "version" to "reverse")),
-        "extra" to mapOf("hp" to 40, "types" to listOf("Stone"), "attack" to mapOf("name" to "Roll", "damage" to 1.50)),
-    )
+    private val fullSet =
+        set(
+            "en/mh",
+            "series" to "Moss",
+            "code" to "MH",
+            "releaseDate" to "2029-04-01",
+            "official" to 12,
+            "names" to mapOf("ja" to "koke", "da" to "Moshul"),
+        )
+    private val fullCard =
+        card(
+            "en/mh-001",
+            "en/mh",
+            "printed" to "1/12",
+            "position" to 1,
+            "versions" to listOf("normal", "reverse"),
+            "illustrator" to "A. Nobody",
+            "rarity" to "Common",
+            "category" to "Creature",
+            "reprinted" to true,
+            "references" to listOf(mapOf("source" to "elsewhere", "id" to "77", "version" to "reverse")),
+            "extra" to
+                mapOf("hp" to 40, "types" to listOf("Stone"), "attack" to mapOf("name" to "Roll", "damage" to 1.50)),
+        )
 
     @Test
     fun `the same delivery twice changes nothing, and no phone hears of the second`() {
-        assertThat(sync.sets(set).counts()).containsExactly(1, 0, 0, 0)
-        assertThat(sync.cards(card, card("en/mh-002", "en/mh")).counts()).containsExactly(2, 0, 0, 0)
-        val cursor = cursor()
+        assertThat(sync.sets(fullSet).counts()).containsExactly(1, 0, 0, 0)
+        assertThat(sync.cards(fullCard, card("en/mh-002", "en/mh")).counts()).containsExactly(2, 0, 0, 0)
+        val cursor = fetchCursor()
 
-        assertThat(sync.sets(set).counts()).containsExactly(0, 0, 1, 0)
-        assertThat(sync.cards(card, card("en/mh-002", "en/mh")).counts()).containsExactly(0, 0, 2, 0)
+        assertThat(sync.sets(fullSet).counts()).containsExactly(0, 0, 1, 0)
+        assertThat(sync.cards(fullCard, card("en/mh-002", "en/mh")).counts()).containsExactly(0, 0, 2, 0)
 
-        val changes = changedSince(cursor)
+        val changes = fetchChangesSince(cursor)
         assertThat(changes.get("cursor").asString()).isEqualTo(cursor)
         assertThat(changes.ids("cards")).isEmpty()
         assertThat(changes.ids("sets")).isEmpty()
@@ -64,36 +78,49 @@ class CardDeliveryTest {
 
     @Test
     fun `the order of fields in names and extra doesn't count as a change`() {
-        sync.sets(set)
-        sync.cards(card)
-        val turned = card + ("extra" to mapOf("attack" to mapOf("damage" to 1.50, "name" to "Roll"), "types" to listOf("Stone"), "hp" to 40))
+        sync.sets(fullSet)
+        sync.cards(fullCard)
+        val turned =
+            fullCard +
+                (
+                    "extra" to
+                        mapOf(
+                            "attack" to mapOf("damage" to 1.50, "name" to "Roll"),
+                            "types" to listOf("Stone"),
+                            "hp" to 40,
+                        )
+                )
 
         assertThat(sync.cards(turned).counts()).containsExactly(0, 0, 1, 0)
-        assertThat(sync.sets(set + ("names" to mapOf("da" to "Moshul", "ja" to "koke"))).counts()).containsExactly(0, 0, 1, 0)
+        assertThat(
+            sync.sets(fullSet + ("names" to mapOf("da" to "Moshul", "ja" to "koke"))).counts(),
+        ).containsExactly(0, 0, 1, 0)
     }
 
     @Test
     fun `a line has everything about the card, and what is left out is empty afterwards`() {
-        sync.sets(set)
-        sync.cards(card)
+        sync.sets(fullSet)
+        sync.cards(fullCard)
 
         assertThat(sync.cards(card("en/mh-001", "en/mh", "position" to 1)).counts()).containsExactly(0, 1, 0, 0)
 
         val saved = user.get("/cards/en/mh-001")
-        assertThat(saved.json.propertyNames()).containsExactlyInAnyOrder("id", "set", "name", "number", "versions", "reprinted", "stamped", "images")
+        assertThat(
+            saved.json.propertyNames(),
+        ).containsExactlyInAnyOrder("id", "set", "name", "number", "versions", "reprinted", "stamped", "images")
         assertThat(saved["versions"].size()).isZero()
         assertThat(saved["reprinted"].asBoolean()).isFalse()
     }
 
     @Test
     fun `everything that was delivered about a card is in the answer for the card, and details are not in the set`() {
-        sync.sets(set)
-        sync.cards(card)
+        sync.sets(fullSet)
+        sync.cards(fullCard)
 
-        val one = user.get("/cards/en/mh-001")
-        assertThat(one["illustrator"].asString()).isEqualTo("A. Nobody")
-        assertThat(one["references"][0]["id"].asString()).isEqualTo("77")
-        assertThat(one["extra"]["attack"]["name"].asString()).isEqualTo("Roll")
+        val answer = user.get("/cards/en/mh-001")
+        assertThat(answer["illustrator"].asString()).isEqualTo("A. Nobody")
+        assertThat(answer["references"][0]["id"].asString()).isEqualTo("77")
+        assertThat(answer["extra"]["attack"]["name"].asString()).isEqualTo("Roll")
         val listed = user.get("/sets/en/mh")["cards"][0]
         assertThat(listed.has("extra")).isFalse()
         assertThat(listed.has("references")).isFalse()
@@ -102,8 +129,8 @@ class CardDeliveryTest {
 
     @Test
     fun `what is listed can be sent back as it is`() {
-        sync.sets(set, set("ja/M1L"), set("en/gone"))
-        sync.cards(card, card("ja/M1L-001", "ja/M1L"), card("en/gone-1", "en/gone", "position" to 4))
+        sync.sets(fullSet, set("ja/M1L"), set("en/gone"))
+        sync.cards(fullCard, card("ja/M1L-001", "ja/M1L"), card("en/gone-1", "en/gone", "position" to 4))
         sync.cards(removed("en/gone-1"))
         sync.sets(removed("en/gone"))
 
@@ -111,13 +138,46 @@ class CardDeliveryTest {
         val cards = sync.get("/ingest/cards")
 
         assertThat(sets.headers.firstValue("Content-Type").get()).startsWith("application/x-ndjson")
-        sets.text.lines().filter { it.isNotEmpty() }.forEach { Contract.checkLine("SetLine", it) }
-        cards.text.lines().filter { it.isNotEmpty() }.forEach { Contract.checkLine("CardLine", it) }
+        sets.text
+            .lines()
+            .filter { it.isNotEmpty() }
+            .forEach { Contract.checkLine("SetLine", it) }
+        cards.text
+            .lines()
+            .filter { it.isNotEmpty() }
+            .forEach { Contract.checkLine("CardLine", it) }
         assertThat(sets.lines.map { it.get("id").asString() }).containsExactlyInAnyOrder("en/gone", "en/mh", "ja/M1L")
-        assertThat(cards.lines.single { it.get("id").asString() == "en/gone-1" }.get("removed").asBoolean()).isTrue()
-        assertThat(cards.lines.single { it.get("id").asString() == "en/gone-1" }.get("position").asInt()).isEqualTo(4)
-        assertThat(sync.sets(*sets.text.lines().filter { it.isNotEmpty() }.toTypedArray()).counts()).containsExactly(0, 0, 3, 0)
-        assertThat(sync.cards(*cards.text.lines().filter { it.isNotEmpty() }.toTypedArray()).counts()).containsExactly(0, 0, 3, 0)
+        assertThat(
+            cards.lines
+                .single { it.get("id").asString() == "en/gone-1" }
+                .get("removed")
+                .asBoolean(),
+        ).isTrue()
+        assertThat(
+            cards.lines
+                .single { it.get("id").asString() == "en/gone-1" }
+                .get("position")
+                .asInt(),
+        ).isEqualTo(4)
+        assertThat(
+            sync
+                .sets(
+                    *sets.text
+                        .lines()
+                        .filter { it.isNotEmpty() }
+                        .toTypedArray(),
+                ).counts(),
+        ).containsExactly(0, 0, 3, 0)
+        assertThat(
+            sync
+                .cards(
+                    *cards.text
+                        .lines()
+                        .filter {
+                            it.isNotEmpty()
+                        }.toTypedArray(),
+                ).counts(),
+        ).containsExactly(0, 0, 3, 0)
     }
 
     @Test
@@ -126,7 +186,13 @@ class CardDeliveryTest {
         val many = (1..5003).map { card("en/mh-$it", "en/mh") }
         assertThat(sync.cards(*many.toTypedArray()).counts()).containsExactly(5003, 0, 0, 0)
 
-        assertThat(sync.get("/ingest/cards").lines.map { it.get("id").asString() }.toSet()).hasSize(5003)
+        assertThat(
+            sync
+                .get("/ingest/cards")
+                .lines
+                .map { it.get("id").asString() }
+                .toSet(),
+        ).hasSize(5003)
     }
 
     @Test
@@ -149,17 +215,45 @@ class CardDeliveryTest {
     fun `refuses lines that don't follow the contract, with the number of the line`() {
         sync.sets(set("en/mh"))
         val good = (1..400).map { card("en/mh-$it", "en/mh") }
-        fun bad(vararg more: Pair<String, Any?>) = card("en/mh-900", "en/mh") + more
-        val wrong: List<Any> = listOf(
-            "not json", "[1]", "null", """{"id":"en/mh-900","removed":true} {}""", """{"id":"en/mh-900","id":"en/mh-901","removed":true}""",
-            bad("colour" to "green"), bad("id" to "en/mh 900"), bad("id" to "EN/mh-900"), bad("id" to "en/a/b"),
-            bad("id" to "en/.."), bad("id" to "en/a;b"), bad("id" to "en/a\\b"), bad("name" to ""),
-            bad("name" to 7), bad("number" to "n".repeat(31)), bad("position" to 1.5), bad("position" to "1"), bad("position" to -1),
-            bad("versions" to listOf("v".repeat(101))), bad("versions" to listOf(null)), bad("reprinted" to "yes"),
-            bad("references" to listOf(mapOf("source" to "x"))), bad("references" to listOf(mapOf("source" to "x", "id" to "1", "more" to 1))),
-            bad("extra" to "text"), bad("extra" to mapOf("long" to "x".repeat(17_000))), bad("names" to mapOf("en" to 1)),
-            bad("names" to (1..31).associate { "l$it" to "x" }), card("en/mh-900", "en/mh") - "number", """{"id":"en/mh-900","set":"en/mh","name":"\ud800","number":"1"}""",
-        )
+
+        fun badCard(vararg more: Pair<String, Any?>) = card("en/mh-900", "en/mh") + more
+        val wrong: List<Any> =
+            listOf(
+                "not json",
+                "[1]",
+                "null",
+                """{"id":"en/mh-900","removed":true} {}""",
+                """{"id":"en/mh-900","id":"en/mh-901","removed":true}""",
+                badCard("colour" to "green"),
+                badCard("id" to "en/mh 900"),
+                badCard("id" to "EN/mh-900"),
+                badCard("id" to "en/a/b"),
+                badCard("id" to "en/.."),
+                badCard("id" to "en/a;b"),
+                badCard("id" to "en/a\\b"),
+                badCard("name" to ""),
+                badCard("name" to 7),
+                badCard("number" to "n".repeat(31)),
+                badCard("position" to 1.5),
+                badCard("position" to "1"),
+                badCard("position" to -1),
+                badCard("versions" to listOf("v".repeat(101))),
+                badCard("versions" to listOf(null)),
+                badCard("reprinted" to "yes"),
+                badCard("references" to listOf(mapOf("source" to "x"))),
+                badCard("references" to listOf(mapOf("source" to "x", "id" to "1", "more" to 1))),
+                badCard("extra" to "text"),
+                badCard("extra" to mapOf("long" to "x".repeat(17_000))),
+                badCard("names" to mapOf("en" to 1)),
+                badCard(
+                    "names" to
+                        (1..31).associate {
+                            "l$it" to "x"
+                        },
+                ),
+                card("en/mh-900", "en/mh") - "number",
+                """{"id":"en/mh-900","set":"en/mh","name":"\ud800","number":"1"}""",
+            )
 
         val answer = sync.deliver("/ingest/cards", good + "" + wrong)
 
@@ -173,8 +267,9 @@ class CardDeliveryTest {
     @Test
     fun `refuses a second line about the same card, and a line that is too long`() {
         sync.sets(set("en/mh"))
-        val lines = (1..30).map { card("en/mh-$it", "en/mh") } +
-            card("en/mh-1", "en/mh", "name" to "Other") + """{"id":"en/mh-31","name":"${"x".repeat(300_000)}"}"""
+        val lines =
+            (1..30).map { card("en/mh-$it", "en/mh") } +
+                card("en/mh-1", "en/mh", "name" to "Other") + """{"id":"en/mh-31","name":"${"x".repeat(300_000)}"}"""
 
         val answer = sync.deliver("/ingest/cards", lines)
 
@@ -233,9 +328,22 @@ class CardDeliveryTest {
     fun `takes compressed lines, and saves nothing of a broken or cut off file`() {
         val text = (1..3000).joinToString("\n") { Answer.mapper.writeValueAsString(set("en/s$it")) }
         val zipped = gzip(text)
-        fun send(body: ByteArray) = sync.send("POST", "/ingest/sets", body, "application/x-ndjson", "Content-Encoding" to "gzip")
 
-        for (broken in listOf(zipped.copyOf(zipped.size - 4), zipped.copyOf(zipped.size / 2), text.toByteArray(), ByteArray(0))) {
+        fun send(body: ByteArray) =
+            sync.send(
+                "POST",
+                "/ingest/sets",
+                body,
+                "application/x-ndjson",
+                "Content-Encoding" to "gzip",
+            )
+
+        for (broken in listOf(
+            zipped.copyOf(zipped.size - 4),
+            zipped.copyOf(zipped.size / 2),
+            text.toByteArray(),
+            ByteArray(0),
+        )) {
             val answer = send(broken)
             assertThat(answer.status).describedAs(answer.text).isEqualTo(400)
             assertThat(answer["code"].asString()).isEqualTo("invalid")
@@ -249,8 +357,12 @@ class CardDeliveryTest {
         val line = """{"id":"en/mh","name":"Moss Hollow"}""".toByteArray()
 
         assertThat(sync.send("POST", "/ingest/sets", line, "application/x-www-form-urlencoded").status).isEqualTo(400)
-        assertThat(sync.send("POST", "/ingest/sets", line, "application/x-ndjson", "Content-Encoding" to "br").status).isEqualTo(400)
-        assertThat(sync.send("POST", "/ingest/sets?allowRemovals=-1", line, "application/x-ndjson").status).isEqualTo(400)
+        assertThat(
+            sync.send("POST", "/ingest/sets", line, "application/x-ndjson", "Content-Encoding" to "br").status,
+        ).isEqualTo(400)
+        assertThat(
+            sync.send("POST", "/ingest/sets?allowRemovals=-1", line, "application/x-ndjson").status,
+        ).isEqualTo(400)
     }
 
     @Test
@@ -266,7 +378,9 @@ class CardDeliveryTest {
         assertThat(refused.counts()).containsExactly(0, 0, 0, 101)
         assertThat(user.get("/sets/en/mh")["cards"].size()).isEqualTo(150)
         assertThat(sync.deliver("/ingest/cards?allowRemovals=1", removals.take(2)).status).isEqualTo(422)
-        assertThat(sync.cards(*removals.toTypedArray(), query = "?allowRemovals=101").counts()).containsExactly(0, 0, 0, 101)
+        assertThat(
+            sync.cards(*removals.toTypedArray(), query = "?allowRemovals=101").counts(),
+        ).containsExactly(0, 0, 0, 101)
         assertThat(user.get("/sets/en/mh")["cards"].size()).isEqualTo(49)
     }
 
@@ -296,7 +410,9 @@ class CardDeliveryTest {
         assertThat(sync.sets(removed("en/mh")).counts()).containsExactly(0, 0, 0, 1)
         assertThat(user.get("/sets/en/mh").status).isEqualTo(404)
         assertThat(user.get("/sets")["sets"].size()).isZero()
-        assertThat(sync.deliver("/ingest/cards", listOf(card("en/mh-1"))).refusals()).containsExactly(1 to "unknown_set")
+        assertThat(
+            sync.deliver("/ingest/cards", listOf(card("en/mh-1"))).refusals(),
+        ).containsExactly(1 to "unknown_set")
         assertThat(sync.sets(set("en/mh")).counts()).containsExactly(0, 1, 0, 0)
     }
 
@@ -313,8 +429,10 @@ class CardDeliveryTest {
     fun `ids with odd characters and ids that differ only in case stay apart`() {
         sync.sets(set("en/odd"), set("ja/M1L"), set("en/m1l"))
         sync.cards(
-            card("en/odd-%3F", "en/odd", "name" to "Query"), card("en/odd-!", "en/odd", "name" to "Bang"),
-            card("ja/M1L-001", "ja/M1L", "name" to "Big"), card("en/m1l-001", "en/m1l", "name" to "Small"),
+            card("en/odd-%3F", "en/odd", "name" to "Query"),
+            card("en/odd-!", "en/odd", "name" to "Bang"),
+            card("ja/M1L-001", "ja/M1L", "name" to "Big"),
+            card("en/m1l-001", "en/m1l", "name" to "Small"),
         )
 
         assertThat(user.get("/cards/en/odd-%253F")["name"].asString()).isEqualTo("Query")
