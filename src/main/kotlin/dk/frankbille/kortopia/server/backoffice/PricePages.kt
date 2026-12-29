@@ -45,7 +45,7 @@ data class DayRow(val day: PriceDay, val came: Long?)
 /** Prices: what came, what it adds up to, what changed the most, and what looks wrong. Whatever costs time to count is ready in `price_day`, see `PriceDayService`. */
 @Controller
 @RequestMapping(PageAddresses.PRICES)
-class PricePages(private val totals: PriceTotals, private val changes: PriceChanges, private val catalog: Catalog, private val clock: Clock) {
+class PricePages(private val totals: PriceTotals, private val changes: PriceChanges, private val catalog: CatalogStatisticsService, private val clock: Clock) {
     @ModelAttribute("left")
     fun left() = totals.left()
 
@@ -110,9 +110,9 @@ class PricePages(private val totals: PriceTotals, private val changes: PriceChan
         model.addAttribute("numbers", shown.asReversed())
     }
 
-    private fun priceless(): List<PricelessRow> = catalog.sets().groupBy { it.set.language }.toSortedMap(compareBy(Format::language)).map { (language, sets) ->
+    private fun priceless(): List<PricelessRow> = catalog.findSets().groupBy { it.set.language }.toSortedMap(compareBy(Format::language)).map { (language, sets) ->
         val counts = sets.map { it.counts }.sum()
-        PricelessRow(language, counts.cards, counts.lost, counts.withoutPrice - counts.lost, gap(language, Lack.PRICES, sets).standsOut)
+        PricelessRow(language, counts.cards, counts.lost, counts.withoutPrice - counts.lost, Gap.of(language, Lack.PRICES, sets).standsOut)
     }.filter { it.cards > 0 }
 
     // Day by day ------------------------------------------------------------------------------------------------------

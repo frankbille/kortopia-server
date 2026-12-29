@@ -1,8 +1,9 @@
 package dk.frankbille.kortopia.server
 
-import dk.frankbille.kortopia.server.backoffice.Catalog
+import dk.frankbille.kortopia.server.backoffice.CatalogStatisticsService
+import dk.frankbille.kortopia.server.backoffice.card.CardPageService
+import dk.frankbille.kortopia.server.backoffice.card.SearchWords
 import dk.frankbille.kortopia.server.cardindex.CardIndexService
-import dk.frankbille.kortopia.server.catalog.Wanted
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.price
@@ -202,13 +203,14 @@ class UpgradeTest {
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
-            val catalog = server.bean<Catalog>()
-            assertThat(catalog.countFound(Wanted("mousseon"), null)).isEqualTo(4500)
-            assertThat(catalog.countFound(Wanted("mousseon 1200"), null)).isEqualTo(3)
-            assertThat(catalog.countFound(Wanted("pebblit"), "en")).isEqualTo(2)
+            val cardPages = server.bean<CardPageService>()
+            val catalog = server.bean<CatalogStatisticsService>()
+            assertThat(cardPages.countCardsFound(SearchWords("mousseon"), null)).isEqualTo(4500)
+            assertThat(cardPages.countCardsFound(SearchWords("mousseon 1200"), null)).isEqualTo(3)
+            assertThat(cardPages.countCardsFound(SearchWords("pebblit"), "en")).isEqualTo(2)
             // Each number is once in a set. 0 isn't one of the printed numbers, and a removed card doesn't count.
-            assertThat(catalog.sets("ja").map { it.counts.printed }).containsOnly(2000)
-            assertThat(catalog.sets("ja").sumOf { it.counts.found }).isEqualTo((1..4500).filter { it != 9 && it / 3 >= 1 }.size.toLong())
+            assertThat(catalog.findSets("ja").map { it.counts.printed }).containsOnly(2000)
+            assertThat(catalog.findSets("ja").sumOf { it.counts.found }).isEqualTo((1..4500).filter { it != 9 && it / 3 >= 1 }.size.toLong())
         }
     }
 

@@ -1,43 +1,43 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${set.name}, ~{::main})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page(${page.set.name}, ~{::main})}">
 <body>
 <main>
   <nav class="path" aria-label="Where this is">
     <a th:href="${to.CARDS}">Cards</a>
-    <a th:href="${to.language(set.language)}" th:text="${format.language(set.language)}">English</a>
-    <a th:if="${set.series != null}" th:href="${to.series(set.language, set.series)}" th:text="${set.series}">Old Moss</a>
+    <a th:href="${to.language(page.set.language)}" th:text="${format.language(page.set.language)}">English</a>
+    <a th:if="${page.set.series != null}" th:href="${to.series(page.set.language, page.set.series)}" th:text="${page.set.series}">Old Moss</a>
   </nav>
-  <h1 th:text="${set.name}">Moss Hollow</h1>
-  <p class="notice" th:if="${set.removed}">This set is removed. The app no longer shows it.</p>
-  <p th:replace="~{backoffice/parts :: preparing}"></p>
+  <h1 th:text="${page.set.name}">Moss Hollow</h1>
+  <p class="notice" th:if="${page.set.removed}">This set is removed. The app no longer shows it.</p>
+  <p th:replace="~{backoffice/parts :: preparing(${page.isPreparing})}"></p>
   <dl class="tiles four">
-    <div><dt>Cards</dt><dd th:text="${format.number(counts.cards)}">112</dd></div>
+    <div><dt>Cards</dt><dd th:text="${format.number(page.counts.cards)}">112</dd></div>
     <div>
       <dt>Of the printed</dt>
-      <th:block th:if="${counts.printed > 0}"><dd th:text="${format.number(counts.found)} + ' of ' + ${format.number(counts.printed)}">98 of 102</dd><dd class="more" th:text="${format.share(counts.found, counts.printed)}">96%</dd></th:block>
-      <th:block th:if="${counts.printed == 0}"><dd>–</dd><dd class="more" th:text="${set.official == null ? 'The printed size isn''t known' : format.number(set.official) + ' printed, but the numbers aren''t plain ones'}">The printed size isn't known</dd></th:block>
+      <th:block th:if="${page.counts.printed > 0}"><dd th:text="${format.number(page.counts.found)} + ' of ' + ${format.number(page.counts.printed)}">98 of 102</dd><dd class="more" th:text="${format.share(page.counts.found, page.counts.printed)}">96%</dd></th:block>
+      <th:block th:if="${page.counts.printed == 0}"><dd>–</dd><dd class="more" th:text="${page.set.official == null ? 'The printed size isn''t known' : format.number(page.set.official) + ' printed, but the numbers aren''t plain ones'}">The printed size isn't known</dd></th:block>
     </div>
-    <div><dt>With a picture</dt><dd th:text="${format.number(counts.pictures)}">0</dd><dd class="more" th:text="${format.share(counts.pictures, counts.cards)}">96%</dd></div>
-    <div><dt>With a price</dt><dd th:text="${format.number(counts.prices)}">0</dd><dd class="more" th:text="${format.share(counts.prices, counts.cards)}">96%</dd></div>
+    <div><dt>With a picture</dt><dd th:text="${format.number(page.counts.pictures)}">0</dd><dd class="more" th:text="${format.share(page.counts.pictures, page.counts.cards)}">96%</dd></div>
+    <div><dt>With a price</dt><dd th:text="${format.number(page.counts.prices)}">0</dd><dd class="more" th:text="${format.share(page.counts.prices, page.counts.cards)}">96%</dd></div>
   </dl>
-  <p class="note" th:unless="${missingNumbers.isEmpty() or counts.cards == 0 or preparing}" th:with="shown=${#lists.size(missingNumbers) > 30 ? missingNumbers.subList(0, 30) : missingNumbers}">There is no card with the number <span th:text="${#strings.listJoin(shown, ', ')}">5, 40–52</span><span th:if="${#lists.size(missingNumbers) > 30}"> and more</span>.</p>
+  <p class="note" th:unless="${page.missingNumbers.isEmpty() or page.counts.cards == 0 or page.isPreparing}" th:with="shown=${#lists.size(page.missingNumbers) > 30 ? page.missingNumbers.subList(0, 30) : page.missingNumbers}">There is no card with the number <span th:text="${#strings.listJoin(shown, ', ')}">5, 40–52</span><span th:if="${#lists.size(page.missingNumbers) > 30}"> and more</span>.</p>
 
   <h2>The set</h2>
   <dl class="list">
-    <div><dt>Id</dt><dd th:text="${set.id}">en/moss1</dd></div>
-    <div th:if="${set.code != null}"><dt>Code</dt><dd th:text="${set.code}">MOS</dd></div>
-    <div th:if="${set.releaseDay != null}"><dt>Released</dt><dd th:text="${format.day(set.releaseDay)}">14 June 2030</dd></div>
-    <div th:each="other : ${set.names}"><dt th:text="'Name in ' + ${other.language}">Name in Japanese</dt><dd th:text="${other.name}">Moss</dd></div>
-    <div><dt>Last changed</dt><dd th:text="${format.time(set.changed)}">15 June 2030, 14:00</dd></div>
+    <div><dt>Id</dt><dd th:text="${page.set.id}">en/moss1</dd></div>
+    <div th:if="${page.set.code != null}"><dt>Code</dt><dd th:text="${page.set.code}">MOS</dd></div>
+    <div th:if="${page.set.releaseDay != null}"><dt>Released</dt><dd th:text="${format.day(page.set.releaseDay)}">14 June 2030</dd></div>
+    <div th:each="other : ${page.set.names}"><dt th:text="'Name in ' + ${other.language}">Name in Japanese</dt><dd th:text="${other.name}">Moss</dd></div>
+    <div><dt>Last changed</dt><dd th:text="${format.time(page.set.changed)}">15 June 2030, 14:00</dd></div>
   </dl>
 
   <h2>Cards</h2>
-  <p th:if="${counts.cards == 0}">There are no cards in this set.</p>
-  <th:block th:unless="${counts.cards == 0}">
-    <nav th:replace="~{backoffice/parts :: choices('Which cards', ${choices})}"></nav>
-    <p th:if="${cards.isEmpty()}">None of the cards.</p>
-    <th:block th:unless="${cards.isEmpty()}"><div th:replace="~{backoffice/parts :: cards(${cards}, false)}"></div></th:block>
-    <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  <p th:if="${page.counts.cards == 0}">There are no cards in this set.</p>
+  <th:block th:unless="${page.counts.cards == 0}">
+    <nav th:replace="~{backoffice/parts :: choices('Which cards', ${page.choices})}"></nav>
+    <p th:if="${page.cards.isEmpty()}">None of the cards.</p>
+    <th:block th:unless="${page.cards.isEmpty()}"><div th:replace="~{backoffice/parts :: cards(${page.cards}, false)}"></div></th:block>
+    <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
   </th:block>
 </main>
 </body>
