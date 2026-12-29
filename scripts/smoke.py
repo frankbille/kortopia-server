@@ -115,28 +115,30 @@ step("a picture, and the small one the server made")
 
 
 # Two days ago: the server's days are Central European, so a copy from "now" can belong to the day after DAY, which has no prices yet.
-def add(n): return {"id": str(uuid.uuid4()), "type": "add", "copy": str(uuid.uuid4()), "version": "normal", "at": int((time.time() - 2 * 86400) * 1000),
+def add(n, condition=""): return {"id": str(uuid.uuid4()), "type": "add", "condition": condition, "copy": str(uuid.uuid4()), "version": "normal", "at": int((time.time() - 2 * 86400) * 1000),
                     "card": {"id": f"en/smoke-{n:03}", "name": f"Testling {n}", "number": f"{n:03}/003", "setID": "smoke", "setName": "Smoke test", "versions": ["normal", "reverse"]}}
 
 
-from_phone, from_tablet = [add(1), add(2)], [add(2), add(3)]
+from_phone, from_tablet = [add(1), add(2)], [add(2), add(3, "good")]
 mine = call("POST", "/portfolio/sync", {"changes": from_phone}, phone)[0]
 call("POST", "/portfolio/sync", {"changes": from_tablet}, tablet)
 call("POST", "/portfolio/sync", {"changes": from_tablet}, tablet)
 theirs = call("POST", "/portfolio/sync", {"changes": [], "cursor": mine["cursor"]}, phone)[0]
 assert {c["id"] for c in mine["copies"] + theirs["copies"]} == {c["copy"] for c in from_phone + from_tablet}
 step("two devices that added cards without a connection have all of them")
+shares = theirs["conditionShares"]
+assert shares["near-mint"] == 100 and 0 < shares["poor"] < shares["good"] < 100, shares
 
 # Worked out a moment after the answer.
 for _ in range(100):
     values = call("GET", "/portfolio/values", key=phone)[0]
     today = [(d["value"], d["copies"], d["unpriced"]) for d in values["days"] if (d["day"], d["source"]) == (DAY, "smoke")]
-    if today == [(125 + 250 + 250 + 375, 4, 0)]: break
+    if today == [(125 + 250 + 250 + (375 * shares["good"] + 99) // 100, 4, 0)]: break
     time.sleep(0.1)
 else:
     sys.exit(f"The value of {DAY} is {today}")
 assert call("GET", "/portfolio/values?cursor=" + values["cursor"], key=phone)[0]["days"] == []
-step("the value of the portfolio today, and nothing more with the cursor")
+step("the value of the portfolio today, with a worn card, and nothing more with the cursor")
 
 call("DELETE", "/admin/users/" + user["id"], key=admin, status=204)
 call("GET", "/me", key=phone, status=401)

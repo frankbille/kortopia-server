@@ -744,19 +744,19 @@ table portfolio_value
     source: cardmarket
     currency: EUR
     day: 19885
-    value: 1065
+    value: 975
     copies: 7
     unpriced: 0
     older_price: 0
-    from_prices: 125
-    from_cards: 5
+    from_prices: 100
+    from_cards: -60
     rev: 2
   a row
     user_id: <Anna's id>
     source: cardmarket
     currency: EUR
     day: 19886
-    value: 915
+    value: 825
     copies: 7
     unpriced: 1
     older_price: 6
@@ -768,11 +768,11 @@ table portfolio_value
     source: cardmarket
     currency: EUR
     day: 19887
-    value: 730
+    value: 643
     copies: 7
     unpriced: 1
     older_price: 0
-    from_prices: -20
+    from_prices: -17
     from_cards: -165
     rev: 2
   a row
@@ -780,7 +780,7 @@ table portfolio_value
     source: tcgplayer
     currency: USD
     day: 19885
-    value: 875
+    value: 770
     copies: 7
     unpriced: 2
     older_price: 0
@@ -792,11 +792,11 @@ table portfolio_value
     source: tcgplayer
     currency: USD
     day: 19886
-    value: 36000
+    value: 30600
     copies: 7
     unpriced: 3
     older_price: 0
-    from_prices: 35300
+    from_prices: 30005
     from_cards: -175
     rev: 2
 

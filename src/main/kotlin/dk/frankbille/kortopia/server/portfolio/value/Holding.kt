@@ -2,7 +2,7 @@ package dk.frankbille.kortopia.server.portfolio.value
 
 /** Copies that are the same to the price: how many more or fewer there are from a day on. */
 class Holding(
-    val grade: String,
+    val share: Int,
 ) {
 
     val changes = HashMap<Long, Int>()

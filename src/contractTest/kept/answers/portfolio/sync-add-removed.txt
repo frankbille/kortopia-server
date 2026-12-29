@@ -11,5 +11,14 @@ content-type: application/json
   "copies": [],
   "removed": [
     "00000000-0000-1000-8000-000000000001"
-  ]
+  ],
+  "conditionShares": {
+    "mint": 100,
+    "near-mint": 100,
+    "excellent": 90,
+    "good": 75,
+    "light-played": 55,
+    "played": 40,
+    "poor": 30
+  }
 }

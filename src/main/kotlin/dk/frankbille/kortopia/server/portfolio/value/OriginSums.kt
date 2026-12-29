@@ -21,7 +21,7 @@ class OriginSums(
             for (place in counts.indices) {
                 val worth =
                     if (prices.hasPoint(place)) {
-                        prices.findWorth(place, holding.grade)
+                        prices.findWorth(place, holding.share)
                     } else {
                         yesterday // nothing is made up: it is the last price there was
                     }

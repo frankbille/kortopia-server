@@ -16,7 +16,7 @@ class PortfolioWorthService(
         for (held in portfolioHoldingRepository.findHeldPrices(userId)) {
             val origin = PriceOrigin(held.source, held.currency)
             val before = values.getOrPut(origin) { ValueNow(held.source, held.currency, 0, 0) }
-            val worth = calculateWorth(held.market, held.low, findGrade(held.condition))
+            val worth = calculateWorth(held.market, held.low, findShare(held.condition))
             if (worth != null) {
                 values[origin] =
                     before.copy(

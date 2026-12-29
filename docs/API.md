@@ -119,6 +119,35 @@ POST /portfolio/sync
 A change with anything else is refused with `invalid`, and the others in the request are saved. The copy is then as it was on the server, so fetch it again if the app shows something else. Steps can be added later: show a code you don't
 know as its text, and keep it.
 
+**What a copy is worth** depends on its condition. Every answer to `/portfolio/sync` has how much of the usual price each step is worth, in percent:
+
+```
+"conditionShares": {"mint": 100, "near-mint": 100, "excellent": 90, "good": 75, "light-played": 55, "played": 40, "poor": 30}
+```
+
+Work it out in the app exactly like this, so that it agrees with the server to the cent:
+
+1. The copy has a condition with a share, and the price has `market`: `(market * share + 99) / 100` with whole numbers, where the division drops what is left over. That is the share **rounded up** to a whole hundredth.
+2. Anything else is the price as it is, `market` or else `low`. That goes for a condition that isn't set, **a step that has no share**, and a price that only has `low`: that is what the cheapest copy costs already.
+
+Round each copy by itself, and add up afterwards. A version with `market` 1250 and `low` 400, with the shares above:
+
+| Condition | Worked out | Worth |
+|---|---|---|
+| not set, `mint`, `near-mint` | 1250 | 1250 |
+| `excellent` | 1125 | 1125 |
+| `good` | 937.5 | 938, and two of them 1876 |
+| `light-played` | 687.5 | 688 |
+| `poor` | 375 | 375 |
+
+With `market` 1, a `poor` copy is worth 1. Without `market`, all of them are worth 400.
+
+- **Save them in the same transaction as the copies and the cursor, in place of the ones from before.** They are in every answer, also when nothing else is new, so a change is heard of at the next sync. All prices in the app then follow
+  the new ones at once. The days from `/portfolio/values` that became others come a moment later, and until then the two may not quite agree.
+- **Before the app has any**, right after it was updated or before the first sync, every copy is worth the price as it is, as before there were shares.
+- **An answer without the field** comes from a server from before this. Forget the ones that were saved: that server doesn't use any either.
+- The prices from `/changes/prices` and the others are never changed by it. Show that it is worked out, and what from.
+
 A trade goes in one request, so that all of it is saved or nothing. A quantity is the number of copies; when it goes down, the app removes the newest.
 
 **The portfolio from before there was a server** goes to `POST /portfolio/import`: the app's entries, with `id`, `card`, `version`, `quantity` and `addedAt`. Two devices can both do it, and what they have is added together. If the same
@@ -136,6 +165,8 @@ GET /portfolio/values?cursor=abc    -> only the days that are new, or have becom
 It works as `/changes/prices`. Save each day by `source`, `currency` and `day`; one that comes again replaces the old one. On `410`, begin without a cursor and forget the old days.
 
 - A day is the portfolio as it was when the day ended, with that day's prices. Today's changes along with the portfolio.
+- Each copy counts with the share for the condition it had on that day, as above. A new condition counts from the day it was set, and what it does to the value is in `fromCards`. When a share changes, all days are worked out again with the
+  new one, and those that became others come.
 - `unpriced` copies aren't in `value`. `olderPrice` copies are, with the last price from before, because there was none that day.
 - **`fromPrices` is what the same cards went up or down, and `fromCards` is the rest**: cards that were added, removed or changed, and those that got their first price or lost it. Together they are the change since the day before. For a
   period, add them up for all days after its first.

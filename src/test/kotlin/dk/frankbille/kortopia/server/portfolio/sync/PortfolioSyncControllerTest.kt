@@ -254,6 +254,29 @@ class PortfolioSyncControllerTest {
             assertThat(one.fresh()).isEqualTo(one.copies)
         }
 
+        /** The app works out prices with these, so a change to one is a change that phones notice. */
+        @Test
+        fun `every answer has the share of the price for each condition, also when nothing is new`() {
+            val one = phone()
+            one.sync(add(condition = "good"))
+
+            val shares = one.send()["conditionShares"]
+
+            assertThat(shares.properties().associate { it.key to it.value.asInt() }).isEqualTo(
+                mapOf(
+                    "mint" to 100,
+                    "near-mint" to 100,
+                    "excellent" to 90,
+                    "good" to 75,
+                    "light-played" to 55,
+                    "played" to 40,
+                    "poor" to 30,
+                ),
+            )
+            val conditions = Contract.allowedTexts("Condition").filter { it.isNotEmpty() }
+            assertThat(shares.propertyNames()).containsExactlyElementsOf(conditions)
+        }
+
         @Test
         fun `a change of the version leaves the condition, and a condition can be taken away again`() {
             val one = phone()

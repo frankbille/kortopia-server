@@ -96,6 +96,21 @@ What it means:
 - The memory of the server is as before.
 - Not measured: many users with large portfolios. They are worked out one after the other.
 
+### When the rule for them changes
+
+29 December 2026, the first start with prices that follow the condition: a year of prices, and 21 users with 1,000 copies each in all conditions. The server and the database had two processors each.
+
+| What | Before | At the update |
+|---|---|---|
+| The server answers after the start | 5.4 s | 5.4 s, of which 5 ms for the migration |
+| All days of all users are right, after that | | 12 s, so 0.6 s for each |
+| `/portfolio/sync` without anything new, median and 95 of 100 | 3 and 5 ms | 6 and 14 ms meanwhile |
+| Prices of a set | 5 and 7 ms | 7 and 14 ms meanwhile |
+| A phone gets the 364 days that became another | | 19 ms, 6 KB |
+
+- The slowest single answer meanwhile took 0.4 seconds, right after the start. After a start without anything to work out it was 0.15.
+- The shares make an answer to `/portfolio/sync` without anything new 203 bytes instead of 91, compressed.
+
 ## The backoffice
 
 | Page | Time | The first time | Sent, compressed |

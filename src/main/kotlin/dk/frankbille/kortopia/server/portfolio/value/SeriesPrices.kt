@@ -27,6 +27,6 @@ class SeriesPrices(
     /** Null without a price. Only for a day that has a point. */
     fun findWorth(
         place: Int,
-        grade: String,
-    ): Int? = calculateWorth(markets[place].takeIf { it != NONE }, lows[place].takeIf { it != NONE }, grade)
+        share: Int,
+    ): Int? = calculateWorth(markets[place].takeIf { it != NONE }, lows[place].takeIf { it != NONE }, share)
 }

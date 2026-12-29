@@ -181,7 +181,7 @@ class UpgradeTest {
 
                 val anna = server.signedIn("anna")
                 assertThat(anna.get("/rates")["code"].asString()).isEqualTo("no_rates")
-                assertThat(readValues(anna)).containsExactly(tuple(formatDay(0), 1340L, 2, 0, null, null))
+                assertThat(readValues(anna).last()).isEqualTo(tuple(formatDay(0), 1340L, 2, 0, 310L, 0L))
 
                 bank.publish("2030-06-14")
                 server.bean<ExchangeRateScheduler>().fetchWhenExpected()
@@ -229,7 +229,9 @@ class UpgradeTest {
             )
         server.use {
             server.settled()
-            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
+            assertThat(
+                readMigrations(server.jdbcTemplate),
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys)
                 .containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
@@ -239,7 +241,7 @@ class UpgradeTest {
             val anna = Client(server, key)
             assertThat(anna.get("/me")["id"].asString()).isEqualTo("id-anna")
             assertThat(anna.get("/rates")["day"].asString()).isEqualTo("2030-06-14")
-            assertThat(readValues(anna)).containsExactly(tuple(formatDay(0), 1340L, 2, 0, null, null))
+            assertThat(readValues(anna).last()).isEqualTo(tuple(formatDay(0), 1340L, 2, 0, 310L, 0L))
             val phone = Phone(anna)
             phone.sync()
             assertThat(phone.copies.keys).containsExactlyInAnyOrder(FIRST, SECOND)
@@ -302,7 +304,9 @@ class UpgradeTest {
                 check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
             }
             server.settled()
-            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
+            assertThat(
+                readMigrations(server.jdbcTemplate),
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
@@ -345,7 +349,9 @@ class UpgradeTest {
                 Thread.sleep(10)
             }
             server.settled()
-            assertThat(readMigrations(server.jdbcTemplate)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
+            assertThat(
+                readMigrations(server.jdbcTemplate),
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
 
             val totals =
@@ -447,7 +453,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
+            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10")
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
             val activity =
@@ -508,7 +514,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9")
+            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10")
             assertThat(readConditions(jdbc)).containsExactly(
                 tuple(FIRST, "near-mint", 3L),
                 tuple(SECOND, "", 3L),
@@ -533,8 +539,10 @@ class UpgradeTest {
                 tuple(SECOND, 0L, "a bit bent", ""),
                 tuple(third, 0L, "NM", ""),
             )
-            // Everything else is as it was: only the copies, their past and the users' last numbers were written.
-            val written = setOf("portfolio_copy", "portfolio_copy_past", "app_user")
+            // Everything else is as it was: only the copies, their past and the users' last numbers were written, and the
+            // days were worked out again.
+            val written =
+                setOf("portfolio_copy", "portfolio_copy_past", "app_user", "portfolio_value", "portfolio_value_work")
             assertThat(readEverything(jdbc) - written).isEqualTo(before - written)
             assertThat(jdbc.queryForList("SELECT portfolio_rev FROM app_user ORDER BY id", Long::class.java))
                 .containsExactly(3, 1, 0)
@@ -555,6 +563,52 @@ class UpgradeTest {
         }
     }
 
+    @Test
+    fun `days from before conditions had a price are worked out again, and phones get those that became another`() {
+        lateinit var before: Map<String, List<String>>
+        val server =
+            Server(
+                prepare = { database ->
+                    fillVersionTwo(database)
+                    Flyway
+                        .configure()
+                        .dataSource(database)
+                        .target("9")
+                        .load()
+                        .migrate()
+                    val jdbc = JdbcTemplate(database)
+                    // Good since the third day, and not set before that.
+                    jdbc.update("UPDATE portfolio_copy SET condition = 'good' WHERE id = ?", FIRST)
+                    jdbc.update(
+                        "INSERT INTO portfolio_copy_past VALUES ('id-anna', ?, ?, 'normal', '')",
+                        FIRST,
+                        toNoon(-2),
+                    )
+                    before = readEverything(jdbc)
+                },
+            )
+        server.use {
+            server.settled()
+            val jdbc = server.jdbcTemplate
+            assertThat(readMigrations(jdbc).last()).isEqualTo("10")
+            // Only the days, and that they were worked out.
+            val written = setOf("portfolio_value", "portfolio_value_work")
+            assertThat(readEverything(jdbc) - written).isEqualTo(before - written)
+
+            // A phone that had all days gets the last three, and one whose copy has no condition gets nothing.
+            val cursors = server.bean<CursorService>()
+            val annas = cursors.write("values id-anna", Position.after(1))
+            assertThat(readValues(server.signedIn("anna"), "?cursor=$annas")).containsExactly(
+                // The card was 110, 130 and 140, and a good one is worth 83, 98 and 105.
+                tuple(formatDay(-2), 1393L, 3, 3, 0L, -27L),
+                tuple(formatDay(-1), 998L, 2, 0, -185L, -210L),
+                tuple(formatDay(0), 1305L, 2, 0, 307L, 0L),
+            )
+            val bos = cursors.write("values id-bo", Position.after(1))
+            assertThat(readValues(server.signedIn("bo"), "?cursor=$bos")).isEmpty()
+        }
+    }
+
     private fun readConditions(jdbc: JdbcTemplate) =
         jdbc.query("SELECT id, condition, rev FROM portfolio_copy ORDER BY id") { row, _ ->
             tuple(row.getString(1), row.getString(2), row.getLong(3))
@@ -568,7 +622,7 @@ class UpgradeTest {
             true,
         )
 
-    /** Every table that was there in version 2 or 4, without the columns that number 5 adds. */
+    /** Every table that was there in version 2 or 4, without the columns that number 5 adds, and how often it was marked. */
     private fun readEverything(jdbc: JdbcTemplate) =
         listOf(
             "server_state",
@@ -611,14 +665,47 @@ class UpgradeTest {
             jdbc.update("INSERT INTO $table VALUES (${values.joinToString { "?" }})", *values)
         }
         insert("server_state", 1, "made-up-epoch")
-        insert("portfolio_value", "id-anna", "cardmarket", "EUR", newest, 1340, 2, 0, 0, null, null, 1)
+
+        // All days, as the server had worked them out: a later version does it again, and may not get to anything else.
+        fun insertDay(
+            user: String,
+            offset: Int,
+            value: Int,
+            copies: Int,
+            older: Int,
+            fromPrices: Int?,
+            fromCards: Int?,
+        ) = insert(
+            "portfolio_value",
+            "id-$user",
+            "cardmarket",
+            "EUR",
+            newest + offset,
+            value,
+            copies,
+            0,
+            older,
+            fromPrices,
+            fromCards,
+            1,
+        )
+        insertDay("anna", -4, 300, 2, 0, null, null)
+        insertDay("anna", -3, 1420, 3, 0, 20, 1100)
+        insertDay("anna", -2, 1420, 3, 3, 0, 0)
+        insertDay("anna", -1, 1030, 2, 0, -180, -210)
+        insertDay("anna", 0, 1340, 2, 0, 310, 0)
+        insertDay("bo", -1, 900, 1, 0, null, null)
+        insertDay("bo", 0, 1200, 1, 0, 300, 0)
         insert("portfolio_copy_past", "id-anna", FIRST, toNoon(-5), "reverse", "")
         insert("portfolio_change", "id-anna", "00000000-0000-4000-8000-000000000009", toNoon(0))
         jdbc.update("UPDATE portfolio_value_work SET from_day = NULL, rev = 1")
     }
 
-    private fun readValues(client: Client): List<Tuple> {
-        val answer = client.get("/portfolio/values")
+    private fun readValues(
+        client: Client,
+        query: String = "",
+    ): List<Tuple> {
+        val answer = client.get("/portfolio/values$query")
         assertThat(answer.status).describedAs(answer.text).isEqualTo(200)
         // Sorted by day, as they come in the order they changed.
         return answer["days"].toList().sortedBy { it.get("day").asString() }.map {
@@ -736,6 +823,7 @@ class UpgradeTest {
 
         val ADDED =
             setOf(
+                "marks",
                 "confirmed_at",
                 "refreshes",
                 "backoffice",

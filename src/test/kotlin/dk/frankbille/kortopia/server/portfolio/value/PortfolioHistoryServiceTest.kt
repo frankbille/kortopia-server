@@ -33,6 +33,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.TreeMap
 import java.util.concurrent.Executors
+import kotlin.math.ceil
 import kotlin.random.Random
 
 /** What the numbers of a day are. Today is 2030-06-15. */
@@ -477,31 +478,49 @@ class PortfolioHistoryServiceTest {
         }
 
         @Test
-        fun `a changed condition is remembered, and doesn't change the value`() {
+        fun `a changed condition counts from the day it was changed, and is a change of cards`() {
             sync.daily(12, 13, 14)
             val add = have(at(12), condition = "mint")
             phone.does(add)
-            val cursor = news().cursor
 
             phone.does(altered(add.copyId, at(13), condition = "played"))
 
             assertThat(past()).containsExactly(listOf(add.copyId, at(13), "normal", "mint"))
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(12 to first(100), 13 to Day(40, fromCards = -60), 14 to Day(40)),
+            )
+        }
+
+        @Test
+        fun `a changed condition with the same share is remembered, and changes no day`() {
+            sync.daily(12, 13, 14)
+            val add = have(at(12))
+            phone.does(add)
+            val cursor = news().cursor
+
+            phone.does(altered(add.copyId, at(13), condition = "near-mint"))
+
+            assertThat(past()).containsExactly(listOf(add.copyId, at(13), "normal", ""))
             val news = news(cursor)
             assertThat(news.days).isEmpty()
             assertThat(news.cursor).isEqualTo(cursor)
         }
 
         @Test
-        fun `a change of price on the day of a new condition still comes from prices`() {
+        fun `a change of price on the day of a new condition comes from prices when the share is the same`() {
             sync.daily(12)
             sync.daily(13, market = 150)
-            val add = have(at(12), condition = "mint")
-            phone.does(add)
+            val same = have(at(12), condition = "mint")
+            val worn = have(at(12), condition = "mint")
+            phone.does(same, worn)
 
-            phone.does(altered(add.copyId, at(13), condition = "played"))
+            phone.does(
+                altered(same.copyId, at(13), condition = "near-mint"),
+                altered(worn.copyId, at(13), condition = "played"),
+            )
 
-            // The copy had a price on both days, and the condition has no part in the price.
-            assertThat(days()[13]).isEqualTo(Day(150, fromPrices = 50))
+            // One went from 100 to 150 as prices did. The other is another copy to the price: from 100 to 40% of 150.
+            assertThat(days()[13]).isEqualTo(Day(210, 2, fromPrices = 50, fromCards = -40))
         }
 
         private fun past() =
@@ -510,6 +529,97 @@ class PortfolioHistoryServiceTest {
             ) { rs, _ ->
                 listOf(rs.getString(1), rs.getLong(2), rs.getString(3), rs.getString(4))
             }
+    }
+
+    @Nested
+    inner class Conditions {
+
+        @Test
+        fun `each copy of a card has the share of its own condition, and one that isn't set the price as it is`() {
+            deliver(14, one(1000))
+            deliver(15, one(2000))
+            val conditions = listOf(null, "mint", "near-mint", "excellent", "good", "light-played", "played", "poor")
+            phone.does(*conditions.map { have(at(14), condition = it) }.toTypedArray())
+
+            // 1000 + 1000 + 1000 + 900 + 750 + 550 + 400 + 300, and all of it twice as dear the next day
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(14 to first(5900, 8), 15 to Day(11_800, 8, fromPrices = 5900)),
+            )
+        }
+
+        @Test
+        fun `each copy is rounded up by itself, so that nothing with a price is worth nothing`() {
+            deliver(12, one(1))
+            deliver(13, one(1250))
+            deliver(14, one(1251))
+            deliver(15, one(0))
+            phone.does(have(at(12), condition = "good"), have(at(12), condition = "good"))
+
+            // 0.75, 937.5, 938.25 and 0
+            assertThat(days().mapValues { it.value.value })
+                .containsExactlyInAnyOrderEntriesOf(mapOf(12 to 2L, 13 to 1876L, 14 to 1878L, 15 to 0L))
+        }
+
+        @Test
+        fun `a high price is not too much to work with`() {
+            deliver(15, one(100_000_000))
+            phone.does(have(at(15), condition = "excellent"))
+
+            assertThat(days()[15]).isEqualTo(first(90_000_000))
+        }
+
+        @Test
+        fun `the lowest offer is the same for every condition, and a copy without a price stays without`() {
+            deliver(14, one(null, low = 80), two(null))
+            deliver(15, one(100, low = 80), two(null))
+            phone.does(
+                have(at(14), condition = "poor"),
+                have(at(14)),
+                have(at(14), card = 2, condition = "poor"),
+                have(at(14), card = 3, condition = "good"),
+            )
+
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    14 to first(160, 4, unpriced = 2),
+                    // 30 + 100
+                    15 to Day(130, 4, unpriced = 2, fromPrices = -30),
+                ),
+            )
+        }
+
+        @Test
+        fun `a condition that is taken away again gives the price as it is from that day`() {
+            sync.daily(12, 13, 14, 15)
+            val add = have(at(12))
+            phone.does(add)
+
+            phone.does(
+                altered(add.copyId, at(13), condition = "poor"),
+                altered(add.copyId, at(15), condition = ""),
+            )
+
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(
+                    12 to first(100),
+                    13 to Day(30, fromCards = -70),
+                    14 to Day(30),
+                    15 to Day(100, fromCards = 70),
+                ),
+            )
+        }
+
+        @Test
+        fun `prices are given out as they were delivered`() {
+            deliver(15, one(1250, low = 40))
+            phone.does(have(at(15), condition = "good"))
+            server.settled()
+
+            val prices = phone.client.get("/cards/en/moss-1/prices")["prices"].single()
+
+            assertThat(prices.get("market").asInt()).isEqualTo(1250)
+            assertThat(prices.get("low").asInt()).isEqualTo(40)
+        }
     }
 
     @Nested
@@ -526,6 +636,19 @@ class PortfolioHistoryServiceTest {
             limit: Int? = null,
         ) = server.news(phone.client, cursor, limit)
 
+        // Written here once more, so that the calculation has nothing from the server.
+        private val shares =
+            mapOf(
+                "" to 100,
+                "mint" to 100,
+                "near-mint" to 100,
+                "excellent" to 90,
+                "good" to 75,
+                "light-played" to 55,
+                "played" to 40,
+                "poor" to 30,
+            )
+
         // Against a calculation of its own ----------------------------------------------------------------------------
 
         private fun day(time: Long): LocalDate =
@@ -536,18 +659,21 @@ class PortfolioHistoryServiceTest {
             model: Model,
             from: LocalDate,
         ): Map<LocalDate, Day> {
-            fun held(on: LocalDate): Map<Pair<Int, String>, Int> =
+            fun held(on: LocalDate): Map<Held, Int> =
                 model.copies
                     .filter { copy -> day(copy.addedAt) <= on && copy.removedAt.let { it == null || day(it) > on } }
                     .groupingBy { copy ->
-                        copy.card to
-                            (copy.before.firstOrNull { day(it.first) > on }?.second ?: copy.version)
+                        val was = copy.before.firstOrNull { day(it.first) > on }?.second ?: copy.state
+                        Held(copy.card to was.version, shares.getValue(was.condition))
                     }.eachCount()
 
             fun amount(
-                key: Pair<Int, String>,
+                held: Held,
                 on: LocalDate,
-            ): Long? = model.prices[key]?.floorEntry(on)?.value
+            ): Long? {
+                val price = model.prices[held.series]?.floorEntry(on)?.value ?: return null
+                return if (price.isLow) price.amount else ceil(price.amount * held.share / 100.0).toLong()
+            }
 
             val newest = model.newest ?: return emptyMap()
             return generateSequence(from) { it.plusDays(1) }.takeWhile { it <= newest }.associateWith { on ->
@@ -565,7 +691,7 @@ class PortfolioHistoryServiceTest {
                         continue
                     }
                     value += count * worth
-                    if (model.prices.getValue(key)[on] == null) older += count
+                    if (on !in model.prices.getValue(key.series)) older += count
                     amount(key, yesterday)?.let { fromPrices += minOf(count, then[key] ?: 0) * (worth - it) }
                 }
                 val valueThen = then.entries.sumOf { (key, count) -> count * (amount(key, yesterday) ?: 0) }
@@ -607,12 +733,13 @@ class PortfolioHistoryServiceTest {
             val random = Random(2030)
             val model = Model()
             val anna = phone()
-            val versions = listOf("normal", "reverse")
             val now = server.clock.millis()
             val start = LocalDate.parse("2030-05-24")
             val tomorrow = LocalDate.parse("2030-06-16")
             var cursor: String? = null
             val kept = HashMap<String, Day>()
+
+            fun anyState() = State(listOf("normal", "reverse").random(random), shares.keys.random(random))
 
             fun moment() = now - random.nextLong(-86_400_000L, 22 * 86_400_000L)
 
@@ -634,20 +761,21 @@ class PortfolioHistoryServiceTest {
                 val lines =
                     series.map { (card, version) ->
                         val old = model.prices[card to version]?.get(on)
-                        val amount =
+                        val new =
                             when (random.nextInt(10)) {
                                 0 -> null
+
                                 1, 2 -> old
-                                else -> random.nextLong(0, 1000)
+
+                                // Now and then only the lowest offer.
+                                else -> Price(random.nextLong(0, 1000), isLow = random.nextInt(8) == 0)
                             }
-                        model.prices.getOrPut(card to version) { TreeMap() }[on] = amount
-                        // Now and then only the lowest offer.
-                        val low = random.nextInt(8) == 0
+                        model.prices.getOrPut(card to version) { TreeMap() }[on] = new
                         price(
                             "en/moss-$card",
-                            amount.takeUnless { low },
+                            new?.takeUnless { it.isLow }?.amount,
                             version = version,
-                            low = amount.takeIf { low },
+                            low = new?.takeIf { it.isLow }?.amount,
                         )
                     }
                 model.newest = maxOf(on, model.newest ?: on)
@@ -660,9 +788,10 @@ class PortfolioHistoryServiceTest {
                 when {
                     kind < 4 -> {
                         val at = moment()
-                        val added = Copy(newId(), random.nextInt(1, 3), minOf(at, now), versions.random(random))
+                        val added = Copy(newId(), random.nextInt(1, 3), minOf(at, now), anyState())
                         model.copies += added
-                        anna.does(have(at, card = added.card, version = added.version, copy = added.id))
+                        val (version, condition) = added.state
+                        anna.does(have(at, added.card, version, added.id, condition))
                     }
 
                     kind < 6 -> {
@@ -678,13 +807,13 @@ class PortfolioHistoryServiceTest {
 
                     else -> {
                         val at = if (random.nextInt(4) == 0) null else moment()
-                        val version = versions.random(random)
-                        if (version != copy!!.version) {
+                        val state = anyState()
+                        if (state != copy!!.state) {
                             val from = maxOf(minOf(at ?: now, now), copy.before.lastOrNull()?.first ?: copy.addedAt)
-                            copy.before += from to copy.version
-                            copy.version = version
+                            copy.before += from to copy.state
+                            copy.state = state
                         }
-                        anna.does(altered(copy.id, at, version = version))
+                        anna.does(altered(copy.id, at, state.version, state.condition))
                     }
                 }
             }
@@ -770,16 +899,32 @@ class PortfolioHistoryServiceTest {
         val id: String,
         val card: Int,
         val addedAt: Long,
-        var version: String,
+        var state: State,
     ) {
         var removedAt: Long? = null
-        val before = ArrayList<Pair<Long, String>>()
+        val before = ArrayList<Pair<Long, State>>()
     }
+
+    private data class State(
+        val version: String,
+        val condition: String,
+    )
+
+    /** What the price depends on: the card and version, and the share. */
+    private data class Held(
+        val series: Pair<Int, String>,
+        val share: Int,
+    )
+
+    private data class Price(
+        val amount: Long,
+        val isLow: Boolean,
+    )
 
     /** By card and version: the amount of each delivered day, null when a line said there is none. */
     private class Model {
         val copies = ArrayList<Copy>()
-        val prices = HashMap<Pair<Int, String>, TreeMap<LocalDate, Long?>>()
+        val prices = HashMap<Pair<Int, String>, TreeMap<LocalDate, Price?>>()
         var newest: LocalDate? = null
     }
 }

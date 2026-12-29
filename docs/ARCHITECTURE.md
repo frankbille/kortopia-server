@@ -95,9 +95,22 @@ itself needs to search by has a column. The order of fields in the text must sta
 - `portfolio_copy_past` has what a copy was before each change. When it came and went is in `portfolio_copy`.
 - **The points of each series are looked up over the primary key, one series at a time** (`SeriesPriceRepository`). With an ordinary list of series, the database can choose to go through all of `price_point`.
 - A delivery marks twice, also after its transaction: a card that was being added at that very moment wasn't in any portfolio the first time.
-- **When the rule for what a copy is worth changes**, such as with its condition: change `findGrade` and `calculateWorth` in `CopyWorth.kt`, and add a migration with
-  `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
-  the two have to agree.
+- **What a copy is worth is in `CopyWorth.kt`.** The app has the same rule, and the two have to agree: see below for how it is changed.
+
+## The price for a condition
+
+A copy with a condition is worth a share of the usual price. **The shares are in one place: `CardCondition`**, beside each step. `calculateWorth` in `CopyWorth.kt` has the rest of the rule: the share is of `market`, each copy is
+rounded up to a whole hundredth by itself, and a price with only `low`, or a copy whose condition isn't set, is as it is. Where the shares come from, and how far off they are, is in [DECISIONS.md](DECISIONS.md#the-price-for-a-condition).
+
+- **Only what is worked out from a price follows the condition**: the value of each day, and what the backoffice says a portfolio is worth about. The price itself is saved, sent and shown as it was delivered.
+- **The app gets the shares in every answer from `/portfolio/sync`** (`conditionShares`), and works out prices with them offline. So a change here needs no new version of the app.
+- **To change a share**: change the number in `CardCondition`, and add a migration with `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. The tests and kept answers that have the number say where else it is.
+  All days are then worked out again after the server has started, also those from long ago, and the phones get the ones that became another. Until that is done, a phone can have the new shares and some old days.
+  It holds nobody up: [MEASUREMENTS.md](MEASUREMENTS.md#when-the-rule-for-them-changes).
+- **To change the rule itself**, such as the rounding: the app has it in its code, so versions that are out go on with the old one. The shares can be changed freely, the rule can't.
+- **A new step needs a share**, or it doesn't compile.
+- **One can go back to an image from before this**, as it ignores the later migration. It works out new days without the condition, and leaves the others. After going forward again those days stay wrong, as the migration has already run:
+  run the statement above by hand and start the server again.
 
 ## The condition of a copy
 
@@ -168,7 +181,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 ## Room for what is coming
 
 - **Japanese and Chinese cards**: the language is in every id and row, and sets and cards have `names` for other languages. Nothing is known about any source; references are only stored.
-- **Prices for each condition** would be a new column in `price_series`. What a copy's condition is, and was, is kept already: see below.
+- **Real prices for each condition** would be a new column in `price_series`, used instead of the share where there is one.
 - **Trade mode**: a trade is one request to `/portfolio/sync`.
 - **More sources of prices**: `source` and `currency` are part of what a price is for.
 - **Other ways to sign in**: add to `signin`; a session is the same however it began.
