@@ -37,7 +37,7 @@ data class PortfolioNumbers(val copies: Long, val different: Long, val changedAt
 
     /** The most first. Those that the server doesn't know the card of have no language. */
     val languages: List<Pair<String, String>> get() = if (!enough) emptyList() else exact.languages.entries
-        .sortedWith(compareByDescending<Map.Entry<String?, Long>> { if (it.value < SMALL) 0 else it.value }.thenBy(nullsLast()) { it.key })
+        .sortedWith(compareByDescending<Map.Entry<String?, Long>> { if (it.value < SMALL) 0L else it.value }.thenBy(nullsLast()) { it.key })
         .map { (language, copies) -> (language?.let(Format::language) ?: "Cards the server doesn't have") to few(copies) }
 
     private fun few(number: Long) = if (number < SMALL) "Fewer than $SMALL" else Format.number(number)

@@ -51,7 +51,7 @@ class AdministrationApi(private val users: Users, private val keys: SyncKeys, pr
 
     @PostMapping("/sync-keys")
     @ResponseStatus(HttpStatus.CREATED)
-    fun createKey(@RequestBody body: SyncKeyName, @AuthenticationPrincipal me: SignedIn): NewSyncKey = administration.makeKey(me, body.name)!!
+    fun createKey(@RequestBody body: SyncKeyName, @AuthenticationPrincipal me: SignedIn): NewSyncKey = administration.makeKey(me, body.name)
 
     @DeleteMapping("/sync-keys/{key}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

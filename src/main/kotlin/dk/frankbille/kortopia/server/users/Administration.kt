@@ -6,7 +6,6 @@ import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
 import dk.frankbille.kortopia.server.web.notFound
 import dk.frankbille.kortopia.server.web.remembered
-import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.queryForObject
 import org.springframework.stereotype.Component
@@ -87,18 +86,17 @@ class Administration(
         remember(by, Deed.USER_SIGNED_OUT, user.username)
     }
 
-    /** @param id made before by the one who asks, so that the same request twice doesn't make two keys. Null if it has been made already */
-    fun makeKey(by: Acting, name: String, id: String = UUID.randomUUID().toString()): NewSyncKey? {
+    /** @param id made before by the one who asks, so that the same request twice doesn't make two keys */
+    fun makeKey(by: Acting, name: String, id: String = UUID.randomUUID().toString()): NewSyncKey {
         // What isn't text as a database keeps it doesn't come back the same from its bytes.
         if (name.isBlank() || name.length > 100 || name.any { it.isISOControl() } || String(name.toByteArray()) != name) throw invalid("The key needs a name of at most 100 characters")
-        return try {
-            db.write {
-                check(by)
-                remember(by, Deed.KEY_MADE, name)
-                keys.create(name, id)
+        return db.write {
+            check(by)
+            if (keys.byId(id) != null) {
+                throw ApiException(HttpStatus.CONFLICT, "taken", "This key has been made already, and is only shown once. If you don't have it, withdraw it and make another")
             }
-        } catch (_: DuplicateKeyException) {
-            null
+            remember(by, Deed.KEY_MADE, name)
+            keys.create(name, id)
         }
     }
 

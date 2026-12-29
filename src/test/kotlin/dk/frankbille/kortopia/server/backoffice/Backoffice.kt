@@ -1,7 +1,9 @@
 package dk.frankbille.kortopia.server.backoffice
 
+import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.users.FakeProvider
+import dk.frankbille.kortopia.server.users.Keys
 import org.assertj.core.api.Assertions.assertThat
 
 /**
@@ -28,6 +30,8 @@ import org.assertj.core.api.Assertions.assertThat
 object Backoffice {
     private val provider by lazy { FakeProvider() }
 
+    val issuer get() = provider.issuer
+
     val server by lazy {
         Server(
             "--kortopia.public-url=http://localhost:1", "--kortopia.oidc.home.issuer=${provider.issuer}", "--kortopia.oidc.home.client-id=${FakeProvider.CLIENT}",
@@ -37,7 +41,22 @@ object Backoffice {
 
     fun reset() {
         server.reset()
-        provider.claims = mapOf("sub" to "person-1", "preferred_username" to "mira", "groups" to listOf("admins"))
+        person("person-1", "mira", "admins")
+    }
+
+    /** Who signs in at the provider from now on. */
+    fun person(subject: String, name: String, vararg groups: String) {
+        provider.claims = mapOf("sub" to subject, "preferred_username" to name, "groups" to groups.toList())
+    }
+
+    /** Signs the person in to the app, through the provider. Null if they aren't let in. */
+    fun signInToTheApp(): Client? {
+        val verifier = "v".repeat(43)
+        val start = server.anonymous().get("/auth/oidc/home/start?challenge=${Keys.hash(verifier)}&state=${"s".repeat(16)}")
+        val browser = Browser(server).also { it.cookies["kortopia-sign-in"] = start.headers.firstValue("Set-Cookie").get().substringBefore(';').substringAfter('=') }
+        val code = browser.back(provider.approve(start.headers.firstValue("Location").get())).location!!.substringAfter("code=", "").substringBefore('&')
+        val answer = server.anonymous().post("/auth/oidc/finish", mapOf("code" to code, "verifier" to verifier, "device" to "iPhone"), wrong = code.isEmpty())
+        return if (answer.status == 200) Client(server, answer["key"].asString()) else null
     }
 
     fun signedIn() = Browser(server).also { assertThat(it.signIn(provider).location).isEqualTo("/backoffice") }

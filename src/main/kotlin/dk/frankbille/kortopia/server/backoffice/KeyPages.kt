@@ -5,11 +5,9 @@ import dk.frankbille.kortopia.server.users.Administrator
 import dk.frankbille.kortopia.server.users.BACKOFFICE
 import dk.frankbille.kortopia.server.users.SyncKey
 import dk.frankbille.kortopia.server.users.SyncKeys
-import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
 import dk.frankbille.kortopia.server.web.notFound
 import dk.frankbille.kortopia.server.web.remembered
-import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.stereotype.Controller
@@ -41,7 +39,6 @@ class KeyPages(private val keys: SyncKeys, private val administration: Administr
     fun make(@RequestParam name: String, @RequestParam next: String, @AuthenticationPrincipal me: Administrator, model: Model): String {
         val id = runCatching { UUID.fromString(next).toString() }.getOrNull() ?: throw invalid("Open the page with the keys again and try once more")
         val new = administration.makeKey(me, name.trim(), id)
-            ?: throw ApiException(HttpStatus.CONFLICT, "taken", "This key has been made already, and is only shown once. If you don't have it, withdraw it and make another")
         model.addAttribute("name", remembered(new.name, 100))
         model.addAttribute("key", new.key)
         return "backoffice/key-made"

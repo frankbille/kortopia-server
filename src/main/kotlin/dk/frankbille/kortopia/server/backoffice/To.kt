@@ -16,6 +16,7 @@ object To {
     const val MAINTENANCE = "$BACKOFFICE/maintenance"
 
     /** The page of a user, or what can be done there. */
+    @JvmOverloads
     fun user(id: String, action: String = ""): String = inside(USERS, id, action)
 
     fun key(id: String, action: String): String = inside(KEYS, id, action)
