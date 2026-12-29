@@ -155,6 +155,16 @@ class UpgradeTest {
             checkThatPhonesGetNothing()
         }
 
+        @Test
+        fun `an entry imported with capitals is known in lower case`() {
+            val inLowerCase = PretendPortfolio.importWithLetters(PretendPortfolio.ID_IN_CAPITALS.lowercase())
+
+            val answer = world.anna.post("/portfolio/import", inLowerCase).expect(200)
+
+            assertThat(answer.text).isEqualTo("""{"added":0,"known":2}""")
+            checkThatPhonesGetNothing()
+        }
+
         private fun checkThatAllIsUnchanged(
             path: String,
             lines: List<Any>,

@@ -46,6 +46,8 @@ class WorldBefore(
     init {
         anna.post("/portfolio/import", PretendPortfolio.import).expect(200)
         anna.post("/portfolio/sync", mapOf("changes" to PretendPortfolio.everythingThatCanHappen)).expect(200)
+        val withCapitals = PretendPortfolio.importWithLetters(PretendPortfolio.ID_IN_CAPITALS)
+        anna.post("/portfolio/import", withCapitals).expect(200)
         server.waitUntilWorkedOut()
     }
 

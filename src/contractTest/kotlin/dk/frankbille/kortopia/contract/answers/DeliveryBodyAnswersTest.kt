@@ -2,6 +2,7 @@ package dk.frankbille.kortopia.contract.answers
 
 import dk.frankbille.kortopia.contract.http.Answer
 import dk.frankbille.kortopia.contract.http.Client
+import dk.frankbille.kortopia.contract.http.HalfSent
 import dk.frankbille.kortopia.contract.kept.KeptAnswers
 import dk.frankbille.kortopia.contract.server.TestServer
 import org.assertj.core.api.Assertions.assertThat
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
+import java.time.Duration
 import java.util.zip.GZIPOutputStream
 
 /** How the lines of a delivery are sent, and read. */
@@ -77,6 +79,34 @@ class DeliveryBodyAnswersTest {
         @Test
         fun `nothing at all is a delivery too`() {
             kept.compare("delivery/empty", send(ByteArray(0)))
+        }
+    }
+
+    @Nested
+    inner class OthersMeanwhile {
+
+        /** The server has 10 connections to the database. A delivery that is arriving must not hold one. */
+        @Test
+        fun `half-sent deliveries don't stop others`() {
+            val phone = server.administrator()
+            val hanging = (1..12).map { HalfSent(server, "hanging$it", deliverer) }
+            try {
+                hanging.last().waitUntilItIsBeingReceived(hanging.size)
+
+                val me = timed { phone.get("/me").expect(200) }
+                val delivery = timed { send(line("en/meanwhile1")).expect(200) }
+
+                assertThat(me).isLessThan(SOON)
+                assertThat(delivery).isLessThan(SOON)
+            } finally {
+                hanging.forEach(HalfSent::close)
+            }
+        }
+
+        private fun timed(work: () -> Unit): Duration {
+            val began = System.nanoTime()
+            work()
+            return Duration.ofNanos(System.nanoTime() - began)
         }
     }
 
@@ -152,5 +182,10 @@ class DeliveryBodyAnswersTest {
 
             kept.compare("delivery/too-large-unpacked", send(packed.toByteArray(), encoding = "gzip"))
         }
+    }
+
+    private companion object {
+
+        val SOON: Duration = Duration.ofSeconds(5)
     }
 }

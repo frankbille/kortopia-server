@@ -49,6 +49,14 @@ class ServerProcess(
         return runCatching { health.responseCode }.getOrNull() == 200
     }
 
+    /** The files in [temporaryFiles] now. The server may remove one while they are listed: `File` puts up with it. */
+    fun temporaryFileNames(): List<String> =
+        temporaryFiles.toFile()
+            .walk()
+            .filter { it.isFile }
+            .map { it.name }
+            .toList()
+
     /** All it has written so far. */
     fun output(): String =
         Files.readString(log)

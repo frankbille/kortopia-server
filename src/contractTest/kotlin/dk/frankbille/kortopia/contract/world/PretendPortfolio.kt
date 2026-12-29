@@ -96,6 +96,22 @@ object PretendPortfolio {
         restore(change = 10, copy = 105),
     )
 
+    /** Two copies of an entry whose id has letters, which a phone can write in either case. */
+    fun importWithLetters(entryId: String): Map<String, Any> =
+        mapOf(
+            "entries" to listOf(
+                mapOf(
+                    "id" to entryId,
+                    "card" to fernling,
+                    "version" to "normal",
+                    "quantity" to 2,
+                    "addedAt" to noon(-1),
+                ),
+            ),
+        )
+
+    const val ID_IN_CAPITALS = "ABCDEF00-0000-1000-8000-00000000000B"
+
     /** As the app saved its portfolio before there was a server. */
     val import = mapOf(
         "entries" to listOf(

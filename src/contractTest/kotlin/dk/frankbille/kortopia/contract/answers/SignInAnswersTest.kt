@@ -111,6 +111,36 @@ class SignInAnswersTest {
         }
     }
 
+    @Nested
+    inner class LettersAndEmails {
+
+        @Test
+        fun `blanks, capitals and letters in two parts do not count when signing in`() {
+            make(mapOf("username" to "Ren\u00e9e", "password" to TestServer.PASSWORD)).expect(201)
+
+            signIn(" RENE\u0301E ").expect(200)
+        }
+
+        @Test
+        fun `a name that only differs in how it is written is taken`() {
+            make(mapOf("username" to "Zo\u00eb")).expect(201)
+
+            val answer = make(mapOf("username" to "zoe\u0308"))
+
+            assertThat(answer.expect(409).text("code")).isEqualTo("taken")
+        }
+
+        @Test
+        fun `more than one user can have an empty email`() {
+            make(mapOf("username" to "gudrun", "email" to "")).expect(201)
+
+            make(mapOf("username" to "hjordis", "email" to "")).expect(201)
+        }
+
+        private fun make(user: Map<String, String>): Answer =
+            server.administrator().post("/admin/users", user)
+    }
+
     private fun signIn(
         login: String,
         password: String = TestServer.PASSWORD,

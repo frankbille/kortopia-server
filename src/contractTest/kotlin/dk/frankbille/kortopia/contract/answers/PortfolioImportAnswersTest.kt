@@ -57,6 +57,40 @@ class PortfolioImportAnswersTest {
         }
 
         @Test
+        fun `an entry id in capitals is the same as in lower case`() {
+            val phone = newPhone("yrsa", "Yrsa")
+            val inCapitals = entry(1, quantity = 2) + ("id" to "ABCDEF00-0000-1000-8000-00000000000B")
+            val inLowerCase = entry(1, quantity = 2) + ("id" to "abcdef00-0000-1000-8000-00000000000b")
+
+            val first = import(phone, inCapitals).expect(200)
+            val again = import(phone, inCapitals).expect(200)
+            val lower = import(phone, inLowerCase).expect(200)
+
+            assertThat(first.text).isEqualTo("""{"added":2,"known":0}""")
+            assertThat(again.text).isEqualTo("""{"added":0,"known":2}""")
+            assertThat(lower.text).isEqualTo("""{"added":0,"known":2}""")
+            assertThat(copyIds(phone)).hasSize(2)
+        }
+
+        @Test
+        fun `a copy that has been changed stays changed when its entry is imported again`() {
+            val phone = newPhone("asta", "Asta")
+            import(phone, entry(1)).expect(200)
+            val copy = copyIds(phone).single()
+            val change = PhoneChanges.change(change = 1, copy = 1, "condition" to "played") + ("copy" to copy)
+            val cursor = PhoneChanges.sync(phone, change).expect(200).text("cursor")
+
+            val answer = import(phone, entry(1)).expect(200)
+
+            assertThat(answer.text).isEqualTo("""{"added":0,"known":1}""")
+            val after = PhoneChanges.syncFrom(phone, cursor).expect(200)
+            assertThat(after.text("cursor")).isEqualTo(cursor)
+            assertThat(after.json.get("copies")).isEmpty()
+            val saved = PhoneChanges.sync(phone).expect(200).json.get("copies").single()
+            assertThat(saved.get("condition").asString()).isEqualTo("played")
+        }
+
+        @Test
         fun `removed copies stay removed`() {
             val phone = newPhone("ursula", "Ursula")
             import(phone, entry(1)).expect(200)
