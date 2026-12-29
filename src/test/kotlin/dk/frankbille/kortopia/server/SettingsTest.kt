@@ -3,7 +3,7 @@ package dk.frankbille.kortopia.server
 import dk.frankbille.kortopia.server.settings.DatabaseProperties
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.settings.ProviderProperties
-import dk.frankbille.kortopia.server.settings.SettingsValidator
+import dk.frankbille.kortopia.server.settings.SettingsRules
 import dk.frankbille.kortopia.server.settings.UnsafeSettingsException
 import java.nio.file.Files
 import org.assertj.core.api.Assertions.assertThat
@@ -20,7 +20,7 @@ class SettingsTest {
     private val good = DatabaseProperties("jdbc:postgresql://db/kortopia", "kortopia", "f3a9c17be2d84460")
 
     private fun problems(settings: KortopiaProperties): List<String> = try {
-        SettingsValidator.validate(settings)
+        SettingsRules.check(settings)
         emptyList()
     } catch (error: UnsafeSettingsException) {
         error.problems

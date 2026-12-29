@@ -1,14 +1,16 @@
 package dk.frankbille.kortopia.server.backoffice
 
+import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
+import dk.frankbille.kortopia.server.exceptions.firstMessage
 import dk.frankbille.kortopia.server.users.Administrator
 import dk.frankbille.kortopia.server.users.BACKOFFICE
 import dk.frankbille.kortopia.server.users.BackofficeRefusal
 import dk.frankbille.kortopia.server.users.Keys
-import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.notFound
 import dk.frankbille.kortopia.server.web.route
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.ConstraintViolationException
 import java.io.IOException
 import java.util.Locale
 import org.slf4j.LoggerFactory
@@ -72,8 +74,11 @@ class Frame {
 @ControllerAdvice(basePackageClasses = [MenuItem::class])
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class Problems(private val engine: SpringTemplateEngine) : BackofficeRefusal {
-    @ExceptionHandler(ApiException::class)
-    fun known(error: ApiException, response: HttpServletResponse): ModelAndView {
+    @ExceptionHandler(ConstraintViolationException::class)
+    fun invalid(error: ConstraintViolationException): ModelAndView = page(HttpStatus.BAD_REQUEST, error.firstMessage())
+
+    @ExceptionHandler(ErrorCodeException::class)
+    fun known(error: ErrorCodeException, response: HttpServletResponse): ModelAndView {
         error.headers.forEach(response::setHeader)
         return page(error.status, error.detail)
     }

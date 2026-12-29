@@ -113,6 +113,10 @@ class Sessions(private val db: Database, private val clock: Clock, private val m
         return found.who
     }
 
+    fun isOfAdministrator(session: String): Boolean = jdbc.query(
+        "SELECT 1 FROM session s JOIN app_user u ON u.id = s.user_id WHERE s.id = ? AND u.administrator = ? AND u.disabled = ?", { _, _ -> 1 }, session, true, false,
+    ).isNotEmpty()
+
     /** Remembered beside the sessions, which go away when somebody signs out. */
     private fun active(user: String, now: Long) {
         jdbc.update("INSERT INTO user_activity (user_id, at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET at = excluded.at", user, now)

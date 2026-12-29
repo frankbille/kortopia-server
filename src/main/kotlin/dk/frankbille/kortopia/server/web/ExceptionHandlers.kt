@@ -1,8 +1,11 @@
-package dk.frankbille.kortopia.server.exceptions
+package dk.frankbille.kortopia.server.web
 
-import dk.frankbille.kortopia.server.web.RequestTooLargeException
-import dk.frankbille.kortopia.server.web.route
+import dk.frankbille.kortopia.server.exceptions.ErrorCode
+import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
+import dk.frankbille.kortopia.server.exceptions.ProblemResponse
+import dk.frankbille.kortopia.server.exceptions.firstMessage
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
 import org.springframework.core.annotation.Order
 import org.springframework.http.HttpHeaders
@@ -10,11 +13,9 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
-import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
 import java.io.IOException
@@ -56,19 +57,10 @@ class ExceptionHandlers : ResponseEntityExceptionHandler() {
         return answer(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.FAILED, DETAIL_OF_A_FAILURE)
     }
 
-    override fun handleMethodArgumentNotValid(
-        ex: MethodArgumentNotValidException,
-        headers: HttpHeaders,
-        status: HttpStatusCode,
-        request: WebRequest,
-    ): ResponseEntity<Any>? = answer(HttpStatus.BAD_REQUEST, ErrorCode.INVALID, ex.firstMessage(), headers)
-
-    override fun handleHandlerMethodValidationException(
-        ex: HandlerMethodValidationException,
-        headers: HttpHeaders,
-        status: HttpStatusCode,
-        request: WebRequest,
-    ): ResponseEntity<Any>? = answer(HttpStatus.BAD_REQUEST, ErrorCode.INVALID, ex.firstMessage(), headers)
+    /** Services check their input themselves: see [org.springframework.validation.annotation.Validated]. */
+    @ExceptionHandler(ConstraintViolationException::class)
+    fun handleConstraintViolationException(exception: ConstraintViolationException): ResponseEntity<Any> =
+        answer(HttpStatus.BAD_REQUEST, ErrorCode.INVALID, exception.firstMessage())
 
     /** Spring's own refusals: a wrong method, a wrong type, input that can't be read... */
     override fun handleExceptionInternal(
@@ -84,16 +76,21 @@ class ExceptionHandlers : ResponseEntityExceptionHandler() {
         }
         val status = HttpStatus.valueOf(statusCode.value())
         return when {
-            status == HttpStatus.NOT_FOUND ->
+            status == HttpStatus.NOT_FOUND -> {
                 answer(status, ErrorCode.NOT_FOUND, "There is nothing here", headers)
+            }
 
-            status == HttpStatus.METHOD_NOT_ALLOWED ->
+            status == HttpStatus.METHOD_NOT_ALLOWED -> {
                 answer(status, ErrorCode.METHOD_NOT_ALLOWED, "Not possible with this method", headers)
+            }
 
-            status.is4xxClientError ->
+            status.is4xxClientError -> {
                 answer(status, ErrorCode.INVALID, "The request doesn't follow the contract", headers)
+            }
 
-            else -> answer(status, ErrorCode.FAILED, DETAIL_OF_A_FAILURE, headers)
+            else -> {
+                answer(status, ErrorCode.FAILED, DETAIL_OF_A_FAILURE, headers)
+            }
         }
     }
 

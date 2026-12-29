@@ -1,18 +1,18 @@
 package dk.frankbille.kortopia.server.catalog
 
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.users.Deliverer
+import dk.frankbille.kortopia.server.synckey.Deliverer
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.RequestTooLargeException
 import dk.frankbille.kortopia.server.web.safeText
-import org.slf4j.LoggerFactory
-import org.springframework.stereotype.Component
 import java.io.IOException
 import java.sql.Types
 import java.time.Clock
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import org.slf4j.LoggerFactory
+import org.springframework.stereotype.Component
 
 /** A delivery that is being received. [kind] is as in `last_delivery`. */
 class Arriving(val kind: String, val by: Deliverer) {
@@ -62,7 +62,7 @@ class DeliveryLog(private val db: Database, private val clock: Clock) {
             jdbc.update(
                 """INSERT INTO delivery (id, kind, about, key_id, key_name, began_at, ended_at, requests, outcome, note, added, changed, unchanged, removed, refused)
                    VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)""",
-                id, arriving.kind, arriving.about, arriving.by.keyId, safeText(arriving.by.keyName, 100), minOf(arriving.by.since, now), now,
+                id, arriving.kind, arriving.about, arriving.by.syncKeyId, safeText(arriving.by.syncKeyName, 100), minOf(arriving.by.requestedAt, now), now,
                 outcome, note?.let { safeText(it, 200) }, *counts,
             )
             if (written.incrementAndGet() % 500 == 0) forgetOld() // between the hours too: a program that has gone wrong can send very many
@@ -83,7 +83,7 @@ class DeliveryLog(private val db: Database, private val clock: Clock) {
            WHERE id = (SELECT id FROM delivery WHERE began_at > ? AND kind = ? AND key_id = ? AND outcome = ? AND ended_at >= ? ORDER BY began_at DESC LIMIT 1)
            RETURNING id, refused""",
         { rs, _ -> rs.getString(1) to rs.getInt(2) - counts.last() },
-        now, *counts, now - LONGEST.toMillis(), arriving.kind, arriving.by.keyId, outcome, now - PAUSE.toMillis(),
+        now, *counts, now - LONGEST.toMillis(), arriving.kind, arriving.by.syncKeyId, outcome, now - PAUSE.toMillis(),
     ).firstOrNull()
 
     /** A field's name can be in it, which is text from the line. Something long without spaces is no name, and may be a secret. */

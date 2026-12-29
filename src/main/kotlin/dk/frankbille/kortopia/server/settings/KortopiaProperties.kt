@@ -43,15 +43,3 @@ data class KortopiaProperties(
     val isHttps: Boolean
         get() = publicUrl.startsWith("https:")
 }
-
-data class DatabaseProperties(
-    val url: String = "",
-    val user: String = "",
-    val password: String = "",
-)
-
-data class FirstAdministratorProperties(
-    val username: String = "",
-    val email: String = "",
-    val password: String = "",
-)

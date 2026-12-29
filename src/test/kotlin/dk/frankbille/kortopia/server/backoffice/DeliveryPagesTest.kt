@@ -13,14 +13,14 @@ import dk.frankbille.kortopia.server.catalog.prices
 import dk.frankbille.kortopia.server.catalog.removed
 import dk.frankbille.kortopia.server.catalog.set
 import dk.frankbille.kortopia.server.catalog.sets
-import dk.frankbille.kortopia.server.users.SyncKeys
-import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
+import dk.frankbille.kortopia.server.synckey.SyncKeyRepository
 import java.net.Socket
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class DeliveryPagesTest {
     private val server get() = Backoffice.server
@@ -61,7 +61,7 @@ class DeliveryPagesTest {
 
     @Test
     fun `each delivery that is saved is listed, newest first, with its key and numbers`() {
-        val nightly = Client(server, server.bean<SyncKeys>().create("nightly").key)
+        val nightly = Client(server, server.createSyncKey("nightly").key)
         nightly.sets(set("en/moss1"), set("en/moss2"))
         later()
         nightly.cards(card("en/moss1-1"), card("en/moss1-2"), card("en/moss1-3"))
@@ -297,9 +297,9 @@ class DeliveryPagesTest {
 
     @Test
     fun `a delivery keeps the name of a key that has been withdrawn`() {
-        val key = server.bean<SyncKeys>().create("old laptop")
+        val key = server.createSyncKey("old laptop")
         Client(server, key.key).sets(set("en/moss1"))
-        server.bean<SyncKeys>().delete(key.id)
+        server.bean<SyncKeyRepository>().deleteById(key.id)
 
         assertThat(listed().single()[1]).isEqualTo("Sets by old laptop")
         assertThat(pages().single().text).contains("By the key old laptop")

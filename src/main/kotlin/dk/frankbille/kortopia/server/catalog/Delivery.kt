@@ -3,9 +3,10 @@ package dk.frankbille.kortopia.server.catalog
 import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.db.Feeds
-import dk.frankbille.kortopia.server.users.Deliverer
+import dk.frankbille.kortopia.server.synckey.Deliverer
 import dk.frankbille.kortopia.server.web.safeText
 import jakarta.servlet.http.HttpServletRequest
+import java.time.Clock
 import org.slf4j.LoggerFactory
 import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Component
@@ -20,7 +21,6 @@ import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 import tools.jackson.databind.type.LogicalType
 import tools.jackson.module.kotlin.kotlinModule
-import java.time.Clock
 
 data class Refused(val line: Int, val id: String?, val code: String, val detail: String)
 

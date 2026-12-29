@@ -1,47 +1,13 @@
 package dk.frankbille.kortopia.server.db
 
-import com.zaxxer.hikari.HikariConfig
-import com.zaxxer.hikari.HikariDataSource
-import dk.frankbille.kortopia.server.settings.DatabaseProperties
-import dk.frankbille.kortopia.server.settings.KortopiaProperties
-import dk.frankbille.kortopia.server.settings.SettingsValidator
-import javax.sql.DataSource
-import org.springframework.boot.context.properties.EnableConfigurationProperties
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
-import org.springframework.jdbc.support.JdbcTransactionManager
 import org.springframework.stereotype.Component
+import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.ObjectMapper
 
-@Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(KortopiaProperties::class)
-class DatabaseConfiguration {
-    @Bean(destroyMethod = "close")
-    fun dataSource(settings: KortopiaProperties): HikariDataSource {
-        SettingsValidator.validate(settings)
-        return HikariDataSource(postgres(settings.db))
-    }
-
-    @Bean
-    fun transactionManager(dataSource: DataSource) = JdbcTransactionManager(dataSource)
-
-    private fun postgres(db: DatabaseProperties) = HikariConfig().apply {
-        jdbcUrl = db.url
-        username = db.user
-        password = db.password
-        maximumPoolSize = 10
-        minimumIdle = 1
-        // Many rows in one statement instead of one each: several times faster for a big delivery.
-        addDataSourceProperty("reWriteBatchedInserts", "true")
-        addDataSourceProperty("ApplicationName", "kortopia-server")
-        addDataSourceProperty("logServerErrorDetail", "false") // would put the values of a row in the log
-    }
-}
-
 @Component
-class Database(val jdbc: JdbcTemplate, manager: JdbcTransactionManager, private val json: ObjectMapper) {
+class Database(val jdbc: JdbcTemplate, manager: PlatformTransactionManager, private val json: ObjectMapper) {
     private val transaction = TransactionTemplate(manager)
 
     /** All or nothing. */

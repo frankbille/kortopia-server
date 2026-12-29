@@ -1,19 +1,13 @@
 package dk.frankbille.kortopia.server
 
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.synckey.CreatedSyncKey
+import dk.frankbille.kortopia.server.synckey.SyncKey
+import dk.frankbille.kortopia.server.synckey.SyncKeyRepository
 import dk.frankbille.kortopia.server.users.Attempts
+import dk.frankbille.kortopia.server.users.Keys
 import dk.frankbille.kortopia.server.users.Sessions
-import dk.frankbille.kortopia.server.users.SyncKeys
 import dk.frankbille.kortopia.server.users.Users
-import org.springframework.boot.builder.SpringApplicationBuilder
-import org.springframework.context.ConfigurableApplicationContext
-import org.springframework.context.annotation.Bean
-import org.springframework.context.annotation.Configuration
-import org.springframework.context.annotation.Primary
-import org.springframework.jdbc.datasource.DriverManagerDataSource
-import org.testcontainers.postgresql.PostgreSQLContainer
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.http.HttpClient
@@ -24,9 +18,19 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
 import javax.sql.DataSource
+import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.context.ConfigurableApplicationContext
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.context.annotation.Primary
+import org.springframework.jdbc.datasource.DriverManagerDataSource
+import org.testcontainers.postgresql.PostgreSQLContainer
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /** Time stands still, until a test moves it. */
 class TestClock : Clock() {
@@ -106,7 +110,14 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
     }
 
     fun admin() = signedIn(ADMIN)
-    fun sync() = Client(this, bean<SyncKeys>().create("test").key)
+    fun sync() = Client(this, createSyncKey("test").key)
+
+    /** Without an administrator, so that nothing is remembered as done by one. */
+    fun createSyncKey(name: String): CreatedSyncKey {
+        val created = CreatedSyncKey(UUID.randomUUID().toString(), name, Keys.new(Keys.SYNC))
+        bean<SyncKeyRepository>().save(SyncKey(created.id, name, Keys.hash(created.key), clock.millis()))
+        return created
+    }
 
     override fun close() = context.close()
 

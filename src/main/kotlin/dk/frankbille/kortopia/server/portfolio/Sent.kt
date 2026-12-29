@@ -1,6 +1,7 @@
 package dk.frankbille.kortopia.server.portfolio
 
 import dk.frankbille.kortopia.server.web.invalid
+import java.util.UUID
 
 // What a phone sends. Every field may be missing here, although the contract says otherwise: one bad change in a queue must be
 // refused by itself, not make the whole request fail again and again.

@@ -1,7 +1,9 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.spring)
+    alias(libs.plugins.kotlin.jpa)
     alias(libs.plugins.spring.boot)
+    alias(libs.plugins.ktlint)
 }
 
 group = "dk.frankbille.kortopia"
@@ -11,6 +13,7 @@ kotlin {
     jvmToolchain(25)
     compilerOptions {
         allWarningsAsErrors = true
+        javaParameters = true // the names of parameters in queries
         freeCompilerArgs.addAll("-Xjsr305=strict")
     }
 }
@@ -26,7 +29,8 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf") // the backoffice
-    implementation("org.springframework.boot:spring-boot-starter-jdbc")
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("tools.jackson.module:jackson-module-kotlin")
@@ -41,6 +45,7 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("tools.jackson.dataformat:jackson-dataformat-yaml")
     testImplementation(libs.json.schema.validator)
+    testImplementation(libs.archunit)
 
     "contractTestImplementation"(platform(libs.spring.boot.bom)) // only for the versions
     "contractTestImplementation"("org.junit.jupiter:junit-jupiter")
@@ -57,6 +62,8 @@ springBoot { buildInfo { excludes = setOf("time") } } // without the time, the s
 
 tasks.jar { enabled = false }
 
+ktlint { version = libs.versions.ktlint }
+
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     maxHeapSize = "1g"
@@ -68,8 +75,8 @@ tasks.test { description = "Runs the tests, on a PostgreSQL in a container that 
 
 tasks.register("testPostgres") {
     group = "verification"
-    description = "What GitHub runs as Tests (PostgreSQL)."
-    dependsOn(tasks.test)
+    description = "What GitHub runs as Tests (PostgreSQL): the tests, and whether the code is formatted."
+    dependsOn(tasks.test, tasks.ktlintCheck)
 }
 
 /** What the contract tests start: the program that was just built, or the one in a published image (`-PcontractImage=`). */

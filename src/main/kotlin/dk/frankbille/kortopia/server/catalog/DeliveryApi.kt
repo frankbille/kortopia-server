@@ -1,18 +1,18 @@
 package dk.frankbille.kortopia.server.catalog
 
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.users.Deliverer
+import dk.frankbille.kortopia.server.synckey.Deliverer
 import dk.frankbille.kortopia.server.web.invalid
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.io.Writer
+import java.sql.ResultSet
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.io.Writer
-import java.sql.ResultSet
 
 const val NDJSON = "application/x-ndjson"
 

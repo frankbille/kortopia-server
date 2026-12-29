@@ -6,21 +6,22 @@ import dk.frankbille.kortopia.server.catalog.card
 import dk.frankbille.kortopia.server.catalog.cards
 import dk.frankbille.kortopia.server.catalog.set
 import dk.frankbille.kortopia.server.catalog.sets
+import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
+import dk.frankbille.kortopia.server.synckey.CreateSyncKeyInput
+import dk.frankbille.kortopia.server.synckey.SyncKeyService
 import dk.frankbille.kortopia.server.users.Administration
 import dk.frankbille.kortopia.server.users.Administrator
 import dk.frankbille.kortopia.server.users.BackofficeSessions
 import dk.frankbille.kortopia.server.users.Keys
-import dk.frankbille.kortopia.server.users.SyncKeys
 import dk.frankbille.kortopia.server.users.Users
-import dk.frankbille.kortopia.server.web.ApiException
+import java.time.Duration
+import java.util.concurrent.CompletableFuture
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.Duration
-import java.util.concurrent.CompletableFuture
 
 /** Tries to look after users, keys and deliveries without being let in to, and to do as an administrator what not even they can. */
 class WhoAdministratesTest {
@@ -218,6 +219,7 @@ class WhoAdministratesTest {
     @Test
     fun `somebody who was just turned off can't finish what they began`() {
         val administration = server.bean<Administration>()
+        val syncKeyService = server.bean<SyncKeyService>()
         Backoffice.signedIn()
         val row = server.db.jdbc.queryForMap("SELECT id, name, issuer, subject FROM backoffice_session")
         val me = Administrator(row["id"] as String, row["name"] as String, row["issuer"] as String, row["subject"] as String)
@@ -227,11 +229,11 @@ class WhoAdministratesTest {
         val before = everything()
         val tries = listOf<() -> Unit>(
             { administration.delete(me, theo) }, { administration.change(me, theo, disabled = true) }, { administration.change(me, user, disabled = false) },
-            { administration.makeKey(me, "stolen") }, { administration.withdrawKey(me, key) }, { administration.fetchAgain(me) },
+            { syncKeyService.createSyncKey(me, CreateSyncKeyInput("stolen")) }, { syncKeyService.withdrawSyncKey(me, key) }, { administration.fetchAgain(me) },
             { administration.signOutEverywhere(me, theo) }, { administration.signOut(me, theo, session) }, { administration.forgetProviders(me, theo) },
             { administration.makeUser(me, "stolen", null, null, administrator = true) },
         )
-        for (attempt in tries) assertThat(catchThrowableOfType(ApiException::class.java) { attempt() }.code).isEqualTo("not_signed_in")
+        for (attempt in tries) assertThat(catchThrowableOfType(ErrorCodeException::class.java) { attempt() }.errorCode.code).isEqualTo("not_signed_in")
         assertThat(everything()).isEqualTo(before)
     }
 
@@ -301,7 +303,7 @@ class WhoAdministratesTest {
         program.cards(card("en/moss1-002"))
         assertThat(program.get("/admin/users").status).isEqualTo(403)
         assertThat(program.get("/me").status).isEqualTo(403)
-        val id = server.bean<SyncKeys>().all().single { it.name == "nightly" }.id
+        val id = server.bean<SyncKeyService>().findSyncKeys().single { it.name == "nightly" }.id
         assertThat(browser.submit(browser.get("/backoffice/keys/$id/withdraw"), "/backoffice/keys/$id/withdraw").location).isEqualTo("/backoffice/keys?done=withdrawn")
         assertThat(program.deliver("/ingest/cards", listOf(card("en/moss1-003"))).status).isEqualTo(401)
         assertThat(browser.get("/backoffice/deliveries").text).contains("by nightly")

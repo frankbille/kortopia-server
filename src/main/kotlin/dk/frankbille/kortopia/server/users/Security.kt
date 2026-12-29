@@ -1,6 +1,7 @@
 package dk.frankbille.kortopia.server.users
 
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
+import dk.frankbille.kortopia.server.synckey.SyncKeyService
 import dk.frankbille.kortopia.server.web.problem
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
@@ -25,9 +26,10 @@ import org.springframework.security.web.authentication.preauth.PreAuthenticatedA
 import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.security.web.csrf.CsrfTokenRepository
 import org.springframework.security.web.csrf.DefaultCsrfToken
-import org.springframework.security.web.savedrequest.NullRequestCache
 import org.springframework.security.web.firewall.StrictHttpFirewall
+import org.springframework.security.web.savedrequest.NullRequestCache
 import org.springframework.security.web.util.matcher.RequestMatcher
+import org.springframework.transaction.TransactionException
 import org.springframework.web.filter.OncePerRequestFilter
 import tools.jackson.databind.ObjectMapper
 
@@ -85,7 +87,7 @@ class Security {
 
     @Bean
     @Order(2)
-    fun rules(http: HttpSecurity, settings: KortopiaProperties, sessions: Sessions, refreshes: Refreshes, keys: SyncKeys, json: ObjectMapper): SecurityFilterChain {
+    fun rules(http: HttpSecurity, settings: KortopiaProperties, sessions: Sessions, refreshes: Refreshes, syncKeyService: SyncKeyService, json: ObjectMapper): SecurityFilterChain {
         http {
             // The key is sent by the app itself and never by a browser on its own, so there is nothing to forge.
             csrf { disable() }
@@ -99,7 +101,7 @@ class Security {
                 referrerPolicy { }
                 cacheControl { disable() } // the answers say so themselves, see NoStoreFilter
             }
-            addFilterBefore<AnonymousAuthenticationFilter>(KeyFilter(sessions, refreshes, keys, json))
+            addFilterBefore<AnonymousAuthenticationFilter>(KeyFilter(sessions, refreshes, syncKeyService, json))
             exceptionHandling {
                 authenticationEntryPoint = { _, response, _ ->
                     response.setHeader("WWW-Authenticate", "Bearer")
@@ -139,12 +141,13 @@ class Security {
     }
 
     /** Not a bean: Spring Boot would also run it outside the rules above. */
-    private class KeyFilter(private val sessions: Sessions, private val refreshes: Refreshes, private val keys: SyncKeys, private val json: ObjectMapper) : OncePerRequestFilter() {
+    private class KeyFilter(private val sessions: Sessions, private val refreshes: Refreshes, private val syncKeyService: SyncKeyService, private val json: ObjectMapper) : OncePerRequestFilter() {
         override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
             val key = request.key()
             val found = try {
                 who(key)
-            } catch (_: DataAccessException) {
+            } catch (error: RuntimeException) {
+                if (error !is DataAccessException && error !is TransactionException) throw error
                 // Not a 401: the app would think that it is signed out.
                 return response.problem(json, HttpStatus.SERVICE_UNAVAILABLE, "unavailable", "The database can't be reached right now")
             }
@@ -162,7 +165,7 @@ class Security {
             when {
                 key == null || key.length > 100 -> null
                 key.startsWith(Keys.SESSION) -> sessions.find(key)?.also { refreshes.inUse(it, key) }?.let { it to if (it.administrator) arrayOf(USER, ADMINISTRATOR) else arrayOf(USER) }
-                key.startsWith(Keys.SYNC) -> keys.find(key)?.let { it to arrayOf(SYNC) }
+                key.startsWith(Keys.SYNC) -> syncKeyService.authenticate(key)?.let { it to arrayOf(SYNC) }
                 else -> null
             }
     }

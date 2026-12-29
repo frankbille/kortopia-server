@@ -6,7 +6,7 @@ import org.springframework.http.MediaType
 import org.springframework.stereotype.Component
 import tools.jackson.databind.ObjectMapper
 
-/** Answers with a problem from places that [ExceptionHandlers] doesn't reach, such as filters. */
+/** Answers with a problem from places that `ExceptionHandlers` doesn't reach, such as filters. */
 @Component
 class ProblemWriter(
     private val objectMapper: ObjectMapper,

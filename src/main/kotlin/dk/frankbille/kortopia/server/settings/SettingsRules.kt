@@ -11,9 +11,9 @@ private val CLAIMS_WITH_ANOTHER_MEANING = setOf("openid", "email", "profile")
 private val THIS_MACHINE = setOf("localhost", "127.0.0.1")
 
 /** Stops the server from starting with settings that are missing or unsafe. */
-object SettingsValidator {
+object SettingsRules {
 
-    fun validate(properties: KortopiaProperties) {
+    fun check(properties: KortopiaProperties) {
         val problems =
             databaseProblems(properties.db) +
                 dayProblems(properties) +

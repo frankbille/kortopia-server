@@ -2,10 +2,11 @@ package dk.frankbille.kortopia.server.users
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
+import dk.frankbille.kortopia.server.synckey.SyncKeyService
+import java.util.concurrent.CompletableFuture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.util.concurrent.CompletableFuture
 
 class AdministrationTest {
     private val server = Server.shared
@@ -96,7 +97,7 @@ class AdministrationTest {
         assertThat(listed["keys"].single().get("name").asString()).isEqualTo("nightly")
         assertThat(listed.text).doesNotContain(key)
         assertThat(server.db.jdbc.queryForList("SELECT * FROM sync_key").toString()).doesNotContain(key.removePrefix("kpk_"))
-        assertThat(server.bean<SyncKeys>().isKnown(key)).isTrue()
+        assertThat(server.bean<SyncKeyService>().authenticate(key)).isNotNull()
 
         val sync = Client(server, key)
         for (path in listOf("/me", "/me/sessions", "/admin/users", "/sets", "/changes/cards", "/changes/prices")) {
@@ -106,7 +107,7 @@ class AdministrationTest {
         assertThat(sync.post("/auth/renew").status).isEqualTo(403)
 
         assertThat(admin.delete("/admin/sync-keys/${made["id"].asString()}").status).isEqualTo(204)
-        assertThat(server.bean<SyncKeys>().isKnown(key)).isFalse()
+        assertThat(server.bean<SyncKeyService>().authenticate(key)).isNull()
         assertThat(sync.get("/admin/users").status).isEqualTo(401)
     }
 }

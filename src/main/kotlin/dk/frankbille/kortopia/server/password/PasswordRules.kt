@@ -71,22 +71,29 @@ object PasswordRules {
         shortest: Int = SHORTEST,
     ): String? =
         when {
-            password.length < shortest ->
+            password.length < shortest -> {
                 "The password must have at least $shortest characters"
+            }
 
-            password.length > LONGEST ->
+            password.length > LONGEST -> {
                 "The password may have at most $LONGEST characters"
+            }
 
-            password.toSet().size < FEWEST_DIFFERENT_CHARACTERS ->
+            password.toSet().size < FEWEST_DIFFERENT_CHARACTERS -> {
                 "The password needs more different characters"
+            }
 
-            username.length > LONGEST_USERNAME_TO_OVERLOOK && password.contains(username, ignoreCase = true) ->
+            username.length > LONGEST_USERNAME_TO_OVERLOOK && password.contains(username, ignoreCase = true) -> {
                 "The password must not contain the username"
+            }
 
-            isCommon(password) ->
+            isCommon(password) -> {
                 "The password is one of the first that would be guessed"
+            }
 
-            else -> null
+            else -> {
+                null
+            }
         }
 
     /** Built from a word that everyone tries, and little else. */

@@ -36,24 +36,28 @@ class RequestLimitFilter(
     ) {
         val limit = limitOf(request.requestURI)
         when {
-            request.contentLengthLong > limit ->
+            request.contentLengthLong > limit -> {
                 refuse(
                     response,
                     HttpStatus.CONTENT_TOO_LARGE,
                     ErrorCode.TOO_LARGE,
                     "At most ${limit / KILOBYTE} KB is allowed here",
                 )
+            }
 
             // Files are written to the disk before anything else looks at them, and don't pass through LimitedInput.
-            request.hasFiles() && request.requestURI != "/api/v1/ingest/images" ->
+            request.hasFiles() && request.requestURI != "/api/v1/ingest/images" -> {
                 refuse(
                     response,
                     HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                     ErrorCode.INVALID,
                     "Files can't be sent here",
                 )
+            }
 
-            else -> filterChain.doFilter(LimitedRequest(request, limit), response)
+            else -> {
+                filterChain.doFilter(LimitedRequest(request, limit), response)
+            }
         }
     }
 

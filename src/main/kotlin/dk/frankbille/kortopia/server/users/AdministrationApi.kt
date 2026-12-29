@@ -19,13 +19,11 @@ data class UserAnswer(
 data class UserList(val users: List<UserAnswer>)
 data class NewUser(val username: String, val email: String?, val password: String?, val administrator: Boolean = false)
 data class UserChange(val email: String?, val password: String?, val administrator: Boolean?, val disabled: Boolean?)
-data class SyncKeyList(val keys: List<SyncKey>)
-data class SyncKeyName(val name: String)
 
 /** Only for administrators, see [Security]. An administrator can't see anybody's portfolio. What changes something is in [Administration]. */
 @RestController
 @RequestMapping("/api/v1/admin")
-class AdministrationApi(private val users: Users, private val keys: SyncKeys, private val administration: Administration) {
+class AdministrationApi(private val users: Users, private val administration: Administration) {
     @GetMapping("/users")
     fun users() = UserList(users.all().map(::answer))
 
@@ -45,17 +43,6 @@ class AdministrationApi(private val users: Users, private val keys: SyncKeys, pr
     @DeleteMapping("/users/{user}/identities")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun forgetProviders(@PathVariable user: String, @AuthenticationPrincipal me: SignedIn) = administration.forgetProviders(me, user)
-
-    @GetMapping("/sync-keys")
-    fun keys() = SyncKeyList(keys.all())
-
-    @PostMapping("/sync-keys")
-    @ResponseStatus(HttpStatus.CREATED)
-    fun createKey(@RequestBody body: SyncKeyName, @AuthenticationPrincipal me: SignedIn): NewSyncKey = administration.makeKey(me, body.name)
-
-    @DeleteMapping("/sync-keys/{key}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun deleteKey(@PathVariable key: String, @AuthenticationPrincipal me: SignedIn) = administration.withdrawKey(me, key)
 
     @PostMapping("/expire-cursors")
     @ResponseStatus(HttpStatus.NO_CONTENT)
