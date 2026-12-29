@@ -21,24 +21,23 @@ const val HAS_PRICE_NOW =
 /**
  * A source has had a price for it at some time. Only for a price that is empty now does this look in the history, from
  * its first day until there is an amount: normally that is the first row. It is written so that PostgreSQL can't choose
- * to read all of the history instead, as it may with EXISTS.
+ * to read all of the history instead, as it may with EXISTS. And it is `IN`, so that the series are read once, and not
+ * again for each card: with EXISTS a long list took several times as long.
  */
 const val HAS_HAD_PRICE =
     """
-    EXISTS (
-        SELECT 1
+    card.id IN (
+        SELECT past.cardId
         FROM PriceSeries past
         JOIN PriceSource pastSource
             ON pastSource.id.source = past.source AND pastSource.id.currency = past.currency
-        WHERE past.cardId = card.id AND (
-            past.market IS NOT NULL OR past.low IS NOT NULL OR (
-                SELECT point.id.day
-                FROM PricePoint point
-                WHERE point.id.seriesId = past.id AND (point.market IS NOT NULL OR point.low IS NOT NULL)
-                ORDER BY point.id.day
-                LIMIT 1
-            ) IS NOT NULL
-        )
+        WHERE past.market IS NOT NULL OR past.low IS NOT NULL OR (
+            SELECT point.id.day
+            FROM PricePoint point
+            WHERE point.id.seriesId = past.id AND (point.market IS NOT NULL OR point.low IS NOT NULL)
+            ORDER BY point.id.day
+            LIMIT 1
+        ) IS NOT NULL
     )
     """
 

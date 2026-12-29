@@ -116,8 +116,11 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **`price_point` is never gone through.** One day of it can be read, over the index `price_point_day`. Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
 - `last_delivery` says when each kind was last saved, also when nothing in it was new. `DeliveryRecordService` writes it.
 - What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
-- **What the pages about cards ask the database is in `Catalog`**, and nothing it counts is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
+- **The pages about cards are in `backoffice.card`, and those about what is missing in `backoffice.missing`.** What both show is in `backoffice`: `CatalogStatisticsService` (sets, with what there is of their cards), `CardRowService` (lines of cards)
+  and `PriceConditions` (the JPQL for "has a price" and "has had one"). Nothing that is counted is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
+- **Only the counting over all cards is SQL** (`CatalogStatisticsRepository`), and the lists are JPQL. The search is built with JPA's criteria (`CardSearchRepository`), as the number of words differs.
+  `HAS_HAD_PRICE` is `IN` and not `EXISTS` on purpose: with `EXISTS` the list of cards without a price took several times as long.
 - **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, and compares all of it with the cards each time the server starts.
   To change what is in it, change `CardIndexService.indexCard`: the next start does the rest, without a migration. Nothing the app gets comes from it.
 - Addresses are made in `PageAddresses` (`to` on the pages), because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
