@@ -243,6 +243,7 @@ h3 { font-size: 1rem; margin: 0 0 .5rem; }
   .versions .price { margin-left: 0; }
   .tight { font-size: .8rem; }
   .tight th, .tight td { padding: .4rem .3rem; }
+  .tight td .more { font-size: .75rem; }
   .figure { padding: .75rem .5rem; }
 
   /* Too many columns: the name and the day are a line above the numbers. */

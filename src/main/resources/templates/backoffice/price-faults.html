@@ -9,7 +9,7 @@
   <th:block th:if="${languages != null}"><nav th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav></th:block>
   <p th:if="${jumps.isEmpty()}">None.</p>
   <div class="table" th:unless="${jumps.isEmpty()}" tabindex="0">
-    <table>
+    <table class="tight">
       <thead><tr><th>Card</th><th class="number">Before</th><th class="number">That day</th><th class="number">Now</th></tr></thead>
       <tbody>
         <tr th:each="jump : ${jumps}">
