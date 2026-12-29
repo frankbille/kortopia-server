@@ -56,7 +56,9 @@ private val POINT_TYPES = intArrayOf(Types.INTEGER, Types.INTEGER, Types.INTEGER
 
 @RestController
 @RequestMapping("/api/v1/ingest")
-class PriceDelivery(private val db: Database, private val deliveries: Deliveries, private val values: Values, private val clock: Clock) {
+class PriceDelivery(
+    private val db: Database, private val deliveries: Deliveries, private val values: Values, private val days: PriceDays, private val clock: Clock,
+) {
     @PostMapping("/prices")
     fun deliver(
         @RequestParam source: String,
@@ -90,6 +92,7 @@ class PriceDelivery(private val db: Database, private val deliveries: Deliveries
             last = {
                 batch?.let {
                     if (it.good) newest(it)
+                    if (it.cards.isNotEmpty()) days.changed(it.day)
                     revalue(it)
                 }
             },
@@ -98,6 +101,7 @@ class PriceDelivery(private val db: Database, private val deliveries: Deliveries
                 // Once more, now that everybody can see the prices: a card that was being added meanwhile wasn't in any portfolio before.
                 batch?.let { db.write { revalue(it) } }
                 values.wake()
+                days.wake()
             }
         }.answer()
     }

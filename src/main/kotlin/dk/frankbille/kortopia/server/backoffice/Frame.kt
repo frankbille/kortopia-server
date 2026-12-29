@@ -36,7 +36,7 @@ data class MenuItem(val address: String, val title: String) {
 }
 
 /** All pages in the menu, in order. A new page is added here. */
-val MENU = listOf(MenuItem(BACKOFFICE, "Overview"), MenuItem("$BACKOFFICE/cards", "Cards"), MenuItem("$BACKOFFICE/missing", "Missing"))
+val MENU = listOf(MenuItem(BACKOFFICE, "Overview"), MenuItem("$BACKOFFICE/cards", "Cards"), MenuItem("$BACKOFFICE/missing", "Missing"), MenuItem("$BACKOFFICE/prices", "Prices"))
 
 /** Our own style, the only file the pages use. The checksum in its address makes the browser fetch it again when it is another. */
 object Style {

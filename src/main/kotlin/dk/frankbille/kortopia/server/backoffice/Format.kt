@@ -4,12 +4,16 @@ import dk.frankbille.kortopia.server.portfolio.ZONE
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 /** How numbers, sizes and times are written on the pages, where it is `format`. Times are in the zone that a day of prices is in. */
 object Format {
     private val dayText = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)
+    private val someDayText = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+    private val monthText = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
     private val timeText = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.ENGLISH).withZone(ZONE)
 
     fun number(number: Long): String = String.format(Locale.ENGLISH, "%,d", number)
@@ -49,6 +53,25 @@ object Format {
     /** An amount in hundredths. */
     fun amount(hundredths: Long, currency: String): String = String.format(Locale.ENGLISH, "%,d.%02d %s", hundredths / 100, hundredths % 100, currency)
 
+    /** With a sign, for a change. */
+    fun change(hundredths: Long, currency: String): String = (if (hundredths > 0) "+" else if (hundredths < 0) "−" else "") + amount(abs(hundredths), currency)
+
+    fun percent(before: Long, now: Long): String = when {
+        before == now -> "0.0%"
+        before == 0L -> "from nothing"
+        else -> (100.0 * (now - before) / before).let { (if (it > 0) "+" else "−") + String.format(Locale.ENGLISH, if (abs(it) < 100) "%.1f%%" else "%,.0f%%", abs(it)) }
+    }
+
+    /** An amount beside a chart, where the currency is said once. */
+    fun scale(hundredths: Long): String = if (hundredths % 100 == 0L) number(hundredths / 100) else String.format(Locale.ENGLISH, "%,d.%02d", hundredths / 100, hundredths % 100)
+
+    /** `44.0k`, where there is little room. */
+    fun brief(number: Long): String = when {
+        number < 1000 -> number.toString()
+        number < 99_950 -> String.format(Locale.ENGLISH, "%.1fk", number / 1000.0)
+        else -> "${(number + 500) / 1000}k"
+    }
+
     /** `ja` is Japanese. A language that Java doesn't know is shown as it is. */
     fun language(tag: String): String = Locale.forLanguageTag(tag).getDisplayName(Locale.ENGLISH).ifEmpty { tag }
 
@@ -56,6 +79,24 @@ object Format {
     fun day(day: Long): String = day(LocalDate.ofEpochDay(day))
 
     fun day(day: LocalDate): String = dayText.format(day)
+
+    /** `14 Jun 2030` */
+    fun someDay(day: Long): String = someDayText.format(LocalDate.ofEpochDay(day))
+
+    fun month(month: YearMonth): String = monthText.format(month)
+
+    /** `9–12 June 2030` */
+    fun days(first: Long, last: Long): String {
+        val (from, to) = LocalDate.ofEpochDay(first) to LocalDate.ofEpochDay(last)
+        return if (from == to) day(to) else if (YearMonth.from(from) == YearMonth.from(to)) "${from.dayOfMonth}–${day(to)}" else "${day(from)} – ${day(to)}"
+    }
+
+    /** Days that follow each other are written as one. */
+    fun ranges(days: List<Long>): List<String> {
+        val ranges = ArrayList<Pair<Long, Long>>()
+        for (day in days.sorted()) if (ranges.lastOrNull()?.second == day - 1) ranges[ranges.size - 1] = ranges.last().first to day else ranges += day to day
+        return ranges.map { (first, last) -> days(first, last) }
+    }
 
     fun dayOf(millis: Long): String = day(LocalDate.ofInstant(Instant.ofEpochMilli(millis), ZONE))
 

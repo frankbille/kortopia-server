@@ -51,10 +51,11 @@ private const val EXACT = 200_000L
 private const val GIGABYTE = 1_000_000_000L
 
 /** Cards are delivered by hand now and then, so it says nothing that they are old. */
-fun problems(cards: Long, prices: Long, sources: List<PriceSource>, free: Long, disk: Long): List<String> = buildList {
+fun problems(cards: Long, prices: Long, sources: List<PriceSource>, free: Long, disk: Long, ofPrices: List<String> = emptyList()): List<String> = buildList {
     if (cards == 0L) add("There are no cards")
     if (cards > 0 && prices == 0L) add("There are no prices")
     for (source in sources.filter { it.old }) add("No new prices from ${source.source} (${source.currency}) for ${source.age} days")
+    addAll(ofPrices)
     if (isNearlyFull(free, disk)) add("The disk is nearly full: ${Format.size(free)} is free")
 }
 
@@ -66,7 +67,7 @@ fun isNearlyFull(free: Long, disk: Long): Boolean = free < GIGABYTE || free < di
  * It only reads, without a transaction.
  */
 @Component
-class ServerStatus(private val db: Database, private val settings: Settings, private val clock: Clock, build: BuildProperties?) {
+class ServerStatus(private val db: Database, private val settings: Settings, private val clock: Clock, private val totals: PriceTotals, build: BuildProperties?) {
     private val jdbc = db.jdbc
 
     /** A commit is long and its beginning says enough. */
@@ -86,7 +87,7 @@ class ServerStatus(private val db: Database, private val settings: Settings, pri
         val prices = one("SELECT COUNT(*) FROM price_series WHERE market IS NOT NULL OR low IS NOT NULL")
         val (free, disk) = disk()
         return Status(
-            now, problems(cards, prices, sources, free, disk), version,
+            now, problems(cards, prices, sources, free, disk, totals.problems()), version,
             arrivals(mapOf("sets" to sets, "cards" to cards, "images" to pictures, "prices" to sources.size.toLong())), sources,
             sets, cards, pictures, pictureBytes, prices, history(),
             one("SELECT COUNT(*) FROM app_user"), jdbc.queryForObject<Long>("SELECT COUNT(*) FROM app_user WHERE disabled = ?", true)!!,

@@ -157,7 +157,7 @@ class UpgradeTest {
         )
         server.use {
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
             assertThat(server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java)).containsExactly(now)
@@ -198,7 +198,7 @@ class UpgradeTest {
             val until = System.nanoTime() + 20_000_000_000
             while (!index.isReady) check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(index.check()).isZero()
 

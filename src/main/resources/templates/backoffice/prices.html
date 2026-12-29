@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Prices', ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/prices-parts :: head('Prices', '')}"></header>
+
+  <h2>The newest day</h2>
+  <p th:if="${newest.isEmpty()}">There are no prices yet.</p>
+  <th:block th:unless="${newest.isEmpty()}">
+    <div class="table" tabindex="0">
+      <table class="tight">
+        <thead><tr><th>Prices</th><th class="number">Came</th><th class="number">Rose</th><th class="number">Fell</th><th class="number">The same</th></tr></thead>
+        <tbody>
+          <tr th:each="row : ${newest}" th:classappend="${row.tooFew != null} ? 'old'">
+            <td><span th:text="${format.language(row.language)}">English</span> <span class="more" th:text="${row.origin.title}">cardmarket, EUR</span> <span class="more" th:text="${format.day(row.day)}">14 June 2030</span></td>
+            <td class="number"><span th:text="${format.number(row.totals.prices)}">32,000</span> <strong th:if="${row.tooFew != null}" th:text="'of ' + ${format.about(row.tooFew.usually)}">of about 32,000</strong></td>
+            <th:block th:if="${row.totals.before != null}">
+              <td class="number" th:text="${format.number(row.totals.rose)}">12,000</td>
+              <td class="number" th:text="${format.number(row.totals.fell)}">9,000</td>
+              <td class="number"><span th:text="${format.number(row.totals.same)}">11,000</span> <span class="more" th:if="${row.totals.before < row.day - 1}" th:text="'since ' + ${format.day(row.totals.before)}">since 12 June 2030</span></td>
+            </th:block>
+            <td class="number" colspan="3" th:if="${row.totals.before == null}">No day before to compare with</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Each version of a card is one price. Rose and fell are since the last day before with prices, for versions that have a price on both.
+      <a th:if="${faults > 0}" th:href="${to.PRICES + '/faults'}" th:text="${format.count(faults, 'change')} + ' that day look' + ${faults == 1 ? 's' : ''} + ' like ' + ${faults == 1 ? 'a fault' : 'faults'}">3 changes that day look like faults</a></p>
+  </th:block>
+
+  <h2>What all cards cost</h2>
+  <th:block th:replace="~{backoffice/prices-parts :: which}"></th:block>
+  <p th:if="${last == null}">Nothing to add up yet.</p>
+  <th:block th:if="${last != null}">
+    <dl class="tiles">
+      <div><dt>One of each version</dt><dd th:text="${format.amount(last.totals.value, currency)}">245,000.00 EUR</dd><dd class="more" th:text="${format.day(last.day)} + ${days.newest.day > last.day ? ', the newest day that isn''t only a part' : ''}">14 June 2030</dd></div>
+      <div><dt>Prices in it</dt><dd th:text="${format.number(last.totals.prices)}">44,000</dd></div>
+    </dl>
+    <p>When more cards get a price, the total grows without any price having risen. So this is divided into the two:</p>
+    <p th:if="${periods.isEmpty()}">There is only one day, so nothing to compare with yet.</p>
+    <div class="table" th:unless="${periods.isEmpty()}" tabindex="0">
+      <table class="tight">
+        <thead><tr><th>Since</th><th class="number">Prices that rose or fell</th><th class="number">Prices that came or went</th><th class="number">Together</th></tr></thead>
+        <tbody>
+          <tr th:each="period : ${periods}">
+            <td><span th:text="${period.title}">A week</span> <span class="more" th:text="${format.day(period.from)}">7 June 2030</span></td>
+            <td class="number"><strong th:text="${format.percent(period.before, period.before + period.fromPrices)}">+0.4%</strong> <span class="more" th:text="${format.change(period.fromPrices, currency)}">+980.00 EUR</span></td>
+            <td class="number" th:text="${format.change(period.fromCards, currency)}">+20,000.00 EUR</td>
+            <td class="number" th:text="${format.change(period.change, currency)}">+20,980.00 EUR</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Each day is compared with the one before it, by the versions that have a price on both. A price is the usual one, else the lowest offer.</p>
+
+    <nav th:replace="~{backoffice/parts :: choices('How far back', ${reaches})}"></nav>
+    <section class="figure">
+      <h3>The total <span class="more" th:text="${currency}">EUR</span></h3>
+      <div th:replace="~{backoffice/chart :: chart(${valueChart}, false)}"></div>
+      <h3>How many prices are in it</h3>
+      <div th:replace="~{backoffice/chart :: chart(${countChart}, false)}"></div>
+      <p class="note">The scale of the total doesn't begin at 0. Where the line is broken and the background is shaded, no prices came that day, or only a part. If the number of prices jumps, so does the total.</p>
+      <details>
+        <summary>The numbers</summary>
+        <div class="table long" tabindex="0">
+          <table>
+            <thead><tr><th>Day</th><th class="number">Total</th><th class="number">Prices in it</th></tr></thead>
+            <tbody>
+              <tr th:each="day : ${numbers}" th:classappend="${day.whole} ? '' : 'old'"><td class="day" th:text="${format.shortDay(day.day)}">2030-06-14</td>
+                <td class="number" th:text="${day.missing ? 'No prices' : format.amount(day.totals.value, currency) + (day.part ? ', only a part' : '')}">245,000.00 EUR</td><td class="number" th:text="${format.number(day.totals.prices)}">44,000</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </th:block>
+
+  <h2>Cards without a price</h2>
+  <p th:if="${priceless.isEmpty()}">There are no cards yet.</p>
+  <div class="table" th:unless="${priceless.isEmpty()}" tabindex="0">
+    <table class="tight">
+      <thead><tr><th>Language</th><th class="number">Cards</th><th class="number">Never had one</th><th class="number">Had one and lost it</th><th class="number">Stand out</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${priceless}">
+          <td th:text="${format.language(row.language)}">English</td>
+          <td class="number" th:text="${format.number(row.cards)}">25,000</td>
+          <td class="number"><a th:href="${to.missing('prices', 'all', row.language)}" th:text="${format.number(row.never)}">120</a></td>
+          <td class="number" th:text="${format.number(row.lost)}">12</td>
+          <td class="number"><a th:href="${to.missing('prices', null, row.language)}" th:text="${format.number(row.standsOut)}">20</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Stand out: those that lost it, and those that never had one while other cards in the same set do.</p>
+</main>
+</body>
+</html>

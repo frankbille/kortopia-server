@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Prices day by day', ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/prices-parts :: head('Prices day by day', 'days')}"></header>
+  <th:block th:replace="~{backoffice/prices-parts :: which}"></th:block>
+  <p th:if="${months == null}">There are no prices yet.</p>
+  <th:block th:unless="${months == null}">
+    <nav th:if="${years.size() > 1}" th:replace="~{backoffice/parts :: choices('Year', ${years})}"></nav>
+
+    <p class="ok" th:if="${troubles.isEmpty()}"><span class="icon" aria-hidden="true">✓</span> Prices came every day</p>
+    <div class="notice" th:unless="${troubles.isEmpty()}">
+      <h2><span class="icon" aria-hidden="true">!</span> Days that stand out</h2>
+      <ul><li th:each="trouble, at : ${troubles}" th:if="${at.index < 10}" th:text="${trouble.text}">3 June 2030: no prices</li></ul>
+      <p th:if="${troubles.size() > 10}" th:text="'And ' + ${troubles.size() - 10} + ' more, in the calendar.'">And 3 more, in the calendar.</p>
+    </div>
+
+    <h2 th:text="'How many prices came in ' + ${year}">How many prices came in 2030</h2>
+    <p class="note">A day is only a part when a language has less than four fifths of what it usually has: the middle one of the 14 days before it with prices.</p>
+    <div class="months">
+      <table class="month" th:each="month : ${months}">
+        <caption th:text="${month.title}">June 2030</caption>
+        <thead><tr><th scope="col" th:each="name : ${ {'Mon','Tue','Wed','Thu','Fri','Sat','Sun'} }" th:text="${name}">Mon</th></tr></thead>
+        <tbody>
+          <tr th:each="week : ${month.weeks}">
+            <td th:each="day : ${week}" th:class="${day.style}"><th:block th:if="${day.number != null}"><span class="more" th:text="${day.number}">14</span> <span th:if="${day.day != null}"><strong th:if="${day.day.part}">part</strong> <th:block th:text="${day.day.missing ? 'none' : format.brief(day.day.totals.prices)}">44.0k</th:block></span></th:block></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>The numbers</h2>
+    <div class="table" tabindex="0">
+      <table class="tight">
+        <thead><tr><th>Day</th><th class="number">Prices</th><th class="number">Rose</th><th class="number">Fell</th><th class="number">Total</th><th class="number">Rose or fell by</th><th class="number">Came or went</th></tr></thead>
+        <tbody>
+          <tr th:each="row : ${rows}" th:classappend="${row.day.whole} ? '' : 'old'">
+            <td class="day" th:text="${format.shortDay(row.day.day)}">2030-06-14</td>
+            <td class="number" colspan="6" th:if="${row.day.missing}">No prices</td>
+            <th:block th:unless="${row.day.missing}">
+              <td class="number"><span th:text="${format.number(row.day.totals.prices)}">44,000</span> <strong th:if="${row.day.part}">Only a part</strong></td>
+              <td class="number" th:text="${row.day.totals.before == null ? '–' : format.number(row.day.totals.rose)}">12,000</td>
+              <td class="number" th:text="${row.day.totals.before == null ? '–' : format.number(row.day.totals.fell)}">9,000</td>
+              <td class="number" th:text="${format.amount(row.day.totals.value, currency)}">245,000.00 EUR</td>
+              <td class="number" th:text="${row.day.totals.before == null ? '–' : format.change(row.day.totals.fromPrices, currency)}">+120.00 EUR</td>
+              <td class="number" th:text="${row.came == null ? '–' : format.change(row.came, currency)}">+20.00 EUR</td>
+            </th:block>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Each day is compared with the last one before it that had prices. The total is one of each version. It changes when prices rise or fall, and when cards get a price or lose it.</p>
+    <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+  </th:block>
+</main>
+</body>
+</html>
