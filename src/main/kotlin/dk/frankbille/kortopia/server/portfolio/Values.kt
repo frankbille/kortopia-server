@@ -1,9 +1,9 @@
 package dk.frankbille.kortopia.server.portfolio
 
 import dk.frankbille.kortopia.server.catalog.prices.dayText
-import dk.frankbille.kortopia.server.db.Cursors
+import dk.frankbille.kortopia.server.feed.CursorService
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.db.Position
+import dk.frankbille.kortopia.server.feed.Position
 import dk.frankbille.kortopia.server.web.invalid
 import jakarta.annotation.PreDestroy
 import org.slf4j.LoggerFactory
@@ -30,7 +30,7 @@ data class PortfolioDay(
  * then worked out here, one user at a time and without holding a lock meanwhile, so nobody has to wait for it.
  */
 @Component
-class Values(private val db: Database, private val cursors: Cursors) {
+class Values(private val db: Database, private val cursors: CursorService) {
     private val jdbc = db.jdbc
     private val calculation = ValueCalculation(db)
     private val worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("values").daemon().factory())
@@ -49,7 +49,7 @@ class Values(private val db: Database, private val cursors: Cursors) {
             """SELECT day, source, currency, value, copies, unpriced, older_price, from_prices, from_cards, rev FROM portfolio_value
                WHERE user_id = ? AND rev <= ? AND (rev, day, source, currency) > (?, ?, ?, ?) ORDER BY rev, day, source, currency LIMIT ?""",
             { rs, _ -> row(rs) to Position(rs.getLong("rev"), "${rs.getLong("day")}.${rs.getString("source")}.${rs.getString("currency")}") },
-            user, head, from.rev, day, source, currency, most + 1,
+            user, head, from.revision, day, source, currency, most + 1,
         )
         val page = rows.take(most)
         val more = rows.size > page.size

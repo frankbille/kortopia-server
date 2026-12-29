@@ -1,17 +1,18 @@
 package dk.frankbille.kortopia.server.catalog
 
 import dk.frankbille.kortopia.server.catalog.prices.PriceDays
-import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.feed.Change
+import dk.frankbille.kortopia.server.feed.FeedName
 import jakarta.servlet.http.HttpServletRequest
+import java.time.Clock
+import java.time.LocalDate
+import java.util.TreeMap
 import org.springframework.stereotype.Component
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
-import java.time.Clock
-import java.time.LocalDate
-import java.util.TreeMap
 
 data class SetLine(
     val id: String? = null,
@@ -130,14 +131,14 @@ class SetsAndCards(
     private val priceDays: PriceDays,
 ) {
     fun deliverSets(request: HttpServletRequest, arriving: Arriving, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
-        request, arriving, "cards", strict, allowRemovals,
+        request, arriving, FeedName.CARDS, strict, allowRemovals,
         id = { line -> line.text("id")?.takeIf(::isId) },
         parse = { line -> set(line.into(SetLine::class.java)).let { it.id to it } },
         apply = ::writeSets,
     )
 
     fun deliverCards(request: HttpServletRequest, arriving: Arriving, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
-        request, arriving, "cards", strict, allowRemovals,
+        request, arriving, FeedName.CARDS, strict, allowRemovals,
         id = { line -> line.text("id")?.takeIf(::isId) },
         parse = { line -> card(line.into(CardLine::class.java)).let { it.id to it } },
         apply = ::writeCards,
@@ -238,7 +239,7 @@ class SetsAndCards(
                     set.id in withCards -> tally.refuse(line.line, set.id, "set_has_cards", "The set still has cards")
                     else -> {
                         tally.removed++
-                        removals.add(arrayOf(true, change.rev, now, set.id))
+                        removals.add(arrayOf(true, change.revision, now, set.id))
                     }
                 }
             } else {
@@ -250,7 +251,7 @@ class SetsAndCards(
                         continue
                     }
                 }
-                writes.add(arrayOf(set.id, set.id.substringBefore('/'), set.body, false, change.rev, now))
+                writes.add(arrayOf(set.id, set.id.substringBefore('/'), set.body, false, change.revision, now))
             }
         }
         db.jdbc.batchUpdate(
@@ -286,7 +287,7 @@ class SetsAndCards(
                     tally.unchanged++
                 } else {
                     tally.removed++
-                    removals.add(arrayOf(true, change.rev, now, card.id))
+                    removals.add(arrayOf(true, change.revision, now, card.id))
                 }
                 continue
             }
@@ -303,7 +304,7 @@ class SetsAndCards(
                     continue
                 }
             }
-            writes.add(arrayOf(card.id, content.set, language, content.position, content.body, content.details, false, change.rev, now))
+            writes.add(arrayOf(card.id, content.set, language, content.position, content.body, content.details, false, change.revision, now))
         }
         db.jdbc.batchUpdate(
             "INSERT INTO card (id, set_id, language, position, body, details, removed, rev, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) " +

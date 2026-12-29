@@ -1,9 +1,9 @@
 package dk.frankbille.kortopia.server.portfolio
 
-import dk.frankbille.kortopia.server.db.Change
-import dk.frankbille.kortopia.server.db.Cursors
+import dk.frankbille.kortopia.server.feed.Change
+import dk.frankbille.kortopia.server.feed.CursorService
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.db.Position
+import dk.frankbille.kortopia.server.feed.Position
 import dk.frankbille.kortopia.server.web.ApiException
 import dk.frankbille.kortopia.server.web.invalid
 import org.springframework.http.HttpStatus
@@ -41,7 +41,7 @@ private class NewCopy(val id: String, val card: SavedCard, val state: State, val
  */
 @Component
 class Portfolio(
-    private val db: Database, private val cursors: Cursors, private val json: ObjectMapper, private val values: Values, private val clock: Clock,
+    private val db: Database, private val cursors: CursorService, private val json: ObjectMapper, private val values: Values, private val clock: Clock,
 ) {
     private val jdbc = db.jdbc
 
@@ -68,7 +68,7 @@ class Portfolio(
                 // Before anything is written: nothing may be saved for a cursor that is refused.
                 val from = position(last)
                 taken = apply(user, changes, change)
-                from to if (change.used) change.rev else last
+                from to if (change.isUsed) change.revision else last
             }
             after = saved.first
             head = saved.second
@@ -91,7 +91,7 @@ class Portfolio(
                 )
                 Row(id, rs.getLong("rev"), removed, copy)
             },
-            user, after.rev, head, after.rev, after.key, limit + 1,
+            user, after.revision, head, after.revision, after.key, limit + 1,
         )
         val more = rows.size > limit
         val page = rows.take(limit)
@@ -140,7 +140,7 @@ class Portfolio(
             .firstOrNull() ?: throw gone()
         val change = Change(last + 1)
         val result = work(change, last)
-        if (change.used) jdbc.update("UPDATE app_user SET portfolio_rev = ? WHERE id = ?", last + 1, user)
+        if (change.isUsed) jdbc.update("UPDATE app_user SET portfolio_rev = ? WHERE id = ?", last + 1, user)
         result
     }
 
@@ -173,7 +173,7 @@ class Portfolio(
             "UPDATE portfolio_copy SET version = ?, condition = ?, removed_at = ?, rev = ? WHERE user_id = ? AND id = ?",
             changed.map { id ->
                 val state = copies.now.getValue(id)
-                arrayOf<Any?>(state.version, state.condition, state.removedAt, change.rev, user, id)
+                arrayOf<Any?>(state.version, state.condition, state.removedAt, change.revision, user, id)
             },
             intArrayOf(Types.VARCHAR, Types.VARCHAR, Types.BIGINT, Types.BIGINT, Types.VARCHAR, Types.VARCHAR),
         )
@@ -309,7 +309,7 @@ class Portfolio(
         val rows = copies.map {
             arrayOf<Any?>(
                 user, it.id, it.card.id, json.writeValueAsString(it.card), it.state.version, it.state.condition, it.addedAt, it.state.removedAt,
-                change.rev,
+                change.revision,
             )
         }
         val text = Types.VARCHAR

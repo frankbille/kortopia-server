@@ -3,17 +3,18 @@ package dk.frankbille.kortopia.server.backoffice
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.users.FakeProvider
-import dk.frankbille.kortopia.server.users.Keys
-import dk.frankbille.kortopia.server.users.Users
+import dk.frankbille.kortopia.server.key.Keys
+import dk.frankbille.kortopia.server.provider.FakeProvider
+import dk.frankbille.kortopia.server.user.UserService
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import java.time.Duration
+import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import java.time.Duration
-import java.time.Instant
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class BackofficeSignInTest {
@@ -74,7 +75,7 @@ class BackofficeSignInTest {
     @Test
     fun `being an administrator doesn't make a user`() {
         signedIn()
-        assertThat(server.bean<Users>().all().map { it.username }).containsExactly(Server.ADMIN)
+        assertThat(server.bean<UserService>().findUsers().map { it.username }).containsExactly(Server.ADMIN)
     }
 
     @Test
@@ -126,18 +127,18 @@ class BackofficeSignInTest {
     @Test
     fun `turning off the user somebody has here also keeps them out of the backoffice`() {
         val browser = signedIn()
-        val users = server.bean<Users>()
-        val mira = users.create("mira", null, null, administrator = false, emailTrusted = false)
+        val users = server.bean<UserService>()
+        val mira = server.createUser("mira")
         server.db.jdbc.update("INSERT INTO identity (id, user_id, issuer, subject, provider, created_at) VALUES ('i', ?, ?, 'person-1', 'home', 0)", mira.id, provider.issuer)
         assertThat(browser.isIn()).isTrue()
-        users.change(mira.id, null, null, null, disabled = true)
+        server.changeUser(mira.id, ChangeUserInput(disabled = true))
         assertThat(browser.isIn()).isFalse()
     }
 
     @Test
     fun `the app's key doesn't open the backoffice, and the backoffice's key is no use for the API`() {
         val backoffice = signedIn().cookies.getValue("kortopia-backoffice")
-        for (key in listOf(server.admin().key!!, server.sync().key!!, Keys.new(Keys.BACKOFFICE), "", "x".repeat(5000))) {
+        for (key in listOf(server.admin().key!!, server.sync().key!!, Keys.create(Keys.BACKOFFICE_PREFIX), "", "x".repeat(5000))) {
             val browser = Browser(server)
             assertThat(browser.get("/backoffice", "Authorization" to "Bearer $key").status).isEqualTo(303)
             browser.cookies["kortopia-backoffice"] = key
@@ -154,7 +155,7 @@ class BackofficeSignInTest {
     fun `another site can't change anything, even with the cookie`() {
         val browser = signedIn()
         val other = signedIn().let { it.get("/backoffice").form("/backoffice/sign-out") }
-        for (fields in listOf(emptyMap(), mapOf("_csrf" to ""), mapOf("_csrf" to Keys.new()), other)) {
+        for (fields in listOf(emptyMap(), mapOf("_csrf" to ""), mapOf("_csrf" to Keys.create()), other)) {
             val answer = browser.post("/backoffice/sign-out", fields)
             assertThat(answer.status).isEqualTo(403)
             assertThat(answer.text).contains("Nothing was changed")
@@ -263,7 +264,7 @@ class BackofficeSignInTest {
     fun `keys are only stored as checksums`() {
         val key = signedIn().cookies.getValue("kortopia-backoffice")
         val stored = server.db.jdbc.queryForList("SELECT * FROM backoffice_session").toString()
-        assertThat(stored).doesNotContain(key).doesNotContain(key.removePrefix(Keys.BACKOFFICE)).contains(Keys.hash(key))
+        assertThat(stored).doesNotContain(key).doesNotContain(key.removePrefix(Keys.BACKOFFICE_PREFIX)).contains(Keys.hash(key))
     }
 
     @Test

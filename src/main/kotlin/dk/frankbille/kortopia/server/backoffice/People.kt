@@ -3,9 +3,11 @@ package dk.frankbille.kortopia.server.backoffice
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.db.Database
 import dk.frankbille.kortopia.server.portfolio.Values
-import dk.frankbille.kortopia.server.users.Sessions
-import dk.frankbille.kortopia.server.users.shownName
-import org.springframework.jdbc.core.queryForObject
+import dk.frankbille.kortopia.server.session.BackofficeSessionService
+import dk.frankbille.kortopia.server.session.SessionService
+import dk.frankbille.kortopia.server.user.User
+import dk.frankbille.kortopia.server.user.UserService
+import org.springframework.data.domain.Pageable
 import org.springframework.stereotype.Component
 
 /** A user in the list. [ofTheApi] is said on the user here, and [ofTheBackoffice] by a group at the provider, the last time they signed in to it. */
@@ -55,31 +57,29 @@ data class PortfolioNumbers(val copies: Long, val different: Long, val changedAt
 
 /** What the pages about users ask the database. */
 @Component
-class People(private val db: Database, private val sessions: Sessions, private val values: Values, private val settings: KortopiaProperties) {
+class People(
+    private val db: Database, private val users: UserService, private val sessions: SessionService, private val backoffice: BackofficeSessionService,
+    private val values: Values, private val settings: KortopiaProperties,
+) {
     private val jdbc = db.jdbc
 
-    fun count(): Long = jdbc.queryForObject<Long>("SELECT COUNT(*) FROM app_user")!!
+    fun count(): Long = users.countUsers()
 
-    fun list(limit: Int, offset: Long): List<Person> = ask("ORDER BY u.username_key LIMIT ? OFFSET ?", limit, offset)
+    fun list(pageable: Pageable): List<Person> = describe(users.findUsers(pageable))
 
-    fun one(id: String): Person? = ask("WHERE u.id = ?", id).firstOrNull()
+    fun one(user: User): Person = describe(listOf(user)).first()
 
-    private fun ask(which: String, vararg arguments: Any): List<Person> = jdbc.query(
-        """SELECT u.id, u.username, u.administrator, u.disabled, a.at, ${sessions.countUsable},
-                  EXISTS (SELECT 1 FROM identity i JOIN backoffice_administrator b ON b.issuer = i.issuer AND b.subject = i.subject WHERE i.user_id = u.id)
-           FROM app_user u LEFT JOIN user_activity a ON a.user_id = u.id $which""",
-        { rs, _ ->
-            val active = rs.getLong(5).takeUnless { rs.wasNull() }
-            Person(rs.getString(1), rs.getString(2), rs.getBoolean(3), rs.getBoolean(7) && settings.backofficeProviders.isNotEmpty(), rs.getBoolean(4), active, rs.getLong(6))
-        },
-        *sessions.usableArguments(), *arguments,
-    )
+    private fun describe(found: List<User>): List<Person> {
+        val ids = found.map { it.id }
+        val activity = users.findLastActivity(ids)
+        val devices = sessions.countUsableSessions(ids)
+        val administrators = if (settings.backofficeProviders.isEmpty()) emptySet() else backoffice.findAdministratorsAmong(ids)
+        return found.map { Person(it.id, it.username, it.isAdministrator, it.id in administrators, it.isDisabled, activity[it.id], devices[it.id] ?: 0) }
+    }
 
     /** They have been in the backoffice within a year, and nobody has said since that they no longer may. */
-    fun outsiders(): List<Outsider> = jdbc.query(
-        """SELECT b.name, b.signed_in_at FROM backoffice_administrator b
-           WHERE NOT EXISTS (SELECT 1 FROM identity i WHERE i.issuer = b.issuer AND i.subject = b.subject) ORDER BY b.name, b.signed_in_at LIMIT 100""",
-    ) { rs, _ -> Outsider(shownName(rs.getString(1)), rs.getLong(2)) }
+    fun outsiders(): List<Outsider> =
+        backoffice.findAdministratorsWithoutUser().map { Outsider(BackofficeSessionService.publicNameOf(it.name), it.signedInAt) }
 
     fun portfolio(user: String): PortfolioNumbers {
         val (copies, different) = jdbc.query(

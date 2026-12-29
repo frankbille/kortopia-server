@@ -1,15 +1,19 @@
-package dk.frankbille.kortopia.server.users
+package dk.frankbille.kortopia.server.signin
 
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
-import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
-import java.time.Duration
+import dk.frankbille.kortopia.server.attemptlimit.AttemptLimitService
+import dk.frankbille.kortopia.server.session.SessionService
+import dk.frankbille.kortopia.server.user.UserService
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
 import java.net.URI
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 
 class SignInTest {
     private val server = Server.shared
@@ -19,7 +23,7 @@ class SignInTest {
     fun reset() = server.reset()
 
     private fun user(name: String = "mira", email: String? = "Mira@example.org") =
-        server.bean<Users>().create(name, email, password, administrator = false, emailTrusted = true)
+        server.createUser(name, email = email, password = password, isEmailTrusted = true)
 
     private fun signIn(login: String, password: String = this.password, vararg headers: Pair<String, String>): Answer = server.anonymous().send(
         "POST", "/auth/sign-in", Answer.mapper.writeValueAsBytes(mapOf("login" to login, "password" to password, "device" to "iPad")), "application/json", *headers,
@@ -41,8 +45,8 @@ class SignInTest {
     fun `gives the same answer whatever is wrong`() {
         user()
         val off = user("odd", null)
-        server.bean<Users>().change(off.id, null, null, null, disabled = true)
-        server.bean<Users>().create("nopassword", null, null, administrator = false, emailTrusted = false)
+        server.changeUser(off.id, ChangeUserInput(disabled = true))
+        server.createUser("nopassword")
         val answers = listOf(signIn("mira", "not the password"), signIn("nobody"), signIn("odd"), signIn("nopassword", ""), signIn("x".repeat(255)))
         assertThat(answers.map { it.status }).containsOnly(401)
         assertThat(answers.map { it.text }.toSet()).hasSize(1)
@@ -52,7 +56,7 @@ class SignInTest {
     fun `takes as long for a user that doesn't exist`() {
         user()
         fun time(login: String) = (1..7).map {
-            server.bean<Attempts>().forgetAll()
+            server.bean<AttemptLimitService>().forgetAll()
             val start = System.nanoTime()
             signIn(login, "wrong password")
             System.nanoTime() - start
@@ -98,15 +102,15 @@ class SignInTest {
     @Test
     fun `a session doesn't begin when an administrator changed the user meanwhile`() {
         user()
-        val users = server.bean<Users>()
-        val sessions = server.bean<Sessions>()
-        val before = users.byLogin("mira")!!
-        users.change(before.id, null, "eight blue kettles", null, null)
-        assertThat(sessions.begin(before, "iPhone")).isNull()
-        val after = users.byLogin("mira")!!
-        assertThat(sessions.begin(after, "iPhone")).isNotNull()
-        users.change(after.id, null, null, null, disabled = true)
-        assertThat(sessions.begin(after, "iPhone")).isNull()
+        val users = server.bean<UserService>()
+        val sessions = server.bean<SessionService>()
+        val before = users.findUserByLogin("mira")!!
+        server.changeUser(before.id, ChangeUserInput(password = "eight blue kettles"))
+        assertThat(sessions.beginSession(before, "iPhone")).isNull()
+        val after = users.findUserByLogin("mira")!!
+        assertThat(sessions.beginSession(after, "iPhone")).isNotNull()
+        server.changeUser(after.id, ChangeUserInput(disabled = true))
+        assertThat(sessions.beginSession(after, "iPhone")).isNull()
     }
 
     @Test
@@ -126,7 +130,7 @@ class SignInTest {
         val answer = server.anonymous().post("/auth/sign-up", mapOf("username" to "newcomer", "password" to password, "device" to "iPhone"))
         assertThat(answer.status).isEqualTo(403)
         assertThat(answer["code"].asString()).isEqualTo("sign_up_off")
-        assertThat(server.bean<Users>().byLogin("newcomer")).isNull()
+        assertThat(server.bean<UserService>().findUserByLogin("newcomer")).isNull()
     }
 
     @Test
@@ -172,7 +176,7 @@ class SignInTest {
         val key = signIn("mira")["key"].asString()
         val stored = server.db.jdbc.queryForList("SELECT * FROM session").toString() + server.db.jdbc.queryForList("SELECT * FROM app_user")
         assertThat(stored).doesNotContain(key).doesNotContain(key.removePrefix("kps_")).doesNotContain(password)
-        assertThat(server.bean<Users>().byLogin("mira")!!.passwordHash).startsWith("\$argon2id\$v=19\$m=19456,t=2,p=1\$")
+        assertThat(server.bean<UserService>().findUserByLogin("mira")!!.passwordHash).startsWith("\$argon2id\$v=19\$m=19456,t=2,p=1\$")
     }
 
     @Test

@@ -2,8 +2,8 @@ package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.users.FakeProvider
-import dk.frankbille.kortopia.server.users.Keys
+import dk.frankbille.kortopia.server.key.Keys
+import dk.frankbille.kortopia.server.provider.FakeProvider
 import org.assertj.core.api.Assertions.assertThat
 
 /**

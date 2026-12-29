@@ -6,8 +6,8 @@ import dk.frankbille.kortopia.server.administration.AdministratorActionType.KEY_
 import dk.frankbille.kortopia.server.exceptions.ErrorCode.NOT_FOUND
 import dk.frankbille.kortopia.server.exceptions.ErrorCode.TAKEN
 import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
-import dk.frankbille.kortopia.server.users.Acting
-import dk.frankbille.kortopia.server.users.Keys
+import dk.frankbille.kortopia.server.key.Keys
+import dk.frankbille.kortopia.server.session.ActingAdministrator
 import jakarta.validation.Valid
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
@@ -38,7 +38,7 @@ class SyncKeyService(
     /** @param syncKeyId made before by the one who asks, so that the same request twice doesn't make two keys */
     @Transactional
     fun createSyncKey(
-        administrator: Acting,
+        administrator: ActingAdministrator,
         @Valid input: CreateSyncKeyInput,
         syncKeyId: String = UUID.randomUUID().toString(),
     ): CreatedSyncKey {
@@ -47,7 +47,7 @@ class SyncKeyService(
             throw SyncKeyAlreadyCreatedException()
         }
 
-        val key = Keys.new(Keys.SYNC)
+        val key = Keys.create(Keys.SYNC_PREFIX)
         syncKeyRepository.save(
             SyncKey(
                 id = syncKeyId,
@@ -62,7 +62,7 @@ class SyncKeyService(
 
     @Transactional
     fun withdrawSyncKey(
-        administrator: Acting,
+        administrator: ActingAdministrator,
         syncKeyId: String,
     ) {
         administrationService.requireAdministrator(administrator)

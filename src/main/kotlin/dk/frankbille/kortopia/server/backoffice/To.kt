@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.catalog.imageVersion
-import dk.frankbille.kortopia.server.users.BACKOFFICE
+import dk.frankbille.kortopia.server.session.BACKOFFICE
 import org.springframework.web.util.UriUtils
 import java.net.URLEncoder
 

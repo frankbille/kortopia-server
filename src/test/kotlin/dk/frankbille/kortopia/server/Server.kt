@@ -1,13 +1,17 @@
 package dk.frankbille.kortopia.server
 
+import dk.frankbille.kortopia.server.attemptlimit.AttemptLimitService
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.key.Keys
+import dk.frankbille.kortopia.server.session.SessionService
 import dk.frankbille.kortopia.server.synckey.CreatedSyncKey
 import dk.frankbille.kortopia.server.synckey.SyncKey
 import dk.frankbille.kortopia.server.synckey.SyncKeyRepository
-import dk.frankbille.kortopia.server.users.Attempts
-import dk.frankbille.kortopia.server.users.Keys
-import dk.frankbille.kortopia.server.users.Sessions
-import dk.frankbille.kortopia.server.users.Users
+import dk.frankbille.kortopia.server.user.NewUser
+import dk.frankbille.kortopia.server.user.User
+import dk.frankbille.kortopia.server.user.UserService
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import dk.frankbille.kortopia.server.useradministration.UserAdministrationService
 import java.io.ByteArrayInputStream
 import java.net.URI
 import java.net.http.HttpClient
@@ -79,14 +83,14 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
     /** Empties everything, and makes the administrator again. */
     fun reset() {
         clock.now = TestClock.START
-        bean<Attempts>().forgetAll()
+        bean<AttemptLimitService>().forgetAll()
         db.write {
             for (table in listOf("price_point", "price_series", "price_source", "card_image", "card", "card_set", "app_user", "sync_key", "oidc_attempt", "backoffice_session", "last_delivery", "exchange_rate", "price_day", "price_jump", "price_day_work",
                 "backoffice_administrator", "delivery", "administrator_action")) {
                 db.jdbc.update("DELETE FROM $table")
             }
         }
-        bean<Users>().create(ADMIN, null, PASSWORD, administrator = true, emailTrusted = true)
+        createUser(ADMIN, password = PASSWORD, isAdministrator = true, isEmailTrusted = true)
     }
 
     /** The value of portfolios and the totals of prices for each day are worked out after the answer. This waits until there is nothing left to do. */
@@ -104,9 +108,34 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
 
     /** Signed in without going through sign-in, which has tests of its own. */
     fun signedIn(username: String, device: String = "test"): Client {
-        val users = bean<Users>()
-        val user = users.byLogin(username) ?: users.create(username, null, null, administrator = false, emailTrusted = false)
-        return Client(this, bean<Sessions>().begin(user, device)!!.key)
+        val users = bean<UserService>()
+        val user = users.findUserByLogin(username) ?: createUser(username)
+        return Client(this, bean<SessionService>().beginSession(user, device)!!.key)
+    }
+
+    /** Without an administrator, so that nothing is remembered as done by one. */
+    fun createUser(
+        username: String,
+        email: String? = null,
+        password: String? = null,
+        isAdministrator: Boolean = false,
+        isEmailTrusted: Boolean = false,
+    ): User {
+        val users = bean<UserService>()
+        return users.saveNewUser(users.prepareNewUser(NewUser(username, email, password, isAdministrator, isEmailTrusted)))
+    }
+
+    /** As an administrator does it, but nothing is remembered of that. */
+    fun changeUser(
+        userId: String,
+        input: ChangeUserInput,
+    ): User {
+        val administrator = bean<SessionService>().authenticate(admin().key!!)!!
+        val before = db.jdbc.queryForObject("SELECT COUNT(*) FROM administrator_action", Long::class.java)
+        val changed = bean<UserAdministrationService>().changeUser(administrator, userId, input)
+        db.jdbc.update("DELETE FROM administrator_action WHERE number > (SELECT COALESCE(MAX(number), 0) FROM (SELECT number FROM administrator_action ORDER BY number LIMIT ?) kept)", before)
+        db.jdbc.update("DELETE FROM session WHERE id = ?", administrator.sessionId)
+        return changed
     }
 
     fun admin() = signedIn(ADMIN)
@@ -114,7 +143,7 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
 
     /** Without an administrator, so that nothing is remembered as done by one. */
     fun createSyncKey(name: String): CreatedSyncKey {
-        val created = CreatedSyncKey(UUID.randomUUID().toString(), name, Keys.new(Keys.SYNC))
+        val created = CreatedSyncKey(UUID.randomUUID().toString(), name, Keys.create(Keys.SYNC_PREFIX))
         bean<SyncKeyRepository>().save(SyncKey(created.id, name, Keys.hash(created.key), clock.millis()))
         return created
     }
@@ -125,8 +154,15 @@ class Server(vararg settings: String, prepare: ((DataSource) -> Unit)? = null) :
         const val ADMIN = "keeper"
         const val PASSWORD = "correct horse battery staple"
         private val databases = AtomicInteger()
+        /**
+         * Without autovacuum: it could count the rows of a table just when a test has emptied it. The database would then go on believing that it is nearly
+         * empty, and work out thousands of prices in a way that takes minutes.
+         */
         private val postgres by lazy {
-            PostgreSQLContainer("postgres:18-alpine").withPassword("a-long-test-only-value-9481").withCommand("postgres", "-c", "fsync=off").also { it.start() }
+            PostgreSQLContainer("postgres:18-alpine")
+                .withPassword("a-long-test-only-value-9481")
+                .withCommand("postgres", "-c", "fsync=off", "-c", "autovacuum=off")
+                .also { it.start() }
         }
 
         /** The settings for an empty database. */

@@ -1,10 +1,11 @@
 package dk.frankbille.kortopia.server.catalog
 
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
-import dk.frankbille.kortopia.server.db.Cursors
+import dk.frankbille.kortopia.server.feed.CursorService
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.db.Feeds
-import dk.frankbille.kortopia.server.db.Position
+import dk.frankbille.kortopia.server.feed.FeedService
+import dk.frankbille.kortopia.server.feed.FeedName
+import dk.frankbille.kortopia.server.feed.Position
 import dk.frankbille.kortopia.server.web.invalid
 import dk.frankbille.kortopia.server.web.notFound
 import jakarta.servlet.http.HttpServletRequest
@@ -32,8 +33,8 @@ private class Changed(val rev: Long, val isCard: Boolean, val id: String, val js
 @RequestMapping("/api/v1")
 class CardsApi(
     private val db: Database,
-    private val feeds: Feeds,
-    private val cursors: Cursors,
+    private val feeds: FeedService,
+    private val cursors: CursorService,
     private val json: ObjectMapper,
     settings: KortopiaProperties,
 ) {
@@ -47,7 +48,7 @@ class CardsApi(
         response: HttpServletResponse,
     ) {
         val asked = asked("cards", language, limit)
-        val head = feeds.head("cards")
+        val head = feeds.findLastRevision(FeedName.CARDS)
         val from = cursors.read(asked.scope, cursor, head)
         // Within one change all sets come first, then all cards. The key says which of the two, and the id.
         if (from.key.isNotEmpty() && (from.key[0] !in "01" || '\u0000' in from.key)) throw invalid("The cursor isn't one from this server")
@@ -56,7 +57,7 @@ class CardsApi(
 
         val sets = rows(
             "SELECT rev, id, body, removed FROM card_set", asked, head, withRemoved,
-            if (afterCards) Position(from.rev + 1, "") else from, if (afterCards) "" else from.key.drop(1),
+            if (afterCards) Position(from.revision + 1, "") else from, if (afterCards) "" else from.key.drop(1),
         ) { rs -> Changed(rs.getLong(1), false, rs.getString(2), rs.getString(3).takeUnless { rs.getBoolean(4) }) }
         val cards = rows(
             "SELECT rev, id, body, removed, small_image, large_image FROM card", asked, head, withRemoved,
@@ -91,7 +92,7 @@ class CardsApi(
     ): List<T> {
         val (inLanguages, languageArgs) = db.inLanguages(asked.languages)
         val removed = if (withRemoved) "" else " AND removed = FALSE"
-        val args = listOf<Any>(from.rev, head, from.rev, afterId) + languageArgs + (asked.limit + 1)
+        val args = listOf<Any>(from.revision, head, from.revision, afterId) + languageArgs + (asked.limit + 1)
         return db.jdbc.query(
             "$select WHERE rev >= ? AND rev <= ? AND (rev > ? OR id > ?)$inLanguages$removed ORDER BY rev, id LIMIT ?",
             { rs, _ -> map(rs) },

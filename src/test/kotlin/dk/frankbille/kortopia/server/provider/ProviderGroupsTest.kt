@@ -1,20 +1,24 @@
-package dk.frankbille.kortopia.server.users
+package dk.frankbille.kortopia.server.provider
 
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
+import dk.frankbille.kortopia.server.attemptlimit.AttemptLimitService
 import dk.frankbille.kortopia.server.backoffice.Browser
+import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
+import dk.frankbille.kortopia.server.user.UserService
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.CompletableFuture
 
 /** The provider's groups decide who may use the app and who may use the backoffice. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -70,7 +74,7 @@ class GroupsTest {
     private fun withPassword(login: String): Answer =
         server.anonymous().post("/auth/sign-in", mapOf("login" to login, "password" to password, "device" to "iPad"))
 
-    private fun usernames() = server.bean<Users>().all().map { it.username } - Server.ADMIN
+    private fun usernames() = server.bean<UserService>().findUsers().map { it.username } - Server.ADMIN
 
     @Test
     fun `each combination of groups opens what it should, and nothing else`() {
@@ -105,7 +109,7 @@ class GroupsTest {
         // Many times, as it depends on who comes in between whom. PostgreSQL lets them write at the same time.
         val names = (1..15).map { "mira$it" }
         for (name in names) {
-            server.bean<Attempts>().forgetAll()
+            server.bean<AttemptLimitService>().forgetAll()
             person(name, "users")
             val codes = (1..4).map { code() }
             val answers = codes.map { CompletableFuture.supplyAsync { server.anonymous().post("/auth/oidc/finish", it + ("device" to "x")) } }.map { it.get() }
@@ -117,8 +121,8 @@ class GroupsTest {
 
     @Test
     fun `somebody who has a user already keeps it, and what is in it`() {
-        val users = server.bean<Users>()
-        val mira = users.create("mira", "mira@example.org", password, administrator = false, emailTrusted = true)
+        val users = server.bean<UserService>()
+        val mira = server.createUser("mira", email = "mira@example.org", password = password, isEmailTrusted = true)
         Phone(server.signedIn("mira")).let { assertThat(it.sync(add())).isEmpty() }
         person("mira", "users")
         val signedIn = toApp()
@@ -200,9 +204,9 @@ class GroupsTest {
 
     @Test
     fun `who the provider doesn't know signs in with a password as before, and so does an administrator with one`() {
-        val users = server.bean<Users>()
-        users.create("bo", null, password, administrator = false, emailTrusted = false)
-        val boss = users.create("boss", null, password, administrator = true, emailTrusted = false)
+        val users = server.bean<UserService>()
+        server.createUser("bo", password = password)
+        val boss = server.createUser("boss", password = password, isAdministrator = true)
         val linked = withPassword("boss").client()
         person("boss", "users")
         assertThat(linked.post("/me/identities", code() + ("password" to password)).status).isEqualTo(200)
@@ -214,15 +218,15 @@ class GroupsTest {
         assertThat(withPassword("boss").client().get("/admin/users").status).isEqualTo(200)
         val identity = linked.get("/me")["identities"].single().get("id").asString()
         assertThat(linked.delete("/me/identities/$identity").status).describedAs("or the group wouldn't count once they are no longer an administrator").isEqualTo(409)
-        users.create("next", null, password, administrator = true, emailTrusted = false)
-        users.change(boss.id, null, null, administrator = false, disabled = null)
+        server.createUser("next", password = password, isAdministrator = true)
+        server.changeUser(boss.id, ChangeUserInput(administrator = false))
         assertThat(linked.isIn()).describedAs("no longer an administrator").isFalse()
     }
 
     @Test
     fun `somebody who isn't in the group can't be added to a user`() {
-        val users = server.bean<Users>()
-        users.create("bo", null, password, administrator = false, emailTrusted = false)
+        val users = server.bean<UserService>()
+        server.createUser("bo", password = password)
         val bo = withPassword("bo").client()
         person("mira", "admins")
         assertThat(bo.post("/me/identities", code() + ("password" to password))["code"].asString()).isEqualTo("not_in_group")
@@ -233,7 +237,7 @@ class GroupsTest {
     fun `a user who was turned off stays out, whatever their groups are`() {
         person("mira", "users", "admins")
         val id = toApp()["user"].get("id").asString()
-        server.bean<Users>().change(id, null, null, null, disabled = true)
+        server.changeUser(id, ChangeUserInput(disabled = true))
         assertThat(toApp()["code"].asString()).isEqualTo("no_user")
         assertThat(toBackoffice().isIn()).isFalse()
         assertThat(usernames()).containsExactly("mira")
@@ -241,9 +245,9 @@ class GroupsTest {
 
     @Test
     fun `somebody who was turned off before they ever came with the provider doesn't get a new user`() {
-        val users = server.bean<Users>()
-        val mira = users.create("mira", "mira@example.org", null, administrator = false, emailTrusted = true)
-        users.change(mira.id, null, null, null, disabled = true)
+        val users = server.bean<UserService>()
+        val mira = server.createUser("mira", email = "mira@example.org", isEmailTrusted = true)
+        server.changeUser(mira.id, ChangeUserInput(disabled = true))
         person("mira", "users")
         assertThat(toApp()["code"].asString()).isEqualTo("no_user")
         assertThat(usernames()).containsExactly("mira")
@@ -251,9 +255,9 @@ class GroupsTest {
 
     @Test
     fun `somebody with a password isn't given a second and empty user, but adds the provider to their own`() {
-        val users = server.bean<Users>()
-        users.create("mira", null, password, administrator = false, emailTrusted = false)
-        users.create("chief", "bo@example.org", password, administrator = true, emailTrusted = true)
+        val users = server.bean<UserService>()
+        server.createUser("mira", password = password)
+        server.createUser("chief", email = "bo@example.org", password = password, isAdministrator = true, isEmailTrusted = true)
         for (name in listOf("mira", "bo")) {
             person(name, "users")
             assertThat(toApp()["code"].asString()).describedAs(name).isEqualTo("no_user")
@@ -299,16 +303,16 @@ class GroupsTest {
     fun `an administrator without a password isn't cut off from the provider`() {
         person("mira", "users")
         val id = toApp()["user"].get("id").asString()
-        server.bean<Users>().change(id, null, null, administrator = true, disabled = null)
+        server.changeUser(id, ChangeUserInput(administrator = true))
         assertThat(server.admin().delete("/admin/users/$id/identities")["code"].asString()).isEqualTo("last_way_in")
         assertThat(toApp().status).isEqualTo(200)
     }
 
     @Test
     fun `an email that isn't verified still shows that there may be a user already`() {
-        val users = server.bean<Users>()
-        val mira = users.create("mira", "mira@example.org", null, administrator = false, emailTrusted = true)
-        users.change(mira.id, null, null, null, disabled = true)
+        val users = server.bean<UserService>()
+        val mira = server.createUser("mira", email = "mira@example.org", isEmailTrusted = true)
+        server.changeUser(mira.id, ChangeUserInput(disabled = true))
         person("mira", "users")
         provider.claims = provider.claims + mapOf("preferred_username" to "other", "email_verified" to false)
         assertThat(toApp()["code"].asString()).isEqualTo("no_user")
@@ -375,7 +379,7 @@ class GroupsTest {
             assertThat(toApp(half)["code"].asString()).isEqualTo("no_user")
             assertThat(toBackoffice(half).isIn()).isTrue()
             assertThat(provider.scopes).contains("groups")
-            half.bean<Users>().create("mira", "mira@example.org", password, administrator = false, emailTrusted = true)
+            half.createUser("mira", email = "mira@example.org", password = password, isEmailTrusted = true)
             person("mira", "chess", claim = "groups")
             val phone = toApp(half)
             assertThat(phone.status).isEqualTo(200)
@@ -391,7 +395,7 @@ class GroupsTest {
             person("mira", "users", "admins")
             assertThat(toApp(plain)["code"].asString()).isEqualTo("no_user")
             assertThat(provider.scopes).containsExactly("openid", "email", "profile")
-            plain.bean<Users>().create("mira", "mira@example.org", null, administrator = false, emailTrusted = true)
+            plain.createUser("mira", email = "mira@example.org", isEmailTrusted = true)
             val phone = toApp(plain)
             assertThat(phone["expiresAt"].asLong()).isEqualTo(plain.clock.millis() + Duration.ofDays(180).toMillis())
             plain.clock.forward(Duration.ofDays(100))

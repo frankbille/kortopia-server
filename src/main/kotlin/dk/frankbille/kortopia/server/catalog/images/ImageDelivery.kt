@@ -8,8 +8,9 @@ import dk.frankbille.kortopia.server.catalog.Refuse
 import dk.frankbille.kortopia.server.catalog.Tally
 import dk.frankbille.kortopia.server.catalog.isId
 import dk.frankbille.kortopia.server.catalog.sha256
-import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.feed.Change
+import dk.frankbille.kortopia.server.feed.FeedName
 import dk.frankbille.kortopia.server.synckey.Deliverer
 import dk.frankbille.kortopia.server.web.invalid
 import jakarta.servlet.http.HttpServletRequest
@@ -127,7 +128,7 @@ internal class ImageDeliveries(
         /* Files that may be left without a row: the ones written now, if nothing is saved, and the ones that were replaced. */
         val unsure = HashSet<String>()
         try {
-            return deliveries.save(arriving, "cards", strict, 0) { change, tally ->
+            return deliveries.save(arriving, FeedName.CARDS, strict, 0) { change, tally ->
                 val before = prepared.tally
                 tally.lines = before.lines
                 write(prepared, change, tally, unsure)
@@ -195,7 +196,7 @@ internal class ImageDeliveries(
         db.jdbc.batchUpdate(
             "UPDATE card SET small_image = (SELECT sha256 FROM card_image WHERE card_id = card.id AND size = 'small'), " +
                 "large_image = (SELECT sha256 FROM card_image WHERE card_id = card.id AND size = 'large'), rev = ?, updated_at = ? WHERE id = ?",
-            rows.keys.map { it.first }.distinct().map { arrayOf<Any>(change.rev, now, it) },
+            rows.keys.map { it.first }.distinct().map { arrayOf<Any>(change.revision, now, it) },
         )
     }
 

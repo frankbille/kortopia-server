@@ -1,25 +1,27 @@
-package dk.frankbille.kortopia.server.users
+package dk.frankbille.kortopia.server.provider
 
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
+import dk.frankbille.kortopia.server.key.Keys
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import java.net.URLEncoder
+import java.time.Duration
+import java.time.Instant
+import java.util.Date
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import java.net.URLEncoder
-import java.time.Duration
-import java.time.Instant
-import java.util.Date
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ProvidersTest {
     private lateinit var provider: FakeProvider
     private lateinit var server: Server
-    private val verifier = "v".repeat(20) + Keys.new()
+    private val verifier = "v".repeat(20) + Keys.create()
     private val state = "state-made-by-the-app"
 
     @BeforeAll
@@ -79,7 +81,7 @@ class ProvidersTest {
         server.anonymous().post("/auth/oidc/finish", mapOf("code" to code, "verifier" to verifier, "device" to "iPhone"))
 
     private fun user(name: String, email: String?, trusted: Boolean, administrator: Boolean = false) =
-        server.bean<Users>().create(name, email, "seven green teapots", administrator, trusted)
+        server.createUser(name, email = email, password = "seven green teapots", isAdministrator = administrator, isEmailTrusted = trusted)
 
     @Test
     fun `is listed for the app`() {
@@ -158,7 +160,7 @@ class ProvidersTest {
     fun `a disabled user doesn't get in`() {
         val mira = user("mira", "mira@example.org", trusted = true)
         assertThat(finish(code()).status).isEqualTo(200)
-        server.bean<Users>().change(mira.id, null, null, null, disabled = true)
+        server.changeUser(mira.id, ChangeUserInput(disabled = true))
         assertThat(finish(code())["code"].asString()).isEqualTo("no_user")
     }
 
@@ -181,9 +183,9 @@ class ProvidersTest {
         val browser = begin()
         val answer = provider.approve(browser.authorize)
         assertThat(back(answer, null).status).isEqualTo(400)
-        assertThat(back(answer, "kortopia-sign-in=${Keys.new()}").status).isEqualTo(400)
+        assertThat(back(answer, "kortopia-sign-in=${Keys.create()}").status).isEqualTo(400)
         assertThat(back(answer - "state", browser.cookie).status).isEqualTo(400)
-        assertThat(back(answer + ("state" to Keys.new()), browser.cookie).status).isEqualTo(400)
+        assertThat(back(answer + ("state" to Keys.create()), browser.cookie).status).isEqualTo(400)
         assertThat(app(back(answer, browser.cookie))).containsKey("code")
         assertThat(back(answer, browser.cookie).status).isEqualTo(400)
         val slow = begin()

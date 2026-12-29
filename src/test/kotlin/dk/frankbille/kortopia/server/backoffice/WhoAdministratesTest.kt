@@ -7,15 +7,18 @@ import dk.frankbille.kortopia.server.catalog.cards
 import dk.frankbille.kortopia.server.catalog.set
 import dk.frankbille.kortopia.server.catalog.sets
 import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
+import dk.frankbille.kortopia.server.key.Keys
+import dk.frankbille.kortopia.server.maintenance.MaintenanceService
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
+import dk.frankbille.kortopia.server.session.BackofficeAdministrator
+import dk.frankbille.kortopia.server.session.BackofficeSessionService
 import dk.frankbille.kortopia.server.synckey.CreateSyncKeyInput
 import dk.frankbille.kortopia.server.synckey.SyncKeyService
-import dk.frankbille.kortopia.server.users.Administration
-import dk.frankbille.kortopia.server.users.Administrator
-import dk.frankbille.kortopia.server.users.BackofficeSessions
-import dk.frankbille.kortopia.server.users.Keys
-import dk.frankbille.kortopia.server.users.Users
+import dk.frankbille.kortopia.server.user.UserService
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import dk.frankbille.kortopia.server.useradministration.CreateUserInput
+import dk.frankbille.kortopia.server.useradministration.UserAdministrationService
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import org.assertj.core.api.Assertions.assertThat
@@ -77,9 +80,9 @@ class WhoAdministratesTest {
         val over = Backoffice.signedIn()
         val token = over.get("/backoffice").form("/backoffice/sign-out")
         val cookie = over.cookies.getValue("kortopia-backoffice")
-        server.bean<BackofficeSessions>().endAll(Backoffice.issuer, "person-1")
+        server.bean<BackofficeSessionService>().endSessionsOfPerson(Backoffice.issuer, "person-1")
         val before = everything()
-        val keys = listOf(phone.key!!, Keys.new(Keys.BACKOFFICE), "", cookie)
+        val keys = listOf(phone.key!!, Keys.create(Keys.BACKOFFICE_PREFIX), "", cookie)
         val browsers = listOf(Browser(server)) + keys.map { key -> Browser(server).also { it.cookies["kortopia-backoffice"] = key } }
         for (address in pages) {
             for (browser in browsers) assertOut(browser.get(address), address)
@@ -126,7 +129,7 @@ class WhoAdministratesTest {
         val other = Backoffice.signedIn().let { it.get("/backoffice").form("/backoffice/sign-out") }
         val before = everything()
         for ((address, fields) in actions) {
-            for (token in listOf(emptyMap(), mapOf("_csrf" to ""), mapOf("_csrf" to Keys.new()), other)) {
+            for (token in listOf(emptyMap(), mapOf("_csrf" to ""), mapOf("_csrf" to Keys.create()), other)) {
                 assertThat(browser.post(address, fields + token).status).describedAs(address).isEqualTo(403)
             }
             val query = (fields + browser.get("/backoffice").form("/backoffice/sign-out")).entries.joinToString("&") { "${it.key}=${it.value}" }
@@ -138,22 +141,22 @@ class WhoAdministratesTest {
 
     @Test
     fun `an administrator can't turn off or delete themselves, whichever way they came`() {
-        val users = server.bean<Users>()
+        val users = server.bean<UserService>()
         // The provider says that the person is mira. First nobody here is tied to them, then a user with another name.
-        val namesake = users.create("Mira", null, null, administrator = false, emailTrusted = false).id
+        val namesake = server.createUser("Mira").id
         assertRefusesThemselves(namesake)
-        val tied = users.create("somebody", null, null, administrator = false, emailTrusted = false).id
+        val tied = server.createUser("somebody").id
         tie(tied, "person-1")
         assertRefusesThemselves(tied)
 
         // Then the namesake is another person, and isn't kept.
         val browser = Backoffice.signedIn()
         assertThat(browser.submit(browser.get("/backoffice/users/$namesake"), "/backoffice/users/$namesake/turn-off").status).isEqualTo(303)
-        assertThat(users.byId(namesake)!!.disabled).isTrue()
+        assertThat(users.findUser(namesake)!!.isDisabled).isTrue()
 
         // With the key of an administrator who uses the API.
         val admin = server.admin()
-        users.create("second", null, "seven green teapots", administrator = true, emailTrusted = false)
+        server.createUser("second", password = "seven green teapots", isAdministrator = true)
         val own = admin.get("/me")["id"].asString()
         for (answer in listOf(admin.patch("/admin/users/$own", mapOf("disabled" to true)), admin.delete("/admin/users/$own"))) {
             assertThat(answer.status).isEqualTo(409)
@@ -164,11 +167,11 @@ class WhoAdministratesTest {
 
     @Test
     fun `a namesake who is somebody else at the provider can be turned off`() {
-        val other = server.bean<Users>().create("mira", null, null, administrator = false, emailTrusted = false).id
+        val other = server.createUser("mira").id
         tie(other, "person-2")
         val browser = Backoffice.signedIn()
         assertThat(browser.submit(browser.get("/backoffice/users/$other"), "/backoffice/users/$other/turn-off").status).isEqualTo(303)
-        assertThat(server.bean<Users>().byId(other)!!.disabled).isTrue()
+        assertThat(server.bean<UserService>().findUser(other)!!.isDisabled).isTrue()
     }
 
     private fun tie(user: String, subject: String) = server.db.jdbc.update(
@@ -181,13 +184,13 @@ class WhoAdministratesTest {
         assertThat(page.text).contains("This is you")
         assertThat(page.html).doesNotContain("/$id/turn-off").doesNotContain("/$id/delete")
         assertThat(browser.get("/backoffice/users/$id/delete").text).contains("can't be deleted. This is you").doesNotContain("Delete for good")
-        val name = server.bean<Users>().byId(id)!!.username
+        val name = server.bean<UserService>().findUser(id)!!.username
         for (action in listOf("turn-off", "delete")) {
             val answer = browser.post("/backoffice/users/$id/$action", page.form("/backoffice/users/$id/sign-out") + ("name" to name))
             assertThat(answer.status).describedAs(action).isEqualTo(409)
             assertThat(answer.text).contains("yourself")
         }
-        assertThat(server.bean<Users>().byId(id)!!.disabled).isFalse()
+        assertThat(server.bean<UserService>().findUser(id)!!.isDisabled).isFalse()
         // They can sign themselves out elsewhere, and stay here.
         assertThat(browser.submit(page, "/backoffice/users/$id/sign-out").status).isEqualTo(303)
         assertThat(browser.get("/backoffice").status).isEqualTo(200)
@@ -195,43 +198,43 @@ class WhoAdministratesTest {
 
     @Test
     fun `the last way in is kept`() {
-        val users = server.bean<Users>()
-        val keeper = users.byLogin(Server.ADMIN)!!.id
+        val users = server.bean<UserService>()
+        val keeper = users.findUserByLogin(Server.ADMIN)!!.id
         val browser = Backoffice.signedIn()
         fun turnOff() = browser.post("/backoffice/users/$keeper/turn-off", browser.get("/backoffice").form("/backoffice/sign-out"))
         assertThat(browser.get("/backoffice/users/$keeper").text).contains("can't be turned off or deleted. The server needs an administrator.")
         assertThat(turnOff().status).isEqualTo(409)
 
         // Another, but without a password: when the provider is away, they can't get in.
-        val second = users.create("second", null, null, administrator = true, emailTrusted = false).id
+        val second = server.createUser("second", isAdministrator = true).id
         assertThat(browser.get("/backoffice/users/$keeper").text).contains("an administrator with a password")
         assertThat(turnOff().status).isEqualTo(409)
         assertThat(browser.post("/backoffice/users/$keeper/delete", browser.get("/backoffice").form("/backoffice/sign-out") + ("name" to Server.ADMIN)).status).isEqualTo(409)
         assertThat(server.admin().patch("/admin/users/$keeper", mapOf("administrator" to false))["code"].asString()).isEqualTo("last_administrator")
-        assertThat(users.byId(keeper)!!.disabled).isFalse()
+        assertThat(users.findUser(keeper)!!.isDisabled).isFalse()
 
-        users.change(second, null, "seven green teapots", null, null)
+        server.changeUser(second, ChangeUserInput(password = "seven green teapots"))
         assertThat(turnOff().status).isEqualTo(303)
-        assertThat(users.byId(keeper)!!.disabled).isTrue()
+        assertThat(users.findUser(keeper)!!.isDisabled).isTrue()
     }
 
     /** The rules let them in before they were turned off, and what they sent waited for that to be done. */
     @Test
     fun `somebody who was just turned off can't finish what they began`() {
-        val administration = server.bean<Administration>()
+        val administration = server.bean<UserAdministrationService>()
         val syncKeyService = server.bean<SyncKeyService>()
         Backoffice.signedIn()
         val row = server.db.jdbc.queryForMap("SELECT id, name, issuer, subject FROM backoffice_session")
-        val me = Administrator(row["id"] as String, row["name"] as String, row["issuer"] as String, row["subject"] as String)
-        val user = server.bean<Users>().create("somebody", null, null, administrator = false, emailTrusted = false).id
+        val me = BackofficeAdministrator(row["id"] as String, row["name"] as String, row["issuer"] as String, row["subject"] as String)
+        val user = server.createUser("somebody").id
         tie(user, "person-1")
-        server.bean<Users>().change(user, null, null, null, disabled = true)
+        server.changeUser(user, ChangeUserInput(disabled = true))
         val before = everything()
         val tries = listOf<() -> Unit>(
-            { administration.delete(me, theo) }, { administration.change(me, theo, disabled = true) }, { administration.change(me, user, disabled = false) },
-            { syncKeyService.createSyncKey(me, CreateSyncKeyInput("stolen")) }, { syncKeyService.withdrawSyncKey(me, key) }, { administration.fetchAgain(me) },
-            { administration.signOutEverywhere(me, theo) }, { administration.signOut(me, theo, session) }, { administration.forgetProviders(me, theo) },
-            { administration.makeUser(me, "stolen", null, null, administrator = true) },
+            { administration.deleteUser(me, theo) }, { administration.changeUser(me, theo, ChangeUserInput(disabled = true)) }, { administration.changeUser(me, user, ChangeUserInput(disabled = false)) },
+            { syncKeyService.createSyncKey(me, CreateSyncKeyInput("stolen")) }, { syncKeyService.withdrawSyncKey(me, key) }, { server.bean<MaintenanceService>().expireCursors(me) },
+            { administration.signOutEverywhere(me, theo) }, { administration.signOut(me, theo, session) }, { administration.forgetIdentities(me, theo) },
+            { administration.createUser(me, CreateUserInput("stolen", null, null, administrator = true)) },
         )
         for (attempt in tries) assertThat(catchThrowableOfType(ErrorCodeException::class.java) { attempt() }.errorCode.code).isEqualTo("not_signed_in")
         assertThat(everything()).isEqualTo(before)
@@ -240,8 +243,8 @@ class WhoAdministratesTest {
     /** The API's administrator can make the server forget who somebody is at the provider. It is the same person all the same. */
     @Test
     fun `undoing who somebody is at the provider is no way around it`() {
-        val users = server.bean<Users>()
-        val own = users.create("somebody", null, "seven green teapots", administrator = true, emailTrusted = false).id
+        val users = server.bean<UserService>()
+        val own = server.createUser("somebody", password = "seven green teapots", isAdministrator = true).id
         tie(own, "person-1")
         val before = Backoffice.signedIn()
         assertThat(server.signedIn("somebody").delete("/admin/users/$own/identities").status).isEqualTo(204)
@@ -256,21 +259,21 @@ class WhoAdministratesTest {
         for (address in pages) assertOut(again.get(address), address)
 
         // As another user they are let in, and what was theirs is still not theirs to delete.
-        tie(users.create("another", null, null, administrator = false, emailTrusted = false).id, "person-1")
+        tie(server.createUser("another").id, "person-1")
         val browser = Backoffice.signedIn()
         assertThat(browser.get("/backoffice/users/$own").text).contains("This is you")
     }
 
     @Test
     fun `signing in while turned off gives nothing, also when turned on later`() {
-        val users = server.bean<Users>()
-        val user = users.create("somebody", null, null, administrator = false, emailTrusted = false).id
+        val users = server.bean<UserService>()
+        val user = server.createUser("somebody").id
         tie(user, "person-1")
-        users.change(user, null, null, null, disabled = true)
+        server.changeUser(user, ChangeUserInput(disabled = true))
         val browser = Backoffice.signedIn()
         val key = browser.cookies.getValue("kortopia-backoffice")
         assertThat(browser.get("/backoffice").status).isEqualTo(303)
-        users.change(user, null, null, null, disabled = false)
+        server.changeUser(user, ChangeUserInput(disabled = false))
         browser.cookies["kortopia-backoffice"] = key
         assertThat(browser.get("/backoffice").status).isEqualTo(303)
     }
@@ -278,7 +281,7 @@ class WhoAdministratesTest {
     @Test
     fun `somebody whose name at the provider is an email is known as themselves`() {
         Backoffice.person("person-1", "mira@example.org", "admins")
-        assertRefusesThemselves(server.bean<Users>().create("mira", null, null, administrator = false, emailTrusted = false).id)
+        assertRefusesThemselves(server.createUser("mira").id)
         assertThat(one("SELECT name FROM backoffice_administrator")).isEqualTo("mira")
     }
 

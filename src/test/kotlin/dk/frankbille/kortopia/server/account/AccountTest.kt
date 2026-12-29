@@ -1,12 +1,13 @@
-package dk.frankbille.kortopia.server.users
+package dk.frankbille.kortopia.server.account
 
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
+import dk.frankbille.kortopia.server.user.UserService
+import java.time.Duration
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.Duration
 
 class MeTest {
     private val server = Server.shared
@@ -15,7 +16,7 @@ class MeTest {
     @BeforeEach
     fun reset() {
         server.reset()
-        server.bean<Users>().create("mira", null, password, administrator = false, emailTrusted = false)
+        server.createUser("mira", password = password)
     }
 
     private fun canSignIn(password: String) =
@@ -94,7 +95,7 @@ class MeTest {
         for (table in listOf("session", "identity", "portfolio_copy", "portfolio_change")) {
             assertThat(server.db.jdbc.queryForList("SELECT * FROM $table WHERE user_id = ?", id)).isEmpty()
         }
-        assertThat(server.bean<Users>().byLogin("mira")).isNull()
+        assertThat(server.bean<UserService>().findUserByLogin("mira")).isNull()
     }
 
     @Test

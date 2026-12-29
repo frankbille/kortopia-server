@@ -1,8 +1,9 @@
-package dk.frankbille.kortopia.server.users
+package dk.frankbille.kortopia.server.useradministration
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.synckey.SyncKeyService
+import dk.frankbille.kortopia.server.user.UserService
 import java.util.concurrent.CompletableFuture
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -61,14 +62,15 @@ class AdministrationTest {
         assertThat(admin.patch("/admin/users/$me", mapOf("administrator" to false)).status).isEqualTo(409)
         assertThat(admin.patch("/admin/users/$me", mapOf("disabled" to true)).status).isEqualTo(409)
         assertThat(admin.delete("/admin/users/$me").status).isEqualTo(409)
+        val users = server.bean<UserService>()
         repeat(5) { round ->
-            val second = admin.post("/admin/users", mapOf("username" to "second$round", "administrator" to true))["id"].asString()
-            val first = server.bean<Users>().all().first { it.administrator && it.id != second }.id
-            val users = server.bean<Users>()
-            listOf(first, second).map { id -> CompletableFuture.supplyAsync { runCatching { users.change(id, null, null, false, null) }.isSuccess } }.map { it.get() }
-            assertThat(users.all().count { it.administrator }).isEqualTo(1)
-            users.all().filter { !it.administrator && it.username != Server.ADMIN }.forEach { users.delete(it.id) }
-            users.change(users.byLogin(Server.ADMIN)!!.id, null, null, true, null)
+            server.createUser("second$round", isAdministrator = true)
+            val both = listOf(Server.ADMIN, "second$round").map { server.signedIn(it) to users.findUserByLogin(it)!!.id }
+            both.map { (client, id) -> CompletableFuture.supplyAsync { client.patch("/admin/users/$id", mapOf("administrator" to false)) } }.forEach { it.get() }
+            val left = users.findUsers().single { it.isAdministrator }
+            server.signedIn(left.username).patch("/admin/users/$me", mapOf("administrator" to true))
+            server.admin().delete("/admin/users/${both.last().second}")
+            assertThat(users.findUsers().map { it.username }).containsExactly(Server.ADMIN)
         }
     }
 

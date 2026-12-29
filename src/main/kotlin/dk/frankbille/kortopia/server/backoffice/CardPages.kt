@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam
 /** Something to choose between above a list, as an ordinary link. */
 data class Choice(val title: String, val address: String, val here: Boolean, val count: Long? = null)
 
-/** From the languages to a card. Only administrators get here, pictures included: see `Security`. */
+/** From the languages to a card. Only administrators get here, pictures included: see `SecurityConfiguration`. */
 @Controller
 @RequestMapping(To.CARDS)
 internal class CardPages(private val catalog: Catalog, private val images: ImageSender, private val changes: PriceChanges, private val prices: PriceTotals) {

@@ -2,10 +2,10 @@ package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
 import dk.frankbille.kortopia.server.exceptions.firstMessage
-import dk.frankbille.kortopia.server.users.Administrator
-import dk.frankbille.kortopia.server.users.BACKOFFICE
-import dk.frankbille.kortopia.server.users.BackofficeRefusal
-import dk.frankbille.kortopia.server.users.Keys
+import dk.frankbille.kortopia.server.session.BackofficeAdministrator
+import dk.frankbille.kortopia.server.session.BACKOFFICE
+import dk.frankbille.kortopia.server.security.BackofficeRefusal
+import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.web.notFound
 import dk.frankbille.kortopia.server.web.route
 import jakarta.servlet.http.HttpServletRequest
@@ -55,7 +55,7 @@ data class MenuEntry(val address: String, val title: String, val here: Boolean)
 @ControllerAdvice(basePackageClasses = [MenuItem::class])
 class Frame {
     @ModelAttribute("me")
-    fun me(@AuthenticationPrincipal me: Administrator?) = me
+    fun me(@AuthenticationPrincipal me: BackofficeAdministrator?) = me
 
     @ModelAttribute("style")
     fun style() = Style.address

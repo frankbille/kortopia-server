@@ -10,8 +10,9 @@ import dk.frankbille.kortopia.server.catalog.into
 import dk.frankbille.kortopia.server.catalog.isId
 import dk.frankbille.kortopia.server.catalog.refuseUnless
 import dk.frankbille.kortopia.server.catalog.text
-import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
+import dk.frankbille.kortopia.server.feed.Change
+import dk.frankbille.kortopia.server.feed.FeedName
 import dk.frankbille.kortopia.server.portfolio.Values
 import dk.frankbille.kortopia.server.synckey.Deliverer
 import dk.frankbille.kortopia.server.web.invalid
@@ -79,7 +80,7 @@ class PriceDelivery(
 
         var batch: Batch? = null
         deliveries.lines(
-            request, arriving, "prices", strict, 0,
+            request, arriving, FeedName.PRICES, strict, 0,
             id = { line -> line.text("card")?.takeIf(::isId) },
             parse = { line ->
                 val price = price(line.into(PriceLine::class.java))
@@ -167,7 +168,7 @@ class PriceDelivery(
             val old = series[price.card to price.version]
             if (old == null) {
                 val id = batch.nextId++
-                latest.add(Latest(id, price.card, price.version, batch.day, price.amounts, change.rev))
+                latest.add(Latest(id, price.card, price.version, batch.day, price.amounts, change.revision))
                 history.add(NewPoint(id, price.amounts))
                 batch.cards.add(price.card)
                 tally.added++
@@ -184,7 +185,7 @@ class PriceDelivery(
             // An older day only corrects the history. The phones only hear of an amount that is another, not of a new day.
             if (batch.day >= old.day) {
                 if (price.amounts != old.amounts) {
-                    latest.add(old.copy(day = batch.day, amounts = price.amounts, rev = change.rev))
+                    latest.add(old.copy(day = batch.day, amounts = price.amounts, rev = change.revision))
                 } else if (batch.day > old.day) {
                     latest.add(old.copy(day = batch.day))
                 }

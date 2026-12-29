@@ -3,9 +3,9 @@ package dk.frankbille.kortopia.server.backoffice
 import dk.frankbille.kortopia.server.administration.AdministrationService
 import dk.frankbille.kortopia.server.administration.AdministratorAction
 import dk.frankbille.kortopia.server.administration.AdministratorActionType
-import dk.frankbille.kortopia.server.users.Administration
-import dk.frankbille.kortopia.server.users.Administrator
-import dk.frankbille.kortopia.server.users.BACKOFFICE
+import dk.frankbille.kortopia.server.maintenance.MaintenanceService
+import dk.frankbille.kortopia.server.session.BackofficeAdministrator
+import dk.frankbille.kortopia.server.session.BACKOFFICE
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam
 /** What is needed now and then, and the list of what administrators did. */
 @Controller
 @RequestMapping("$BACKOFFICE/maintenance")
-class MaintenancePages(private val administration: Administration, private val administrationService: AdministrationService) {
+class MaintenancePages(private val maintenanceService: MaintenanceService, private val administrationService: AdministrationService) {
     data class Line(val action: AdministratorAction, val what: String)
 
     @GetMapping
@@ -35,8 +35,8 @@ class MaintenancePages(private val administration: Administration, private val a
     fun askToFetchAgain() = "backoffice/fetch-again"
 
     @PostMapping("/fetch-again")
-    fun fetchAgain(@AuthenticationPrincipal me: Administrator): ResponseEntity<Unit> {
-        administration.fetchAgain(me)
+    fun fetchAgain(@AuthenticationPrincipal me: BackofficeAdministrator): ResponseEntity<Unit> {
+        maintenanceService.expireCursors(me)
         return Notice.FETCH_AGAIN.redirectTo(To.MAINTENANCE)
     }
 

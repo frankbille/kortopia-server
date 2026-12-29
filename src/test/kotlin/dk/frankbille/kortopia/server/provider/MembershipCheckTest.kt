@@ -1,12 +1,23 @@
-package dk.frankbille.kortopia.server.users
+package dk.frankbille.kortopia.server.provider
 
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.backoffice.Browser
+import dk.frankbille.kortopia.server.key.Keys
+import dk.frankbille.kortopia.server.key.SealedTokens
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
+import dk.frankbille.kortopia.server.user.UserService
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
+import java.sql.Connection
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import javax.sql.DataSource
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -16,13 +27,6 @@ import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
-import java.sql.Connection
-import java.time.Duration
-import java.time.Instant
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import javax.sql.DataSource
 
 /** While the app is in use, the provider is asked whether the person may go on. */
 @ExtendWith(OutputCaptureExtension::class)
@@ -55,7 +59,7 @@ class RefreshesTest {
         settled()
         server.reset()
         server.clock.now = Instant.now()
-        server.bean<Refreshes>().pauses = listOf(Duration.ZERO, Duration.ZERO)
+        server.bean<MembershipCheckService>().pauses = listOf(Duration.ZERO, Duration.ZERO)
         provider.apply {
             says = null
             grace = false
@@ -90,7 +94,7 @@ class RefreshesTest {
     private fun withPassword(login: String): Answer = server.anonymous().post("/auth/sign-in", mapOf("login" to login, "password" to password, "device" to "iPad"))
 
     /** Until the server has asked what it had to. */
-    private fun settled(at: Server = server) = until { !at.bean<Refreshes>().isBusy }
+    private fun settled(at: Server = server) = until { !at.bean<MembershipCheckService>().isBusy }
 
     private fun until(there: () -> Boolean) {
         val end = System.nanoTime() + Duration.ofSeconds(10).toNanos()
@@ -149,7 +153,7 @@ class RefreshesTest {
         repeat(20) { assertThat(phone.isIn()).isTrue() }
         until { provider.again.size == 1 }
         assertThat(Duration.ofNanos(System.nanoTime() - began)).isLessThan(Duration.ofSeconds(3))
-        assertThat(server.bean<Refreshes>().isBusy).isTrue()
+        assertThat(server.bean<MembershipCheckService>().isBusy).isTrue()
         wait.countDown()
         settled()
         assertThat(phone.isIn()).isTrue()
@@ -339,7 +343,7 @@ class RefreshesTest {
         val code = code()
         val inAttempt = server.db.jdbc.queryForList("SELECT refresh_token FROM oidc_attempt", String::class.java).single()!!
         val state = server.db.jdbc.queryForObject("SELECT state_hash FROM oidc_attempt", String::class.java)!!
-        val token = String(SealedTokens.open(inAttempt, SealedTokens.keyFrom(code.getValue("code")), state)!!)
+        val token = String(SealedTokens.open(inAttempt, SealedTokens.deriveKey(code.getValue("code")), state)!!)
         assertThat(provider.tokens).containsKey(token)
         val phone = server.anonymous().post("/auth/oidc/finish", code + ("device" to "iPhone"))
         assertThat(phone.text).doesNotContain("refresh")
@@ -357,9 +361,9 @@ class RefreshesTest {
         // Neither the checksum in the database nor another session's key opens it.
         val session = server.db.jdbc.queryForMap("SELECT id, key_hash, token_key FROM session WHERE device = 'iPhone'")
         val (id, hash, sealed) = listOf("id", "key_hash", "token_key").map { session[it] as String }
-        assertThat(SealedTokens.open(sealed, SealedTokens.keyFrom(hash), id)).isNull()
-        assertThat(SealedTokens.open(sealed, SealedTokens.keyFrom(client.key), "another")).isNull()
-        assertThat(SealedTokens.open(sealed, SealedTokens.keyFrom(client.key), id)).hasSize(32)
+        assertThat(SealedTokens.open(sealed, SealedTokens.deriveKey(hash), id)).isNull()
+        assertThat(SealedTokens.open(sealed, SealedTokens.deriveKey(client.key), "another")).isNull()
+        assertThat(SealedTokens.open(sealed, SealedTokens.deriveKey(client.key), id)).hasSize(32)
     }
 
     @Test
@@ -404,7 +408,7 @@ class RefreshesTest {
         assertThat(left()).isEqualTo(2)
         assertThat(first.client().delete("/me/sessions").status).isEqualTo(204)
         assertThat(left()).isEqualTo(1)
-        server.bean<Users>().change(first["user"].get("id").asString(), null, null, null, disabled = true)
+        server.changeUser(first["user"].get("id").asString(), ChangeUserInput(disabled = true))
         assertThat(left()).isEqualTo(0)
     }
 
@@ -440,7 +444,7 @@ class RefreshesTest {
         val code = code()
         assertThat(provider.revoked).hasSize(1)
         assertThat(server.anonymous().post("/auth/oidc/finish", code + ("device" to "x"))["code"].asString()).isEqualTo("not_in_group")
-        server.bean<Users>().create("bo", "bo@example.org", password, administrator = false, emailTrusted = false)
+        server.createUser("bo", email = "bo@example.org", password = password)
         person("bo", "users")
         assertThat(signIn()["code"].asString()).isEqualTo("no_user")
         until { provider.revoked.size == 2 }
@@ -458,8 +462,8 @@ class RefreshesTest {
 
     @Test
     fun `adding the provider to a user makes the session one that is asked about`() {
-        val users = server.bean<Users>()
-        users.create("mira", null, password, administrator = false, emailTrusted = false)
+        val users = server.bean<UserService>()
+        server.createUser("mira", password = password)
         val tablet = withPassword("mira").client()
         val phone = withPassword("mira").client()
         val unused = phone.post("/auth/renew").client()
@@ -482,8 +486,8 @@ class RefreshesTest {
 
     @Test
     fun `a session without a token ends when the provider says no about one that has`() {
-        val users = server.bean<Users>()
-        users.create("mira", null, password, administrator = false, emailTrusted = false)
+        val users = server.bean<UserService>()
+        server.createUser("mira", password = password)
         val tablet = withPassword("mira").client()
         val phone = withPassword("mira").client()
         person("mira", "users")
@@ -497,8 +501,8 @@ class RefreshesTest {
 
     @Test
     fun `an administrator with a password isn't thrown out by the provider`() {
-        val users = server.bean<Users>()
-        users.create("boss", null, password, administrator = true, emailTrusted = false)
+        val users = server.bean<UserService>()
+        server.createUser("boss", password = password, isAdministrator = true)
         val boss = withPassword("boss").client()
         person("boss", "users")
         boss.post("/me/identities", code() + ("password" to password))
@@ -519,7 +523,7 @@ class RefreshesTest {
     fun `without a group for the app no token is asked for or kept`() {
         server("--kortopia.oidc.home.admins-group=admins").use { half ->
             half.clock.now = Instant.now()
-            half.bean<Users>().create("mira", "mira@example.org", password, administrator = false, emailTrusted = true)
+            half.createUser("mira", email = "mira@example.org", password = password, isEmailTrusted = true)
             person("mira", "admins")
             val phone = signIn(half).client(half)
             assertThat(provider.scopes).doesNotContain("offline_access")
@@ -544,7 +548,7 @@ class RefreshesTest {
         until { provider.again.size == 1 }
         val jdbc = own.db.jdbc
         val before = jdbc.queryForObject("SELECT refresh_token FROM session WHERE device = 'iPhone'", String::class.java)
-        own.bean<Refreshes>().stop()
+        own.bean<MembershipCheckService>().stop()
         assertThat(jdbc.queryForObject("SELECT refresh_token FROM session WHERE device = 'iPhone'", String::class.java)).isNotEqualTo(before)
         own.close()
     }
@@ -580,7 +584,7 @@ class RefreshesTest {
 
     @Test
     fun `signing out on the phone while it is asked about doesn't throw the tablet out`() {
-        server.bean<Users>().create("mira", null, password, administrator = false, emailTrusted = false)
+        server.createUser("mira", password = password)
         val tablet = withPassword("mira").client()
         val phone = withPassword("mira").client()
         person("mira", "users")

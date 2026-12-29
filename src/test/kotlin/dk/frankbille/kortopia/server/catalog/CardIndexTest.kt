@@ -2,7 +2,8 @@ package dk.frankbille.kortopia.server.catalog
 
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.db.Feeds
+import dk.frankbille.kortopia.server.feed.FeedName
+import dk.frankbille.kortopia.server.feed.FeedService
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -28,7 +29,7 @@ class CardIndexTest {
         assertThat(right).hasSize(3)
         val phone = server.signedIn("reader")
         val cursor = phone.get("/changes/cards")["cursor"].asString()
-        val head = server.bean<Feeds>().head("cards")
+        val head = server.bean<FeedService>().findLastRevision(FeedName.CARDS)
 
         server.db.jdbc.update("DELETE FROM card_index WHERE card_id = ?", "en/moss1-001")
         server.db.jdbc.update("UPDATE card_index SET names = 'wrong' WHERE card_id = ?", "en/moss1-002")
@@ -37,7 +38,7 @@ class CardIndexTest {
         assertThat(index.check()).isEqualTo(3)
         assertThat(rows()).isEqualTo(right)
         assertThat(index.check()).isZero()
-        assertThat(server.bean<Feeds>().head("cards")).isEqualTo(head)
+        assertThat(server.bean<FeedService>().findLastRevision(FeedName.CARDS)).isEqualTo(head)
         val changes = phone.get("/changes/cards?cursor=$cursor")
         for (field in listOf("sets", "cards", "removedSets", "removedCards")) assertThat(changes[field].size()).isZero()
     }

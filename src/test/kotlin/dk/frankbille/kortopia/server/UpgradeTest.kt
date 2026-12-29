@@ -7,12 +7,15 @@ import dk.frankbille.kortopia.server.catalog.card
 import dk.frankbille.kortopia.server.catalog.cards
 import dk.frankbille.kortopia.server.catalog.price
 import dk.frankbille.kortopia.server.catalog.prices
+import dk.frankbille.kortopia.server.key.Keys
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
 import dk.frankbille.kortopia.server.rates.FakeBank
 import dk.frankbille.kortopia.server.rates.RateFetcher
-import dk.frankbille.kortopia.server.users.Keys
+import java.sql.Types
+import java.time.LocalDate
+import javax.sql.DataSource
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
 import org.flywaydb.core.Flyway
@@ -20,9 +23,6 @@ import org.junit.jupiter.api.Test
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.core.SqlTypeValue
 import tools.jackson.databind.JsonNode
-import java.sql.Types
-import java.time.LocalDate
-import javax.sql.DataSource
 
 /** A database with data in it, as the version before left it, gets this version. Everything here is made up. */
 class UpgradeTest {
@@ -86,7 +86,7 @@ class UpgradeTest {
 
     @Test
     fun `somebody who signs in with a provider stays signed in, also when a group begins to decide`() {
-        val key = Keys.new(Keys.SESSION)
+        val key = Keys.create(Keys.SESSION_PREFIX)
         val now = TestClock.START.toEpochMilli()
         fun fill(created: Long): (DataSource) -> Unit = { database ->
             Flyway.configure().dataSource(database).target("2").load().migrate()
@@ -138,7 +138,7 @@ class UpgradeTest {
     /** Numbers 1, 2 and 4 are what the server that is in use has. There is no number 3. */
     @Test
     fun `a database that has the exchange rates already gets the groups, and nothing else changes`() {
-        val key = Keys.new(Keys.SESSION)
+        val key = Keys.create(Keys.SESSION_PREFIX)
         val now = TestClock.START.toEpochMilli()
         lateinit var before: Map<String, List<String>>
         val server = Server(
@@ -257,7 +257,7 @@ class UpgradeTest {
     @Test
     fun `a database that has the totals gets who was active and who are administrators, and nothing else changes`() {
         val now = TestClock.START.toEpochMilli()
-        val key = Keys.new(Keys.SYNC)
+        val key = Keys.create(Keys.SYNC_PREFIX)
         lateinit var before: Map<String, List<String>>
         lateinit var administrators: List<Map<String, Any?>>
         val server = Server(

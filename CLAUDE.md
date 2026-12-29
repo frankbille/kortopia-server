@@ -65,7 +65,7 @@ the next issue. **A pull request with that label is never merged by the orchestr
 
 - what costs money, or shares data with a service that isn't used already;
 - the rules in this file, the workflows on GitHub and the protection of `main`;
-- who can sign in, read or change what: `Security.kt`, sessions, passwords, providers, and what can be read without signing in;
+- who can sign in, read or change what: `SecurityConfiguration`, sessions, passwords, providers, and what can be read without signing in;
 - a migration that removes or rewrites portfolios or users, and anything that breaks `/api/v1` for an app that is out;
 - updates of dependencies by Dependabot to a new major version. The others are merged like everything else.
 

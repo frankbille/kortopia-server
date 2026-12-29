@@ -3,10 +3,10 @@ package dk.frankbille.kortopia.server.backoffice.synckey
 import dk.frankbille.kortopia.server.backoffice.Notice
 import dk.frankbille.kortopia.server.backoffice.To
 import dk.frankbille.kortopia.server.exceptions.InvalidInputException
+import dk.frankbille.kortopia.server.session.BACKOFFICE
+import dk.frankbille.kortopia.server.session.BackofficeAdministrator
 import dk.frankbille.kortopia.server.synckey.CreateSyncKeyInput
 import dk.frankbille.kortopia.server.synckey.SyncKeyService
-import dk.frankbille.kortopia.server.users.Administrator
-import dk.frankbille.kortopia.server.users.BACKOFFICE
 import dk.frankbille.kortopia.server.web.safeText
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -55,7 +55,7 @@ class SyncKeyPageController(
     fun createSyncKey(
         @RequestParam name: String,
         @RequestParam next: String,
-        @AuthenticationPrincipal administrator: Administrator,
+        @AuthenticationPrincipal administrator: BackofficeAdministrator,
     ): ModelAndView {
         val createdSyncKey =
             syncKeyService.createSyncKey(
@@ -86,7 +86,7 @@ class SyncKeyPageController(
     @PostMapping("/{syncKeyId}/withdraw")
     fun withdrawSyncKey(
         @PathVariable syncKeyId: String,
-        @AuthenticationPrincipal administrator: Administrator,
+        @AuthenticationPrincipal administrator: BackofficeAdministrator,
     ): ResponseEntity<Unit> {
         syncKeyService.withdrawSyncKey(administrator, syncKeyId)
         return Notice.WITHDRAWN.redirectTo(To.KEYS)

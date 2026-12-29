@@ -1,4 +1,4 @@
-package dk.frankbille.kortopia.server.users
+package dk.frankbille.kortopia.server.provider
 
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
@@ -13,6 +13,7 @@ import com.nimbusds.jwt.SignedJWT
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import dk.frankbille.kortopia.server.Answer
+import dk.frankbille.kortopia.server.key.Keys
 import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.util.Date

@@ -12,11 +12,11 @@ import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.copyId
 import dk.frankbille.kortopia.server.portfolio.remove
-import dk.frankbille.kortopia.server.users.Users
+import dk.frankbille.kortopia.server.user.User
+import java.time.Duration
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.time.Duration
 
 class UserPagesTest {
     private val server get() = Backoffice.server
@@ -56,7 +56,7 @@ class UserPagesTest {
         Backoffice.person("person-2", "nora@example.org", "admins")
         Backoffice.signedIn()
         server.clock.forward(Duration.ofHours(3))
-        server.bean<Users>().create("ada", null, null, administrator = false, emailTrusted = false)
+        server.createUser("ada")
         assertThat(theo.get("/me").status).isEqualTo(200)
 
         assertThat(browser.list()).containsExactly(

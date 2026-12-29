@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
-import dk.frankbille.kortopia.server.users.BACKOFFICE
+import dk.frankbille.kortopia.server.session.BACKOFFICE
 import jakarta.servlet.http.HttpServletRequest
 import java.net.URLEncoder
 import org.springframework.data.domain.PageRequest

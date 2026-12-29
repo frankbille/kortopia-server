@@ -7,10 +7,11 @@ import dk.frankbille.kortopia.server.catalog.day
 import dk.frankbille.kortopia.server.catalog.id
 import dk.frankbille.kortopia.server.catalog.inLanguages
 import dk.frankbille.kortopia.server.catalog.writeText
-import dk.frankbille.kortopia.server.db.Cursors
+import dk.frankbille.kortopia.server.feed.CursorService
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.db.Feeds
-import dk.frankbille.kortopia.server.db.Position
+import dk.frankbille.kortopia.server.feed.FeedService
+import dk.frankbille.kortopia.server.feed.FeedName
+import dk.frankbille.kortopia.server.feed.Position
 import dk.frankbille.kortopia.server.web.invalid
 import dk.frankbille.kortopia.server.web.notFound
 import jakarta.servlet.http.HttpServletResponse
@@ -52,8 +53,8 @@ private fun price(rs: ResultSet) = Price(
 @RequestMapping("/api/v1")
 class PricesApi(
     private val db: Database,
-    private val feeds: Feeds,
-    private val cursors: Cursors,
+    private val feeds: FeedService,
+    private val cursors: CursorService,
     private val json: ObjectMapper,
     private val clock: Clock,
 ) {
@@ -65,13 +66,13 @@ class PricesApi(
         response: HttpServletResponse,
     ) {
         val asked = asked("prices", language, limit)
-        val head = feeds.head("prices")
+        val head = feeds.findLastRevision(FeedName.PRICES)
         val from = cursors.read(asked.scope, cursor, head)
         // The key is the number of the series.
         val after = if (from.key.isEmpty()) 0 else from.key.toLongOrNull() ?: throw invalid("The cursor isn't one from this server")
 
         val (inLanguages, languageArgs) = db.inLanguages(asked.languages)
-        val args = listOf<Any>(from.rev, head, from.rev, after) + languageArgs + (asked.limit + 1)
+        val args = listOf<Any>(from.revision, head, from.revision, after) + languageArgs + (asked.limit + 1)
         val rows = db.jdbc.query(
             "SELECT $COLUMNS, s.rev, s.id FROM price_series s WHERE rev >= ? AND rev <= ? AND (rev > ? OR id > ?)$inLanguages " +
                 "ORDER BY rev, id LIMIT ?",

@@ -1,14 +1,14 @@
 package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.Server
-import dk.frankbille.kortopia.server.users.FakeProvider
-import org.assertj.core.api.Assertions.assertThat
-import org.springframework.web.util.HtmlUtils
+import dk.frankbille.kortopia.server.provider.FakeProvider
 import java.net.HttpCookie
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse.BodyHandlers
+import org.assertj.core.api.Assertions.assertThat
+import org.springframework.web.util.HtmlUtils
 
 /** A page as the browser got it. */
 class Page(val status: Int, val headers: java.net.http.HttpHeaders, val html: String) {

@@ -1,7 +1,8 @@
 package dk.frankbille.kortopia.server.catalog
 
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.db.Feeds
+import dk.frankbille.kortopia.server.feed.FeedService
+import dk.frankbille.kortopia.server.feed.FeedName
 import org.slf4j.LoggerFactory
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
@@ -58,7 +59,7 @@ class Wanted(typed: String) {
  * after an older version has been running, after a restore, and when [index] is changed. Nothing the app gets comes from here.
  */
 @Component
-class CardIndex(private val db: Database, private val feeds: Feeds, private val json: ObjectMapper) {
+class CardIndex(private val db: Database, private val feeds: FeedService, private val json: ObjectMapper) {
     @Volatile
     private var checked = false
 
@@ -103,7 +104,7 @@ class CardIndex(private val db: Database, private val feeds: Feeds, private val 
             val (last, wrong) = wrong("c.id > ? ORDER BY c.id LIMIT 2000", after)
             if (wrong.isNotEmpty()) {
                 // Once more, now that nobody else can write cards.
-                corrected += feeds.write("cards") { wrong("c.id ${db.among}", db.list(wrong.keys)).second.also(::save).size }
+                corrected += feeds.write(FeedName.CARDS) { wrong("c.id ${db.among}", db.list(wrong.keys)).second.also(::save).size }
             }
             after = last ?: break
         }

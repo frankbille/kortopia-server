@@ -26,7 +26,7 @@ private val CLASSES_WITH_SQL = emptySet<String>()
 
 /** Not rewritten yet. This list only gets shorter. */
 private val UNFINISHED =
-    listOf("backoffice", "catalog..", "db", "portfolio", "rates", "users")
+    listOf("backoffice", "catalog..", "portfolio", "rates")
         .map { "$SERVER.$it" }
         .toTypedArray()
 private val UNFINISHED_CLASSES = setOf("Database", "LegacyKt", "ApiException", "Housekeeping")

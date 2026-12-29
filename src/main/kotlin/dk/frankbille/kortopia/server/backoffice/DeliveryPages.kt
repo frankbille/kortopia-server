@@ -2,7 +2,7 @@ package dk.frankbille.kortopia.server.backoffice
 
 import dk.frankbille.kortopia.server.catalog.DeliveryLog
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.users.BACKOFFICE
+import dk.frankbille.kortopia.server.session.BACKOFFICE
 import dk.frankbille.kortopia.server.web.notFound
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.jdbc.core.queryForObject

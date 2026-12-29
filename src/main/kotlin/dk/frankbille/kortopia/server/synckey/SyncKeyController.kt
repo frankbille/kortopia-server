@@ -1,6 +1,6 @@
 package dk.frankbille.kortopia.server.synckey
 
-import dk.frankbille.kortopia.server.users.SignedIn
+import dk.frankbille.kortopia.server.session.SignedInUser
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -30,13 +30,13 @@ class SyncKeyController(
     @ResponseStatus(HttpStatus.CREATED)
     fun createSyncKey(
         @RequestBody input: CreateSyncKeyInput,
-        @AuthenticationPrincipal administrator: SignedIn,
+        @AuthenticationPrincipal administrator: SignedInUser,
     ): CreatedSyncKeyResponse = CreatedSyncKeyResponse(syncKeyService.createSyncKey(administrator, input))
 
     @DeleteMapping("/{key}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun withdrawSyncKey(
         @PathVariable("key") syncKeyId: String,
-        @AuthenticationPrincipal administrator: SignedIn,
+        @AuthenticationPrincipal administrator: SignedInUser,
     ) = syncKeyService.withdrawSyncKey(administrator, syncKeyId)
 }

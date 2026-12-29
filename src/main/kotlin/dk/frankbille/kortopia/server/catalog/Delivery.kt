@@ -1,8 +1,9 @@
 package dk.frankbille.kortopia.server.catalog
 
-import dk.frankbille.kortopia.server.db.Change
+import dk.frankbille.kortopia.server.feed.Change
 import dk.frankbille.kortopia.server.db.Database
-import dk.frankbille.kortopia.server.db.Feeds
+import dk.frankbille.kortopia.server.feed.FeedService
+import dk.frankbille.kortopia.server.feed.FeedName
 import dk.frankbille.kortopia.server.synckey.Deliverer
 import dk.frankbille.kortopia.server.web.safeText
 import jakarta.servlet.http.HttpServletRequest
@@ -93,7 +94,7 @@ class Numbered<T>(val line: Int, val id: String, val value: T)
 
 /** What deliveries of sets, cards, prices and pictures share. */
 @Component
-class Deliveries(private val feeds: Feeds, private val db: Database, private val clock: Clock, private val remembered: DeliveryLog) {
+class Deliveries(private val feeds: FeedService, private val db: Database, private val clock: Clock, private val remembered: DeliveryLog) {
     /** Everything about one delivery goes in [work], also checking what is in its address: then it is remembered whatever becomes of it. */
     fun receive(kind: String, by: Deliverer, work: (Arriving) -> Delivery): Delivery {
         val arriving = Arriving(kind, by)
@@ -110,7 +111,7 @@ class Deliveries(private val feeds: Feeds, private val db: Database, private val
     /**
      * All of [work] is saved, or nothing of it.
      */
-    fun save(arriving: Arriving, feed: String, strict: Boolean, allowRemovals: Int, work: (Change, Tally) -> Unit): Delivery {
+    fun save(arriving: Arriving, feed: FeedName, strict: Boolean, allowRemovals: Int, work: (Change, Tally) -> Unit): Delivery {
         val tally = Tally()
         val delivery = try {
             feeds.write(feed) { change ->
@@ -146,7 +147,7 @@ class Deliveries(private val feeds: Feeds, private val db: Database, private val
     fun <T : Any> lines(
         request: HttpServletRequest,
         arriving: Arriving,
-        feed: String,
+        feed: FeedName,
         strict: Boolean,
         allowRemovals: Int,
         id: (ObjectNode) -> String?,

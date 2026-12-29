@@ -9,7 +9,8 @@ import dk.frankbille.kortopia.server.catalog.prices
 import dk.frankbille.kortopia.server.catalog.removed
 import dk.frankbille.kortopia.server.catalog.set
 import dk.frankbille.kortopia.server.catalog.sets
-import dk.frankbille.kortopia.server.users.Users
+import dk.frankbille.kortopia.server.user.UserService
+import dk.frankbille.kortopia.server.useradministration.ChangeUserInput
 import java.time.Duration
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
@@ -54,9 +55,9 @@ class OverviewTest {
         sync.images("large:en/moss1-001" to picture, "large:en/moss1-002" to picture, "small:en/moss1-001" to picture, "small:en/moss1-002" to picture)
         sync.prices("2030-06-13", price("en/moss1-001", 100))
         sync.prices("2030-06-14", price("en/moss1-001", 110), price("en/moss1-002", null, low = 5), price("en/moss1-002", null, version = "reverse"))
-        val users = server.bean<Users>()
-        val bo = users.create("bo", "bo@example.org", null, administrator = false, emailTrusted = true)
-        users.change(bo.id, null, null, null, disabled = true)
+        val users = server.bean<UserService>()
+        val bo = server.createUser("bo", email = "bo@example.org", isEmailTrusted = true)
+        server.changeUser(bo.id, ChangeUserInput(disabled = true))
 
         val page = overview()
         assertThat(page.text).contains("All is well")

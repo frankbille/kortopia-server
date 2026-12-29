@@ -15,12 +15,20 @@ the European Central Bank <--- once a day --- exchange rates
 | `catalog` | Sets and cards: delivering them, and giving them out. `Lines` and `Delivery` are what all deliveries share, and `DeliveryLog` remembers them |
 | `catalog.prices`, `catalog.images` | The same for prices and pictures. `ImageStore` is the only code that touches files |
 | `portfolio` | The copies of each user, and their sync. `Values` and `ValueCalculation`: what they were worth on each day |
-| `users` | Signing in, sessions, providers, sync keys. `Security` says who may do what, all in one place, and `Administration` is all that administrators can change |
-| `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `users` |
+| `user` | The users, and who they are at the providers |
+| `session` | Who is signed in to the app and to the backoffice, and for how long a provider's group lets somebody in (`MembershipService`) |
+| `provider` | Signing in with OpenID Connect, and asking a provider again |
+| `signin`, `account`, `useradministration`, `synckey`, `maintenance` | The API for signing in, for a user's own things, and for administrators |
+| `security` | `SecurityConfiguration` says who may do what, all in one place |
+| `administration` | What everything an administrator does has in common: one at a time, and it is remembered |
+| `attemptlimit`, `password`, `key` | Limits on guessing, passwords, and random keys |
+| `backoffice` | The website for administrators: pages made here with Thymeleaf. Signing in to it is in `provider` and `session` |
 | `rates` | Exchange rates: `RateFetcher` gets them, `judge` says which to believe, `RatesApi` gives them out |
-| `db` | The connection, and `Feeds`: how changes get their numbers |
-| `web` | Errors, limits on size, the log of requests, caching, and `remembered` for text from elsewhere that is kept |
-| the package itself | `Settings`, `Passwords`, `Housekeeping` |
+| `feed` | How changes get their numbers, and the cursors that phones have |
+| `database` | The connection, and what entities have in common |
+| `web` | Errors, limits on size, the log of requests, caching, and `safeText` for text from elsewhere that is kept |
+| `settings`, `exceptions`, `validation` | What can be set, the errors, and checks of what is sent |
+| the package itself | `Housekeeping` |
 
 `api/openapi.yaml` is the contract. The migrations explain the tables.
 
@@ -30,9 +38,9 @@ the European Central Bank <--- once a day --- exchange rates
 their last change in `rev`. A cursor is a place in that order, and "what changed" is the rows after it.
 
 - **A writer takes the row in `feed` first and keeps it until it commits.** So there is one writer at a time for each feed, and numbers become visible in order. With an ordinary sequence, change 8
-  could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `Feeds.write` or `Portfolio.write`.
+  could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `FeedService.write` or `Portfolio.write`.
 - **A reader asks for the last number first, and then for nothing newer than that.** Then it doesn't matter that it needs several queries.
-- The number is only raised if something was written (`Change.rev` was asked for).
+- The number is only raised if something was written (`Change.revision` was asked for).
 - A row has only its last change. A phone that was away for a year gets each card once, not every change.
 - **The epoch** is a random text in `server_state` and in every cursor. A new one makes all cursors useless, which is needed after a restore: the numbers then begin again from an earlier place, and would be
   given out a second time.
@@ -94,9 +102,9 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **Charts are SVG in the page**, drawn by `Chart` and shown with `chart.html`. The picture is stretched to the width, and the amounts and days are ordinary text beside it. The browser is told to use no style from the page itself, so what lines look like is in
   `style.css`, where they differ in more than colour. Days are joined only when they follow each other. Whoever uses a chart shows the numbers as text too.
 - In Thymeleaf, `th:replace` goes before `th:if` on the same tag. Put the condition on a `th:block` around it.
-- **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `Security.kt` for all of `/backoffice` is what guards them.
+- **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `SecurityConfiguration` for all of `/backoffice` is what guards them.
 - **What the pages about users ask is in `People`.** `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
-- **A page changes something only through `Administration`**, as the API does, and then sends the browser on (`Said`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
+- **A page changes something only through the service that the API uses too**, and then sends the browser on (`Said`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
   Something new to do is a function there that begins with `check` and `remember`, and a name in `Deed`.
 - **`DeliveryLog` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
 - A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
@@ -119,26 +127,26 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **The condition of a card**: every copy has one, as text, and what it was before is kept. Prices for each condition would be a new column in `price_series`.
 - **Trade mode**: a trade is one request to `/portfolio/sync`.
 - **More sources of prices**: `source` and `currency` are part of what a price is for.
-- **Other ways to sign in**: add to `users`; a session is the same however it began.
+- **Other ways to sign in**: add to `signin`; a session is the same however it began.
 
 ## Security
 
-- `Security.kt`: what isn't mentioned is refused. A sync key can only deliver. Every statement about a portfolio has `user_id = ?`, from the session and never from the request.
+- `SecurityConfiguration`: what isn't mentioned is refused. A sync key can only deliver. Every statement about a portfolio has `user_id = ?`, from the session and never from the request.
 - An administrator can't read a portfolio through the API. But they can give a user a new password and sign in as them, and whoever runs the server can read the database. Don't promise more than that.
-- **What not even an administrator can do is in `Administration` and `Users.whyNeeded`**: turn off or delete themselves, or remove the last administrator or the last one with a password. `Administration.check` lets one administrator act at a time, and looks
+- **What not even an administrator can do is in `UserAdministrationService` and `UserService.findReasonToKeep`**: turn off or delete themselves, or remove the last administrator or the last one with a password. `AdministrationService.requireAdministrator` lets one administrator act at a time, and looks
   again whether they still are one. It takes the lock on `server_state` before anything else; a delivery takes that on its feed. Don't take both in the other order, nor touch `app_user` before it.
-- **Text from elsewhere that is kept or shown to administrators goes through `remembered`**: it takes out keys, emails and what can't be seen, and has a longest length.
+- **Text from elsewhere that is kept or shown to administrators goes through `safeText`**: it takes out keys, emails and what can't be seen, and has a longest length.
 - Sessions and keys are random and stored as SHA-256. Passwords are Argon2id, at most two at a time because each takes 19 MB.
-- Limits on attempts are in memory (`Attempts`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
+- Limits on attempts are in memory (`AttemptLimitService`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
 - What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 256 MB for all its data, and
   stops if it runs out. Think of that when something new comes from outside.
 - What lasts needs the password again: a new password, a new way to sign in, deleting the user.
 - The log has the kind of address, the status and the time, never ids, names, keys or IP addresses. `route()` is why. Don't log a request's own address.
-- Providers: the steps, and what protects each of them, are described at `Providers`.
-- Groups: `Providers.judge` says what they mean, and `Membership` how long that lasts. Every request with a person's key asks `Membership.condition`.
-- **`Refreshes` asks the provider again while the app is in use**, beside the request. A refresh token is good for one use, so `take` lets one ask at a time, and the next token is saved before the answer is believed. Nothing is held while the provider
+- Providers: the steps, and what protects each of them, are described at `ProviderSignInService`.
+- Groups: `ProviderGroupService` says what they mean, and `MembershipService` how long that lasts. Every request with a person's key asks for it in `SessionRepository.findUsableSession`.
+- **`MembershipCheckService` asks the provider again while the app is in use**, beside the request. A refresh token is good for one use, so `SessionTokenService.takeToken` lets one ask at a time, and the next token is saved before the answer is believed. Nothing is held while the provider
   is asked: no transaction and no connection. `SealedTokens` says how the token is locked. When a session gets another key, `next_token_key` has to follow `next_hash` in every statement.
-- **The backoffice has rules of its own in `Security.kt`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
+- **The backoffice has rules of its own in `SecurityConfiguration`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
   being written for it. What changes something is a `POST` from a form with `th:action`, which gets the token by itself; a `GET` never changes anything.
 
 ## Development
