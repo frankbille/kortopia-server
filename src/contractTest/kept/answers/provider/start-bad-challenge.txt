@@ -1,0 +1,11 @@
+GET /api/v1/auth/oidc/main/start?challenge=short&state=a-state-of-the-app-in-the-tests
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "The challenge must be a SHA-256 as base64url"
+}

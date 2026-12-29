@@ -1,0 +1,19 @@
+POST /api/v1/me/identities
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "id": "<an id>",
+  "username": "nils",
+  "administrator": false,
+  "hasPassword": true,
+  "identities": [
+    {
+      "id": "<an id>",
+      "provider": "main",
+      "email": "nils@example.org"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+POST /api/v1/auth/sign-in
+
+403
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 403,
+  "code": "use_provider",
+  "detail": "Sign in with the provider that decides who may use this server"
+}

@@ -1,0 +1,11 @@
+GET /api/v1/admin/sync-keys
+
+500
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 500,
+  "code": "failed",
+  "detail": "Something went wrong on the server"
+}

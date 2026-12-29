@@ -1,0 +1,6 @@
+The server can't start with these settings:
+  - There are no users yet: set KORTOPIA_ADMIN_USERNAME and KORTOPIA_ADMIN_PASSWORD to make the first administrator
+
+Action:
+
+Change the settings. They are explained in README.md.

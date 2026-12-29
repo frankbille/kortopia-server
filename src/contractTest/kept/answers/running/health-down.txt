@@ -1,0 +1,13 @@
+GET /actuator/health
+
+503
+cache-control: no-store
+content-type: application/vnd.spring-boot.actuator.v3+json
+
+{
+  "groups": [
+    "liveness",
+    "readiness"
+  ],
+  "status": "DOWN"
+}

@@ -1,0 +1,8 @@
+GET /api/v1/auth/oidc/main/callback?error=server_error&state=<a random state>
+
+302
+cache-control: no-store
+location: dk.frankbille.kortopia:/signed-in?error=failed&state=a-state-of-the-app-in-the-tests
+set-cookie: kortopia-sign-in=; Path=/api/v1/auth/oidc; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; HttpOnly; SameSite=Lax
+
+(empty)

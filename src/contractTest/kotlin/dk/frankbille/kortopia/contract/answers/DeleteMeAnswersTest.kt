@@ -96,7 +96,10 @@ class DeleteMeAnswersTest {
             id,
         )
         server.database.update(
-            "INSERT INTO identity_past (user_id, issuer, subject) VALUES (?, 'https://provider.example.org', 'oda-before')",
+            """
+            INSERT INTO identity_past (user_id, issuer, subject)
+            VALUES (?, 'https://provider.example.org', 'oda-before')
+            """.trimIndent(),
             id,
         )
     }

@@ -117,7 +117,9 @@ class PortfolioImportAnswersTest {
             val phone = newPhone("zita", "Zita")
             val body = """{"entries": [], "note": "${"m".repeat(8 * 1024 * 1024)}"}"""
 
-            kept.compare("portfolio/import-too-large", phone.post("/portfolio/import", body), hasSecurityHeaders = false)
+            val answer = phone.post("/portfolio/import", body)
+
+            kept.compare("portfolio/import-too-large", answer, hasSecurityHeaders = false)
         }
     }
 
