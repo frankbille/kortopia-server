@@ -1,10 +1,10 @@
 package dk.frankbille.kortopia.server.backoffice.delivery
 
-import dk.frankbille.kortopia.server.backoffice.Page
-import dk.frankbille.kortopia.server.backoffice.Backoffice
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Housekeeping
+import dk.frankbille.kortopia.server.backoffice.Backoffice
+import dk.frankbille.kortopia.server.backoffice.Page
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.gzip
@@ -16,14 +16,14 @@ import dk.frankbille.kortopia.server.fixture.removed
 import dk.frankbille.kortopia.server.fixture.set
 import dk.frankbille.kortopia.server.fixture.sets
 import dk.frankbille.kortopia.server.synckey.SyncKeyRepository
-import java.net.Socket
-import java.time.Duration
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.Executors
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import java.net.Socket
+import java.time.Duration
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
 
 class DeliveryPagesTest {
 
@@ -68,7 +68,12 @@ class DeliveryPagesTest {
             later()
             nightly.cards(card("en/moss1-1"), card("en/moss1-2"), card("en/moss1-3"))
             later()
-            nightly.cards(card("en/moss1-1"), card("en/moss1-2", "en/moss1", "name" to "Gravelit"), removed("en/moss1-3"), card("en/moss1-4"))
+            nightly.cards(
+                card("en/moss1-1"),
+                card("en/moss1-2", "en/moss1", "name" to "Gravelit"),
+                removed("en/moss1-3"),
+                card("en/moss1-4"),
+            )
             later()
             nightly.prices("2030-06-14", price("en/moss1-1", 100))
             later()
@@ -83,14 +88,22 @@ class DeliveryPagesTest {
             assertThat(rows.map { it[1].substringBefore(" by ") })
                 .containsExactly("Cards", "Pictures", "Prices cardmarket, EUR, 2030-06-14", "Cards", "Cards", "Sets")
             assertThat(rows.map { it.subList(2, 7) }.drop(1)).containsExactly(
-                listOf("1", "0", "0", "0", "0"), listOf("1", "0", "0", "0", "0"), listOf("1", "1", "1", "1", "0"),
-                listOf("3", "0", "0", "0", "0"), listOf("2", "0", "0", "0", "0"),
+                listOf("1", "0", "0", "0", "0"),
+                listOf("1", "0", "0", "0", "0"),
+                listOf("1", "1", "1", "1", "0"),
+                listOf("3", "0", "0", "0", "0"),
+                listOf("2", "0", "0", "0", "0"),
             )
             assertThat(rows[0][6]).isEqualTo("1")
             assertThat(rows.map { it[0] }).containsOnly("15 June 2030, 14:00")
             val page = pages().first()
             assertThat(page.text).contains("Saved", "By the key nightly").doesNotContain("Nothing was saved")
-            assertThat(page.rows.drop(1).single().take(2)).containsExactly("20", "en/gone-1")
+            assertThat(
+                page.rows
+                    .drop(1)
+                    .single()
+                    .take(2),
+            ).containsExactly("20", "en/gone-1")
             assertThat(page.rows.drop(1).single()[2]).endsWith("unknown_set")
         }
 
@@ -150,10 +163,19 @@ class DeliveryPagesTest {
             assertThat(sync.deliver("/ingest/cards", (1..101).map { removed("en/moss1-$it") }).status).isEqualTo(422)
             later()
             val zipped = gzip((151..3000).joinToString("\n") { Answer.mapper.writeValueAsString(card("en/moss1-$it")) })
-            val cut = sync.send("POST", "/ingest/cards", zipped.copyOf(zipped.size / 2), "application/x-ndjson", "Content-Encoding" to "gzip")
+            val cut =
+                sync.send(
+                    "POST",
+                    "/ingest/cards",
+                    zipped.copyOf(zipped.size / 2),
+                    "application/x-ndjson",
+                    "Content-Encoding" to "gzip",
+                )
             assertThat(cut.status).isEqualTo(400)
             later()
-            assertThat(sync.deliver("/ingest/prices?source=Bad&currency=EUR&day=2030-06-14", emptyList()).status).isEqualTo(400)
+            assertThat(
+                sync.deliver("/ingest/prices?source=Bad&currency=EUR&day=2030-06-14", emptyList()).status,
+            ).isEqualTo(400)
             later()
             assertThat(sync.images(*Array(201) { "large:en/moss1-$it" to "x".toByteArray() }).status).isEqualTo(413)
 
@@ -169,16 +191,21 @@ class DeliveryPagesTest {
             )
             assertThat(listed()[5].subList(2, 7)).containsExactly("20", "0", "0", "0", "1")
             assertThat(listed()[3].subList(2, 7)).containsExactly("0", "0", "0", "101", "0")
-            assertThat(pages().first().text).contains("Nothing was saved.", "At most 200 files in a request.", "what would have been")
+            assertThat(
+                pages().first().text,
+            ).contains("Nothing was saved.", "At most 200 files in a request.", "what would have been")
             assertThat(cardsNow()).isEqualTo(150)
         }
 
         @Test
         fun `a delivery that is broken off on the way is remembered as interrupted`() {
             Socket("localhost", server.port).use { socket ->
-                val head = "POST /api/v1/ingest/sets HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer ${sync.key}\r\n" +
-                    "Content-Type: application/x-ndjson\r\nContent-Length: 1000\r\n\r\n"
-                socket.getOutputStream().write((head + """{"id":"en/moss1","name":"Moss Hollow"}""" + "\n").toByteArray())
+                val head =
+                    "POST /api/v1/ingest/sets HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer ${sync.key}\r\n" +
+                        "Content-Type: application/x-ndjson\r\nContent-Length: 1000\r\n\r\n"
+                socket.getOutputStream().write(
+                    (head + """{"id":"en/moss1","name":"Moss Hollow"}""" + "\n").toByteArray(),
+                )
                 socket.getOutputStream().flush()
                 socket.shutdownOutput()
                 socket.soTimeout = 10_000
@@ -187,7 +214,9 @@ class DeliveryPagesTest {
             val until = System.nanoTime() + Duration.ofSeconds(10).toNanos()
             while (count("delivery") == 0L && System.nanoTime() < until) Thread.sleep(10)
 
-            assertThat(listed().single()[1]).isEqualTo("Sets by test Nothing saved. The connection was lost before all had come")
+            assertThat(
+                listed().single()[1],
+            ).isEqualTo("Sets by test Nothing saved. The connection was lost before all had come")
             assertThat(server.signedIn("reader").get("/sets")["sets"].size()).isZero()
         }
 
@@ -212,12 +241,25 @@ class DeliveryPagesTest {
         fun `nothing secret is remembered of refused lines, and the delivery gets its answer`() {
             val key = sync.key!!
             val email = "mira@example.org"
+
             fun field(name: String) = """{"id":"en/moss1-900","$name":1}"""
             val huge = "y".repeat(100_000)
-            val bad: List<Any> = listOf(
-                card("en/$key", "en/moss1", "name" to 7), card("en/$email", "en/moss1", "name" to 7), field(key), field(email),
-                field("a\\u0000b"), field("a\\ud800b"), field(huge), card("en/$huge", "en/moss1"), card("en/a\\u0000$key", "en/moss1", "name" to 7),
-            )
+            val bad: List<Any> =
+                listOf(
+                    card("en/$key", "en/moss1", "name" to 7),
+                    card("en/$email", "en/moss1", "name" to 7),
+                    field(key),
+                    field(email),
+                    field("a\\u0000b"),
+                    field("a\\ud800b"),
+                    field(huge),
+                    card("en/$huge", "en/moss1"),
+                    card(
+                        "en/a\\u0000$key",
+                        "en/moss1",
+                        "name" to 7,
+                    ),
+                )
             sync.sets(set("en/moss1"))
             later()
 
@@ -232,7 +274,9 @@ class DeliveryPagesTest {
                 assertThat(answer["refused"][0]["id"].asString()).isEqualTo("en/$key")
                 assertThat(answer["refused"][3]["detail"].asString()).isEqualTo("There is no field called '(an email)'")
             }
-            val kept = server.db.jdbc.queryForList("SELECT * FROM delivery") + server.db.jdbc.queryForList("SELECT * FROM delivery_refused")
+            val kept =
+                server.db.jdbc.queryForList("SELECT * FROM delivery") +
+                    server.db.jdbc.queryForList("SELECT * FROM delivery_refused")
             val texts = kept.flatMap { it.values }.filterIsInstance<String>()
             assertThat(texts).allMatch { it.length <= 200 && key !in it && email !in it && key.drop(4).take(20) !in it }
             assertThat(count("delivery_refused")).isEqualTo(2L * bad.size)
@@ -246,9 +290,10 @@ class DeliveryPagesTest {
     inner class Pictures {
 
         /** added, unchanged and refused of each row of pictures, after its requests, oldest first. */
-        private fun pictureRows(): List<List<Int>> = server.db.jdbc.query(
-            "SELECT requests, added, unchanged, refused FROM delivery WHERE kind = 'images' ORDER BY began_at, id",
-        ) { rs, _ -> (1..4).map(rs::getInt) }
+        private fun pictureRows(): List<List<Int>> =
+            server.db.jdbc.query(
+                "SELECT requests, added, unchanged, refused FROM delivery WHERE kind = 'images' ORDER BY began_at, id",
+            ) { rs, _ -> (1..4).map(rs::getInt) }
 
         @Test
         fun `pictures that follow each other are one line, until a pause, another key or another outcome`() {
@@ -269,7 +314,9 @@ class DeliveryPagesTest {
             later()
             sync.images("large:en/none-1" to one)
 
-            assertThat(pictureRows()).containsExactly(listOf(3, 2, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 0, 1))
+            assertThat(
+                pictureRows(),
+            ).containsExactly(listOf(3, 2, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 1, 0), listOf(1, 0, 0, 1))
         }
 
         @Test
@@ -294,7 +341,11 @@ class DeliveryPagesTest {
 
             assertThat(page.text).contains("The first 100 of 180.", "Requests 3")
             assertThat(page.rows.drop(1).map { it[0].toInt() }).isEqualTo((1..60) + (1..40))
-            assertThat(server.db.jdbc.queryForList("SELECT number FROM delivery_refused ORDER BY number", Int::class.java)).isEqualTo((1..100).toList())
+            assertThat(
+                server.db.jdbc.queryForList("SELECT number FROM delivery_refused ORDER BY number", Int::class.java),
+            ).isEqualTo(
+                (1..100).toList(),
+            )
         }
 
         private fun atOnce(work: () -> Answer): List<Int> {
@@ -345,7 +396,8 @@ class DeliveryPagesTest {
         fun `only the newest ten thousand deliveries are kept`() {
             val now = server.clock.millis()
             server.db.jdbc.batchUpdate(
-                "INSERT INTO delivery (id, kind, key_id, key_name, began_at, ended_at, requests, outcome, added, changed, unchanged, removed, refused) " +
+                "INSERT INTO delivery (id, kind, key_id, key_name, began_at, ended_at, requests, outcome, " +
+                    "added, changed, unchanged, removed, refused) " +
                     "VALUES (?, 'sets', 'k', 'test', ?, ?, 1, 'saved', 0, 0, 0, 0, 0)",
                 (1..10_003).map { arrayOf<Any>("d$it", now - 20_000 + it, now) },
             )
@@ -353,7 +405,9 @@ class DeliveryPagesTest {
             server.bean<Housekeeping>().run()
 
             assertThat(count("delivery")).isEqualTo(10_000)
-            assertThat(server.db.jdbc.queryForObject("SELECT MIN(began_at) FROM delivery", Long::class.java)).isEqualTo(now - 20_000 + 4)
+            assertThat(
+                server.db.jdbc.queryForObject("SELECT MIN(began_at) FROM delivery", Long::class.java),
+            ).isEqualTo(now - 20_000 + 4)
             assertThat(list().text).contains("10,000 in total")
         }
     }

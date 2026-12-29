@@ -113,9 +113,9 @@ backoffice reads them, and the app hears nothing of it. `pricestatistics` makes 
 Pages are made on the server with Thymeleaf (`templates/backoffice`), without JavaScript, with one style sheet of our own. How to add one, and how to test it, is written at `Backoffice` in the tests.
 
 - **A page never loads everything into memory, or holds up the app.** The database counts, and long lists are shown a page at a time (`Paging` and `pager.html`). Reading has no transaction.
-- **`price_point` is never gone through.** One day of it can be read, over the index `price_point_day`. Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
+- **`price_point` is never gone through.** One day of it can be read, over the index `price_point_day`. Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`OverviewPageService.countHistory`).
 - `last_delivery` says when each kind was last saved, also when nothing in it was new. `DeliveryRecordService` writes it.
-- What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
+- What the overview calls wrong is in `ServerProblems`. Cards are delivered by hand now and then, so old cards aren't.
 - **The pages about cards are in `backoffice.card`, and those about what is missing in `backoffice.missing`.** What both show is in `backoffice`: `CatalogStatisticsService` (sets, with what there is of their cards), `CardRowService` (lines of cards)
   and `PriceConditions` (the JPQL for "has a price" and "has had one"). Nothing that is counted is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
@@ -124,7 +124,8 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, and compares all of it with the cards each time the server starts.
   To change what is in it, change `CardIndexService.indexCard`: the next start does the rest, without a migration. Nothing the app gets comes from it.
 - Addresses are made in `PageAddresses` (`to` on the pages), because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
-- **What the pages about prices ask is in `PriceTotals`** (the days, and which of them stand out) **and `PriceChanges`** (single cards). Two sources or currencies are never added together: a page shows one `Origin` at a time.
+- **The days of the pages about prices are read by `PriceTotalsService`**, and which of them stand out is judged by `PriceDayRule`.
+  The first page uses them too, so they are in `backoffice`, as is `CardPriceService` for a single card. The largest changes and what looks like a fault are queries in `backoffice.price`. Two sources or currencies are never added together: a page shows one `Origin` at a time.
 - **Charts are SVG in the page**, drawn by `Chart` and shown with `chart.html`. The picture is stretched to the width, and the amounts and days are ordinary text beside it. The browser is told to use no style from the page itself, so what lines look like is in
   `style.css`, where they differ in more than colour. Days are joined only when they follow each other. Whoever uses a chart shows the numbers as text too.
 - In Thymeleaf, `th:replace` goes before `th:if` on the same tag. Put the condition on a `th:block` around it.

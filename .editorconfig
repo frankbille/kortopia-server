@@ -19,5 +19,5 @@ ktlint = disabled
 [src/test/kotlin/dk/frankbille/kortopia/server/architecture/**]
 ktlint = enabled
 
-[src/test/kotlin/dk/frankbille/kortopia/server/backoffice/{card/**,maintenance/**,missing/**,user/**,ChartTest.kt,FormatTest.kt,PagingTest.kt,PageReading.kt}]
+[src/test/kotlin/dk/frankbille/kortopia/server/backoffice/{card/**,delivery/**,maintenance/**,missing/**,overview/**,price/**,user/**,ChartTest.kt,FormatTest.kt,PagingTest.kt,PageReading.kt}]
 ktlint = enabled
