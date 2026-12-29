@@ -82,4 +82,29 @@ class FormatTest {
         assertThat(Format.ranges(emptyList())).isEmpty()
         assertThat(Format.ranges(listOf("2030-06-10", "2030-06-04", "2030-06-09").map(::day))).containsExactly("4 June 2030", "9–10 June 2030")
     }
+
+    @Test
+    fun `an amount said roughly has two digits, and very little is just under ten`() {
+        val amounts = listOf(0L, 949L, 950L, 999L, 1000L, 9_949L, 99_500L, 123_456L, 123_456_789L)
+        assertThat(amounts.map { Format.roughly(it, "EUR") }).containsExactly(
+            "under 10 EUR", "under 10 EUR", "about 10 EUR", "about 10 EUR", "about 10 EUR", "about 99 EUR", "about 1,000 EUR",
+            "about 1,200 EUR", "about 1,200,000 EUR",
+        )
+        assertThat(Format.roughly(12_345_600, "JPY")).isEqualTo("about 120,000 JPY")
+        assertThat(Format.roughly(500, "JPY")).isEqualTo("under 10 JPY")
+    }
+
+    @Test
+    fun `how long something took is in the unit that fits`() {
+        val times = listOf(0L, 999L, 1000L, 1700L, 59_949L, 59_950L, 90_000L, 3_569_999L, 3_600_000L, 3_660_000L, 7_500_000L)
+        assertThat(times.map(Format::took)).containsExactly(
+            "0 ms", "999 ms", "1.0 seconds", "1.7 seconds", "59.9 seconds", "1 minute", "2 minutes", "59 minutes",
+            "1 hour 0 minutes", "1 hour 1 minute", "2 hours 5 minutes",
+        )
+    }
+
+    @Test
+    fun `just under an hour isn't said to be no hours`() {
+        assertThat(listOf(3_570_000L, 3_599_999L).map(Format::took)).noneMatch { it.startsWith("0 ") }
+    }
 }
