@@ -1,21 +1,25 @@
 package dk.frankbille.kortopia.server.attemptlimit
 
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
 
-class AttemptsTest {
+class AttemptLimitServiceTest {
     private val attempts = AttemptLimitService(Clock.fixed(Instant.parse("2030-06-15T12:00:00Z"), ZoneOffset.UTC))
 
     /** A wrong password. False if it was stopped before it was tried. */
-    private fun guess(login: String, address: String): Boolean = try {
-        attempts.beginAttempt(attempts.findSignInLimits(login, address))
-        true
-    } catch (_: TooManyAttemptsException) {
-        false
-    }
+    private fun guess(
+        login: String,
+        address: String,
+    ): Boolean =
+        try {
+            attempts.beginAttempt(attempts.findSignInLimits(login, address))
+            true
+        } catch (_: TooManyAttemptsException) {
+            false
+        }
 
     @Test
     fun `one address can't lock a user out`() {
@@ -35,7 +39,7 @@ class AttemptsTest {
     fun `very many names don't reset the limits`() {
         repeat(60) { guess("name $it", "10.0.0.1") }
         repeat(60) { guess("mira", "10.0.0.2") }
-        for (n in 1..AttemptLimitService.MOST_KEYS) guess("name $n", "address $n")
+        for (number in 1..AttemptLimitService.MOST_KEYS) guess("name $number", "address $number")
 
         assertThat(guess("another", "10.0.0.1")).isFalse()
         assertThat(guess("mira", "10.0.0.2")).isFalse()
