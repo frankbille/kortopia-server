@@ -267,7 +267,7 @@ class ArchitectureTest {
         @Test
         fun `features don't go in circles`() {
             slices()
-                .matching("$SERVER.(*)..")
+                .matching("$SERVER.(**)")
                 .should()
                 .beFreeOfCycles()
                 .describedAs(
