@@ -14,10 +14,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.tuple
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
-import org.springframework.core.io.support.PathMatchingResourcePatternResolver
 import org.springframework.jdbc.core.JdbcTemplate
 import tools.jackson.databind.JsonNode
-import java.nio.file.Files
 import java.time.LocalDate
 import javax.sql.DataSource
 
@@ -132,7 +130,7 @@ class UpgradeTest {
         }
     }
 
-    /** The number 4 was released first. This is how the server that is in use gets the groups and the backoffice. */
+    /** Numbers 1, 2 and 4 are what the server that is in use has. There is no number 3. */
     @Test
     fun `a database that has the exchange rates already gets the groups, and nothing else changes`() {
         val key = Keys.new(Keys.SESSION)
@@ -143,7 +141,7 @@ class UpgradeTest {
             "--kortopia.oidc.home.admins-group=admins",
             prepare = { database ->
                 fillVersionTwo(database)
-                migrateWithoutGroups(database)
+                Flyway.configure().dataSource(database).target("4").load().migrate()
                 val jdbc = JdbcTemplate(database)
                 assertThat(migrations(jdbc)).containsExactly("1", "2", "4")
                 jdbc.update("INSERT INTO exchange_rate VALUES (?, ?)", newest, """{"DKK":8,"EUR":1,"USD":1.25}""")
@@ -154,7 +152,7 @@ class UpgradeTest {
         )
         server.use {
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "3")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
             assertThat(server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java)).containsExactly(now)
@@ -170,28 +168,15 @@ class UpgradeTest {
         }
     }
 
-    /** All of this version's migrations but number 3. */
-    private fun migrateWithoutGroups(database: DataSource) {
-        val folder = Files.createTempDirectory("kortopia-migrations")
-        try {
-            for (file in PathMatchingResourcePatternResolver().getResources("classpath:db/migration/V*.sql").filterNot { it.filename!!.startsWith("V3__") }) {
-                file.inputStream.use { Files.copy(it, folder.resolve(file.filename!!)) }
-            }
-            Flyway.configure().dataSource(database).locations("filesystem:$folder").target("4").load().migrate()
-        } finally {
-            folder.toFile().deleteRecursively()
-        }
-    }
-
     /** In the order they were run. */
     private fun migrations(jdbc: JdbcTemplate) =
         jdbc.queryForList("SELECT version FROM flyway_schema_history WHERE success = ? ORDER BY installed_rank", String::class.java, true)
 
-    /** Every table that was there in version 2 or 4, without the columns that number 3 adds. */
+    /** Every table that was there in version 2 or 4, without the columns that number 5 adds. */
     private fun everything(jdbc: JdbcTemplate) = listOf(
         "server_state", "feed", "card_set", "card", "card_image", "price_series", "price_point", "price_source", "app_user", "session", "identity",
         "oidc_attempt", "sync_key", "portfolio_copy", "portfolio_change", "portfolio_value", "portfolio_value_work", "portfolio_copy_past",
-    ).associateWith { table -> jdbc.queryForList("SELECT * FROM $table").map { row -> (row - setOf("confirmed_at", "backoffice", "in_users_group")).toString() }.sorted() }
+    ).associateWith { table -> jdbc.queryForList("SELECT * FROM $table").map { row -> (row - ADDED).toString() }.sorted() }
 
     /** As the version before leaves it, with the value of a day worked out already. */
     private fun fillVersionTwo(database: DataSource) {
@@ -276,6 +261,9 @@ class UpgradeTest {
     }
 
     private companion object {
+        val ADDED = setOf(
+            "confirmed_at", "refreshes", "backoffice", "in_users_group", "refresh_token", "identity_id", "token_provider", "token_key", "next_token_key", "ask_at",
+        )
         const val FIRST = "00000000-0000-4000-8000-000000000001"
         const val SECOND = "00000000-0000-4000-8000-000000000002"
     }

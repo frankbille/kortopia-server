@@ -1,21 +1,30 @@
 package dk.frankbille.kortopia.server.users
 
 import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jwt.JWT
+import com.nimbusds.jwt.JWTParser
 import com.nimbusds.oauth2.sdk.AuthorizationCode
 import com.nimbusds.oauth2.sdk.AuthorizationCodeGrant
+import com.nimbusds.oauth2.sdk.AuthorizationGrant
+import com.nimbusds.oauth2.sdk.RefreshTokenGrant
 import com.nimbusds.oauth2.sdk.ResponseType
 import com.nimbusds.oauth2.sdk.Scope
 import com.nimbusds.oauth2.sdk.TokenRequest
+import com.nimbusds.oauth2.sdk.TokenRevocationRequest
+import com.nimbusds.oauth2.sdk.auth.ClientAuthentication
 import com.nimbusds.oauth2.sdk.auth.ClientAuthenticationMethod
 import com.nimbusds.oauth2.sdk.auth.ClientSecretBasic
 import com.nimbusds.oauth2.sdk.auth.ClientSecretPost
-import com.nimbusds.oauth2.sdk.auth.Secret
+import com.nimbusds.oauth2.sdk.auth.Secret as ClientSecret
 import com.nimbusds.oauth2.sdk.http.HTTPRequest
 import com.nimbusds.oauth2.sdk.id.ClientID
 import com.nimbusds.oauth2.sdk.id.Issuer
 import com.nimbusds.oauth2.sdk.id.State
 import com.nimbusds.oauth2.sdk.pkce.CodeChallengeMethod
 import com.nimbusds.oauth2.sdk.pkce.CodeVerifier
+import com.nimbusds.oauth2.sdk.token.AccessToken
+import com.nimbusds.oauth2.sdk.token.BearerAccessToken
+import com.nimbusds.oauth2.sdk.token.RefreshToken
 import com.nimbusds.openid.connect.sdk.AuthenticationRequest
 import com.nimbusds.openid.connect.sdk.Nonce
 import com.nimbusds.openid.connect.sdk.OIDCTokenResponseParser
@@ -43,11 +52,28 @@ import java.util.concurrent.ConcurrentHashMap
  * Who somebody is, according to a provider that has been asked.
  *
  * @property inUsersGroup may they use the app? Null when no group decides that
+ * @property refresh what the provider can be asked with later. Only when a group decides, and only for the app
  */
 data class Person(
     val provider: String, val issuer: String, val subject: String, val email: String?, val emailVerified: Boolean, val name: String?,
-    val inUsersGroup: Boolean? = null,
+    val inUsersGroup: Boolean? = null, val refresh: Secret? = null,
 )
+
+/** What came of asking a provider again. */
+sealed interface Again {
+    /** The person may not go on. [everywhere]: that is about the person, and not only about this token. */
+    class No(val everywhere: Boolean) : Again
+
+    /**
+     * @property inUsersGroup null if the answer didn't make sense or had no groups in it: it is then neither a yes nor a no
+     * @property inAdminsGroup the same
+     * @property next the token to use from now on, if it is another one. It has to be kept whatever the rest says, as the old one is used up
+     */
+    class Answered(val inUsersGroup: Boolean?, val inAdminsGroup: Boolean?, val next: Secret?) : Again
+
+    /** It is away, or has trouble. The question can be asked again with the same token. */
+    object Nothing : Again
+}
 
 /** Where the browser goes when it comes back from the provider. */
 sealed interface Back {
@@ -105,7 +131,10 @@ class Providers(
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             Keys.hash(state), id, nonce.value, verifier.value, Keys.hash(browser), challenge, appState, clock.millis() + AT_PROVIDER.toMillis(), forBackoffice,
         )
-        val scope = Scope("openid", "email", "profile").apply { if (provider.asksForGroups) add(provider.scopeOfGroups) }
+        val scope = Scope("openid", "email", "profile").apply {
+            if (provider.asksForGroups) add(provider.scopeOfGroups)
+            if (!forBackoffice && mayRefresh(id)) add(OFFLINE)
+        }
         val url = AuthenticationRequest.Builder(ResponseType.CODE, scope, ClientID(provider.clientId), callback(id))
             .endpointURI(metadata.authorizationEndpointURI).state(State(state)).nonce(nonce)
             .codeChallenge(verifier, CodeChallengeMethod.S256).build().toURI()
@@ -138,16 +167,22 @@ class Providers(
             jdbc.update("DELETE FROM oidc_attempt WHERE state_hash = ?", stateHash)
             return app("error" to if (error == "access_denied") "cancelled" else "failed", "state" to attempt.appState)
         }
-        val person = askSafely(id, code, attempt)?.let(::judge)?.person
+        val person = askSafely(id, code, attempt)?.let(::judge)?.person?.let { person ->
+            if (person.refresh == null || (person.inUsersGroup == true && mayRefresh(id))) return@let person
+            if (mayRefresh(id)) revoke(id, person.refresh)
+            person.copy(refresh = null)
+        }
         if (person == null) {
             jdbc.update("DELETE FROM oidc_attempt WHERE state_hash = ?", stateHash)
             return app("error" to "failed", "state" to attempt.appState)
         }
         val ours = Keys.new()
+        val refresh = person.refresh?.let { SealedTokens.seal(it.value.toByteArray(), SealedTokens.keyFrom(ours), stateHash) }
         val saved = jdbc.update(
-            """UPDATE oidc_attempt SET code_hash = ?, issuer = ?, subject = ?, email = ?, email_verified = ?, preferred_name = ?, in_users_group = ?, expires_at = ?
+            """UPDATE oidc_attempt SET code_hash = ?, issuer = ?, subject = ?, email = ?, email_verified = ?, preferred_name = ?, in_users_group = ?, refresh_token = ?,
+               expires_at = ?
                WHERE state_hash = ? AND code_hash IS NULL AND backoffice = FALSE""",
-            Keys.hash(ours), person.issuer, person.subject, person.email, person.emailVerified, person.name, person.inUsersGroup, clock.millis() + AT_APP.toMillis(), stateHash,
+            Keys.hash(ours), person.issuer, person.subject, person.email, person.emailVerified, person.name, person.inUsersGroup, refresh, clock.millis() + AT_APP.toMillis(), stateHash,
         )
         if (saved != 1) throw unknownAttempt()
         return app("code" to ours, "state" to attempt.appState)
@@ -181,10 +216,63 @@ class Providers(
         val mayUse = if (provider.usersGroup.isBlank()) null else told.groups?.contains(provider.usersGroup) ?: false
         when {
             mayUse != false -> membership.confirm(told.person)
-            told.groups != null -> membership.refuse(told.person) // not when nothing was said: that is no reason to end the others
+            told.groups != null -> membership.refuse(told.person.issuer, told.person.subject) // not when nothing was said: that is no reason to end the others
         }
-        if (told.groups != null && provider.adminsGroup !in told.groups) backoffice.endAll(told.person)
+        if (told.groups != null && provider.adminsGroup !in told.groups) backoffice.endAll(told.person.issuer, told.person.subject)
         return Told(told.person.copy(inUsersGroup = mayUse), told.groups)
+    }
+
+    /** Is the provider asked again while the app is in use? Only where its group decides, and if it says that it knows how: not all do. */
+    private fun mayRefresh(id: String): Boolean =
+        provider(id).usersGroup.isNotBlank() && metadata(id).scopes?.contains(OFFLINE) == true
+
+    /**
+     * Asks the provider about somebody who is signed in, with the token it gave. The groups come with the answer.
+     * The old token may be used up afterwards, so what comes back must be kept.
+     */
+    fun askAgain(id: String, issuer: String, subject: String, token: Secret): Again {
+        val provider = settings.providers[id]?.takeIf { it.issuer == issuer && it.usersGroup.isNotBlank() } ?: return Again.Nothing
+        val body = try {
+            val answer = tokenRequest(id, RefreshTokenGrant(RefreshToken(token.value))).toHTTPRequest().limited().send()
+            val body = answer.bodyAsJSONObject
+            if (answer.statusCode != 200) {
+                val error = body["error"] as? String
+                if (answer.statusCode in 400..499 && error in CLEAR_NO) return Again.No(everywhere = error == "access_denied")
+                log.warn("{} can't say now whether somebody may go on: {} {}", id, answer.statusCode, error?.printable()?.take(60))
+                return Again.Nothing
+            }
+            body
+        } catch (failure: Exception) {
+            log.warn("{} can't be asked now whether somebody may go on: {}", id, failure.javaClass.simpleName) // no text from the answer: there can be a token in it
+            return Again.Nothing
+        }
+        val next = (body["refresh_token"] as? String)?.takeIf { it.isNotBlank() && it != token.value }?.let(::Secret)
+        val groups = try {
+            val access = BearerAccessToken(body["access_token"] as String)
+            // The same checks as when they signed in. It has no nonce, as nobody was sent to the provider.
+            val told = (body["id_token"] as? String)?.let { read(id, JWTParser.parse(it), null, access) } ?: readUserInfo(id, access)
+            check(told != null && told.person.subject == subject) { "the answer is about somebody else" }
+            if (told.groups == null) log.warn("{} said nothing about groups when it was asked again", id)
+            told.groups
+        } catch (failure: Exception) {
+            log.warn("The answer from {} about somebody who is signed in isn't right: {}", id, failure.javaClass.simpleName)
+            null
+        }
+        return Again.Answered(groups?.contains(provider.usersGroup), if (provider.adminsGroup.isBlank()) null else groups?.contains(provider.adminsGroup), next)
+    }
+
+    /** Tells the provider that a token won't be used any more, if it wants to know. It matters little if it doesn't work: nobody has the token. */
+    fun revoke(id: String, token: Secret) {
+        try {
+            val provider = settings.providers[id] ?: return
+            val address = metadata(id).revocationEndpointURI ?: return
+            val refresh = RefreshToken(token.value)
+            val request = authentication(id)?.let { TokenRevocationRequest(address, it, refresh) } ?: TokenRevocationRequest(address, ClientID(provider.clientId), refresh)
+            val answer = request.toHTTPRequest().limited().send()
+            if (answer.statusCode != 200) log.warn("{} didn't take a token back: {}", id, answer.statusCode)
+        } catch (failure: Exception) {
+            log.warn("{} couldn't be told that a token is over: {}", id, failure.javaClass.simpleName)
+        }
     }
 
     /** Null if the provider's answer isn't right. The reason is for whoever runs the server: it names no person, and never the code or the token. */
@@ -201,10 +289,11 @@ class Providers(
         val now = clock.millis()
         val (challenge, person) = jdbc.query(
             """DELETE FROM oidc_attempt WHERE code_hash = ? AND expires_at > ? AND backoffice = FALSE
-               RETURNING app_challenge, provider, issuer, subject, email, email_verified, preferred_name, in_users_group""",
+               RETURNING app_challenge, provider, issuer, subject, email, email_verified, preferred_name, in_users_group, refresh_token, state_hash""",
             { rs, _ ->
                 val inGroup = rs.getBoolean(8).takeIf { !rs.wasNull() }
-                rs.getString(1) to Person(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getString(7), inGroup)
+                val refresh = rs.getString(9)?.let { SealedTokens.open(it, SealedTokens.keyFrom(code), rs.getString(10)) }?.let { Secret(String(it)) }
+                rs.getString(1) to Person(rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6), rs.getString(7), inGroup, refresh)
             },
             Keys.hash(code), now,
         ).firstOrNull() ?: throw badCode()
@@ -314,42 +403,62 @@ class Providers(
 
     /** Swaps the provider's code for a token, and checks it: signature, issuer, that it is for us, its time and the nonce. */
     private fun ask(id: String, code: String, nonce: String, verifier: String): Told {
-        val provider = provider(id)
-        val metadata = metadata(id)
-        val client = ClientID(provider.clientId)
         val grant = AuthorizationCodeGrant(AuthorizationCode(code), callback(id), CodeVerifier(verifier))
-        val builder = if (provider.clientSecret.isBlank()) TokenRequest.Builder(metadata.tokenEndpointURI, client, grant) else {
-            val secret = Secret(provider.clientSecret)
-            val methods = metadata.tokenEndpointAuthMethods
-            val post = methods != null && ClientAuthenticationMethod.CLIENT_SECRET_BASIC !in methods
-            TokenRequest.Builder(metadata.tokenEndpointURI, if (post) ClientSecretPost(client, secret) else ClientSecretBasic(client, secret), grant)
-        }
-        val answer = OIDCTokenResponseParser.parse(builder.build().toHTTPRequest().limited().send())
+        val answer = OIDCTokenResponseParser.parse(tokenRequest(id, grant).toHTTPRequest().limited().send())
         if (!answer.indicatesSuccess()) throw IllegalStateException("the provider refused the code: ${answer.toErrorResponse().errorObject?.code}")
         val tokens = answer.toSuccessResponse().tokens.toOIDCTokens()
-        val token = tokens.idToken ?: throw IllegalStateException("no ID token")
+        val told = read(id, tokens.idToken ?: throw IllegalStateException("no ID token"), Nonce(nonce), tokens.accessToken)
+        return Told(told.person.copy(refresh = tokens.refreshToken?.value?.takeIf { it.length <= LONGEST_TOKEN }?.let(::Secret)), told.groups)
+    }
+
+    private fun tokenRequest(id: String, grant: AuthorizationGrant): TokenRequest {
+        val address = metadata(id).tokenEndpointURI
+        return (authentication(id)?.let { TokenRequest.Builder(address, it, grant) } ?: TokenRequest.Builder(address, ClientID(provider(id).clientId), grant)).build()
+    }
+
+    /** Null for a client without a secret. */
+    private fun authentication(id: String): ClientAuthentication? {
+        val provider = provider(id)
+        if (provider.clientSecret.isBlank()) return null
+        val methods = metadata(id).tokenEndpointAuthMethods
+        val post = methods != null && ClientAuthenticationMethod.CLIENT_SECRET_BASIC !in methods
+        return if (post) ClientSecretPost(ClientID(provider.clientId), ClientSecret(provider.clientSecret)) else ClientSecretBasic(ClientID(provider.clientId), ClientSecret(provider.clientSecret))
+    }
+
+    /** What the ID token says, after checking it. [nonce]: of the sign-in it was made for. */
+    private fun read(id: String, token: JWT, nonce: Nonce?, access: AccessToken): Told {
+        val provider = provider(id)
+        val metadata = metadata(id)
         val algorithm = JWSAlgorithm.parse(token.header.algorithm.name)
         // Only signatures made with a private key. "none" and those made with a shared secret are out.
         if (algorithm !in JWSAlgorithm.Family.SIGNATURE) throw IllegalStateException("the ID token is signed with $algorithm")
-        val claims = IDTokenValidator(metadata.issuer, client, algorithm, metadata.jwkSetURI.toURL()).validate(token, Nonce(nonce))
+        val claims = IDTokenValidator(metadata.issuer, ClientID(provider.clientId), algorithm, metadata.jwkSetURI.toURL()).validate(token, nonce)
         var email = claims.getStringClaim("email")
         var verified = claims.getClaim("email_verified") == true
         var name = claims.getStringClaim("preferred_username")
         var groups = if (provider.asksForGroups) groups(claims.getClaim(provider.claimOfGroups)) else null
-        if ((email == null || (provider.asksForGroups && groups == null)) && metadata.userInfoEndpointURI != null) {
-            // Some providers only tell it here.
-            val more = UserInfoResponse.parse(UserInfoRequest(metadata.userInfoEndpointURI, tokens.accessToken).toHTTPRequest().limited().send())
-            val info = if (more.indicatesSuccess()) more.toSuccessResponse().userInfo else null
-            if (info != null && info.subject == claims.subject) {
+        if ((email == null && nonce != null) || (provider.asksForGroups && groups == null)) {
+            // Some providers only tell it here. The email only matters when somebody signs in.
+            val more = readUserInfo(id, access)
+            if (more != null && more.person.subject == claims.subject.value) {
                 if (email == null) {
-                    email = info.emailAddress
-                    verified = info.getClaim("email_verified") == true
+                    email = more.person.email
+                    verified = more.person.emailVerified
                 }
-                name = name ?: info.preferredUsername
-                if (provider.asksForGroups) groups = groups ?: groups(info.getClaim(provider.claimOfGroups))
+                name = name ?: more.person.name
+                groups = groups ?: more.groups
             }
         }
         return Told(Person(id, metadata.issuer.value, claims.subject.value, email?.printable()?.take(254), email != null && verified, name?.printable()), groups)
+    }
+
+    private fun readUserInfo(id: String, access: AccessToken): Told? {
+        val metadata = metadata(id)
+        val provider = provider(id)
+        val answer = UserInfoResponse.parse(UserInfoRequest(metadata.userInfoEndpointURI ?: return null, access).toHTTPRequest().limited().send())
+        val info = if (answer.indicatesSuccess()) answer.toSuccessResponse().userInfo ?: return null else return null
+        val person = Person(id, metadata.issuer.value, info.subject.value, info.emailAddress, info.getClaim("email_verified") == true, info.preferredUsername)
+        return Told(person, if (provider.asksForGroups) groups(info.getClaim(provider.claimOfGroups)) else null)
     }
 
     /** PostgreSQL can't save all of the others. */
@@ -401,5 +510,12 @@ class Providers(
         val AT_PROVIDER: Duration = Duration.ofMinutes(10)
         val AT_APP: Duration = Duration.ofMinutes(2)
         const val TIMEOUT = 5000
+        const val LONGEST_TOKEN = 8000
+
+        /** Lets a token live longer than the browser's visit to the provider. The app's sign-in window forgets everything when it closes. */
+        const val OFFLINE = "offline_access"
+
+        /** The token is over, or the person was turned off (`invalid_grant`), or may not use this any more (`access_denied`). All else is trouble. */
+        val CLEAR_NO = setOf("invalid_grant", "access_denied")
     }
 }

@@ -51,8 +51,8 @@ class BackofficeSessions(db: Database, private val clock: Clock, private val set
     }
 
     /** Everywhere they are signed in to the backoffice. */
-    fun endAll(person: Person) {
-        jdbc.update("DELETE FROM backoffice_session WHERE issuer = ? AND subject = ?", person.issuer, person.subject)
+    fun endAll(issuer: String, subject: String) {
+        jdbc.update("DELETE FROM backoffice_session WHERE issuer = ? AND subject = ?", issuer, subject)
     }
 
     fun forgetExpired() {

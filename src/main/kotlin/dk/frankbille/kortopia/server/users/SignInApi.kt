@@ -32,6 +32,7 @@ data class SessionAnswer(val key: String, val expiresAt: Long, val user: Me)
 class SignInApi(
     private val users: Users,
     private val sessions: Sessions,
+    private val refreshes: Refreshes,
     private val passwords: Passwords,
     private val attempts: Attempts,
     private val providers: Providers,
@@ -61,15 +62,15 @@ class SignInApi(
     }
 
     @PostMapping("/renew")
-    fun renew(@AuthenticationPrincipal me: SignedIn): SessionAnswer {
-        val key = sessions.renew(me)
+    fun renew(@AuthenticationPrincipal me: SignedIn, request: HttpServletRequest): SessionAnswer {
+        val key = sessions.renew(me, request.key()!!)
         return SessionAnswer(key.key, key.expiresAt, users.me(me))
     }
 
     @PostMapping("/sign-out")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun signOut(@AuthenticationPrincipal me: SignedIn) {
-        sessions.end(me.userId, me.sessionId)
+    fun signOut(@AuthenticationPrincipal me: SignedIn, request: HttpServletRequest) {
+        refreshes.leaving(me, request.key()!!) { sessions.end(me.userId, me.sessionId) }
     }
 
     @GetMapping("/oidc/{provider}/start")
@@ -107,11 +108,17 @@ class SignInApi(
     fun finish(@RequestBody body: ProviderCodeSignIn, request: HttpServletRequest): SessionAnswer {
         checkDevice(body.device)
         attempts.begin(Attempts.provider(request.address()))
-        return begin(providers.userOf(providers.finish(body.code, body.verifier), users), body.device)
+        val person = providers.finish(body.code, body.verifier)
+        try {
+            return begin(providers.userOf(person, users), body.device, person)
+        } catch (refused: Exception) {
+            person.refresh?.let { refreshes.giveBack(person.provider, it) }
+            throw refused
+        }
     }
 
-    private fun begin(user: User, device: String): SessionAnswer {
-        val key = sessions.begin(user, device) ?: throw wrong()
+    private fun begin(user: User, device: String, person: Person? = null): SessionAnswer {
+        val key = sessions.begin(user, device, person) ?: throw wrong()
         return SessionAnswer(key.key, key.expiresAt, users.me(user))
     }
 

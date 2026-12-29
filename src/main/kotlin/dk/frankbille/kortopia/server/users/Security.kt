@@ -30,6 +30,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.filter.OncePerRequestFilter
 import tools.jackson.databind.ObjectMapper
 
+/** What the app or the sync shows to say who it is. */
+fun HttpServletRequest.key(): String? = getHeader("Authorization")?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substring(7)?.trim()
+
 /** Who may do what. All of it is here; what isn't mentioned is refused. */
 @Configuration(proxyBeanMethods = false)
 class Security {
@@ -81,7 +84,7 @@ class Security {
 
     @Bean
     @Order(2)
-    fun rules(http: HttpSecurity, settings: Settings, sessions: Sessions, keys: SyncKeys, json: ObjectMapper): SecurityFilterChain {
+    fun rules(http: HttpSecurity, settings: Settings, sessions: Sessions, refreshes: Refreshes, keys: SyncKeys, json: ObjectMapper): SecurityFilterChain {
         http {
             // The key is sent by the app itself and never by a browser on its own, so there is nothing to forge.
             csrf { disable() }
@@ -95,7 +98,7 @@ class Security {
                 referrerPolicy { }
                 cacheControl { disable() } // the answers say so themselves, see CacheRules
             }
-            addFilterBefore<AnonymousAuthenticationFilter>(KeyFilter(sessions, keys))
+            addFilterBefore<AnonymousAuthenticationFilter>(KeyFilter(sessions, refreshes, keys))
             exceptionHandling {
                 authenticationEntryPoint = { _, response, _ ->
                     response.setHeader("WWW-Authenticate", "Bearer")
@@ -135,12 +138,12 @@ class Security {
     }
 
     /** Not a bean: Spring Boot would also run it outside the rules above. */
-    private class KeyFilter(private val sessions: Sessions, private val keys: SyncKeys) : OncePerRequestFilter() {
+    private class KeyFilter(private val sessions: Sessions, private val refreshes: Refreshes, private val keys: SyncKeys) : OncePerRequestFilter() {
         override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
-            val key = request.getHeader("Authorization")?.takeIf { it.startsWith("Bearer ", ignoreCase = true) }?.substring(7)?.trim()
+            val key = request.key()
             when {
                 key == null || key.length > 100 -> null
-                key.startsWith(Keys.SESSION) -> sessions.find(key)?.let { it to if (it.administrator) arrayOf(USER, ADMINISTRATOR) else arrayOf(USER) }
+                key.startsWith(Keys.SESSION) -> sessions.find(key)?.also { refreshes.inUse(it, key) }?.let { it to if (it.administrator) arrayOf(USER, ADMINISTRATOR) else arrayOf(USER) }
                 key.startsWith(Keys.SYNC) && keys.isKnown(key) -> "sync" to arrayOf(SYNC)
                 else -> null
             }?.let { (who, may) ->
