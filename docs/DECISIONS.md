@@ -13,6 +13,7 @@ in the same pull request.
 | Images | A folder on a volume | Simple, and easy to back up. The code has one small place to change for S3 later |
 | Old prices | One row per card, version, source and day | About 1 GB a year, and 2 GB with all languages and two sources. Simple beats clever |
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
+| Price for a condition | A fixed share of the usual price for each step | Nobody gives prices by condition away, and this is close for most cards |
 | Exchange rates | The server fetches the European Central Bank's, once a day | Free and without a key, and a server has them without another program |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
 | Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
@@ -263,7 +264,7 @@ numbers are.
   It is one constant in `PortfolioDays.kt`, not a setting: another zone would make all days that are there already wrong.
 - **The days begin when a copy first had a price, and end with the newest delivery.** Before that there would only be zeros that look like a value. A day that is skipped is filled in when the next prices
   arrive, with the last prices from before, and `olderPrice` says so. The same goes for a single card that is missing one day.
-- **A copy is worth the usual price, else the lowest offer**, as in the app.
+- **A copy is worth its share of the usual price, else the lowest offer**, as in the app.
 - **Each source and currency has its own days.** Two sources aren't added together, not even in the same currency: nobody has said which of them to use for a card that both have.
 - **Only a price that went up or down counts as a change from prices.** A card that gets its first price, or no longer has one, counts with the cards that were added and removed. Otherwise the portfolio would seem to
   have become dearer by itself on the day a new set got its prices.
@@ -279,6 +280,64 @@ numbers are.
 
 Turned down: **working it out when the app asks** (slow for years of prices, and not there offline), **a row in the portfolio's own sync** (an old app would get something it didn't ask for), and
 **doing it inside the delivery** (one large portfolio would hold up the prices for everybody).
+
+## The price for a condition
+
+A copy is worth this much of the usual price, `market`: **mint and near mint 100%, excellent 90%, good 75%, light played 55%, played 40% and poor 30%.** A copy without a condition has the price as it is. Looked up on 29 December 2026,
+for frankbille/kortopia#26. The rule and how to change it is in [ARCHITECTURE.md](ARCHITECTURE.md#the-price-for-a-condition).
+
+**What the price we have stands for.** It is Cardmarket's trend, and it isn't the price of a near mint card.
+
+- Cardmarket says that the trend is a [linear regression of the last 28 days with sales](https://help.cardmarket.com/en/SellingShipmentsFAQ), and nothing about condition. It has one for each product, and its
+  [old API](https://apiv2.cardmarket.com/ws/documentation/API_2.0:PriceGuide) has a separate lowest price for "excellent or better", but no such trend.
+  Three who work with it ([1](https://tcg-pricetracker.com/en/blog/cardmarket-lowest-price), [2](https://cardtrademate.com/guides/price-magic-cards-cardmarket), [3](https://tcg-pricetracker.com/en/blog/card-condition-prices)) say that all conditions and languages are in it.
+  None says otherwise.
+- So it is the price of the card **as it is usually sold**, which depends on its age. We worked that out from sales on TCGplayer, below. Of sales of cards from 2021 and later 87% were near mint, and the average of all sales was the near mint price.
+  Of cards from before 2004 it was 30%, and the average of all sales was about what an excellent copy costs. A near mint one cost 1.3 to 1.9 times as much as that average, the most for the dearest.
+- The lowest offer covers all conditions too. In a small sample it is about a tenth of the trend for old cards, and a fifth to a half of it for new ones. It is what the cheapest copy costs, however worn, so no share is taken of it.
+
+**Shares that others use.** They are nearly all of the near mint price, and agree on the order and roughly on the size. Excellent is about the American Lightly Played, and good about Moderately Played; the two below are less certain.
+
+| Source | Excellent (LP) | Good (MP) | Light played (HP) | Played | Poor (damaged) |
+|---|---|---|---|---|---|
+| [PokéItem](https://www.pokeitem.fr/en/methode-prix): 9,034 lists of offers on Cardmarket, cards from €50 | 65 | 41 | | 22 | 17 |
+| [PokeScope](https://pokescope.app/condition-guide/): 445 cards from $1. Half are within the range | 70 (50–85) | 45 (35–65) | 30 (20–45) | | 25 (15–40) |
+| Guides: [1](https://scanpokemon.com/guides/pokemon-card-conditions), [2](https://eyevotcg.com/blog/pokemon-card-condition-guide/), [3](https://delightfultcg.com/blogs/articles/how-to-price-pokemon-cards-accurately), [4](https://rarecandy.com/blog/pokemon-card-condition-guide) | 50–90 | 30–70 | 20–50 | | 5–30 |
+| [TCGPriceTracker](https://tcg-pricetracker.com/en/blog/card-condition-prices): the cheapest offers on Cardmarket **against the trend**, cards from €1. Near mint is 82 there | 83 | 58 | 42 | 29 | 23 |
+
+Taking 70, 45 and 30% of the trend would be wrong: for an old card, what is worn is in the trend already, and would be taken off twice. Tried on the sales below, that was within 25% of the right price for 45 of 100, against 71 with ours.
+
+**How it was tested.** With [prices of 2.3 million sales by condition](https://github.com/cristobalmitchell/pokemon-tcg) on TCGplayer, from June to September 2024, which TCGdex collected and anyone can download. The average price of all sales
+of a card stands in for the trend, and each condition's average is compared with it: 9,210 cards from $1 with at least 20 sales, 3 of them near mint and 5 in the condition that is compared.
+
+| The step here, and there | Right share, new cards (2017 and later) | Right share, old cards | Ours | Within 25%, from $1 | Within 25%, from $5 |
+|---|---|---|---|---|---|
+| Near mint | 102% | 126% | 100% | 95 and 56 of 100 | 99 and 30 |
+| Excellent, LP | 91% | 95% | 90% | 67 and 76 | 97 and 82 |
+| Good, MP | 88% | 81% | 75% | 59 and 73 | 90 and 89 |
+| Light played, HP | 73% | 64% | 55% | 42 and 59 | 52 and 78 |
+| Played, damaged | 63% | 52% | 40% | 28 and 48 | 43 and 70 |
+
+The first number is for new cards and the second for old. The right share is the median.
+
+- **Worn cards from $5: 84 of 100 are within 25%**, and 57 with the price as it was. Half are within 11%, against 20%. From $1 it is 67 against 53.
+- **A near mint copy of an old card is worth more than we say**: a fifth more to nearly twice as much, the most for dear ones. This is where it is furthest off, and it is as far off as before.
+- **Cheap cards lose less than we say.** Under $5 there is little difference between the steps, as the postage counts more. Rounding up helps the cheapest, and it is a matter of cents: 23 at the median between $1 and $5.
+- Of 100 single prices, 8 are off by more than half. The worst 5 in 100 for each step are up to 68% too low, or up to 133% too high. Some of that is chance, with few sales of a card.
+- The two lowest steps are lower than those sales say, because the European sources are, and Cardmarket's scale is stricter. There is least to go by for them, above all for poor.
+- **Not tested**: European sales by condition. Nobody gives them away. The two that have measured Cardmarket only looked at offers.
+
+**Why like this**
+
+- **Near mint is the price as it is, also for old cards.** So nothing changes when somebody sets near mint, a condition never makes a card worth more than the price that is shown, and it can only be too low for a card in a fine state. The other way,
+  where a card becomes worth half as much again when it is called near mint, would be nearer for old cards. But then a portfolio grows by being ticked off, and most people think better of their own cards than a buyer does.
+- **Mint is the same as near mint.** Sellers on Cardmarket ask 40% more than the trend for it (the median, from TCGPriceTracker), but we found no sales that show what is paid, and few can tell the two apart.
+- **One set of shares for all cards.** Another for near mint on cards from before 2017 brings those within 25% from 71 to 74 of 100, and the best there can be with both age and price is 77. Both the server and the app would have to know how old each card is.
+- **Rounded up**, so that a card with a price is never worth nothing. It is one rule, without a lowest price beside it, and it can be done with whole numbers that are the same in every language.
+- **The shares come with `/portfolio/sync`.** The app asks for it each time, it is where the conditions come from, and both can be saved together. It costs 120 bytes and no request.
+
+Turned down: **an address of its own** for the shares (one more request each time, for something that hardly ever changes), **the shares in the app** (a change would need a new version of it, and older ones would disagree with the server),
+**a worked out price in each answer about prices** (the prices are the same for everybody, and the app has to do it offline anyway), and **the lowest offer as a floor** (it would help for new cards, but it is often one odd offer).
 
 ## Bulk updates
 

@@ -409,3 +409,4 @@ migrations, with Flyway's checksum of each
   V7__totals_of_each_day.sql -1079728800 done
   V8__users_keys_and_deliveries.sql -1128574524 done
   V9__condition_scale.sql 1435341231 done
+  V10__price_for_a_condition.sql 909902354 done

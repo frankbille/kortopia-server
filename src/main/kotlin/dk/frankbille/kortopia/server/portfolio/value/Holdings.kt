@@ -6,7 +6,7 @@ import dk.frankbille.kortopia.server.portfolio.copy.PastCopy
 /** The holdings of one user, by card and version. */
 class Holdings {
 
-    private val holdings = HashMap<CardVersion, HashMap<String, Holding>>()
+    private val holdings = HashMap<CardVersion, HashMap<Int, Holding>>()
 
     /** @param past what the copy was before each change, the oldest first */
     fun addCopy(
@@ -35,11 +35,11 @@ class Holdings {
         if (from >= until) {
             return
         }
-        val grade = findGrade(condition)
+        val share = findShare(condition)
         val holding =
             holdings
                 .getOrPut(cardVersion) { HashMap() }
-                .getOrPut(grade) { Holding(grade) }
+                .getOrPut(share) { Holding(share) }
         holding.add(1, from)
         if (until != Long.MAX_VALUE) {
             holding.add(-1, until)

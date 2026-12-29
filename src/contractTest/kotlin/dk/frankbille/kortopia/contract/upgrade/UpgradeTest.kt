@@ -41,6 +41,10 @@ class UpgradeTest {
     private lateinit var world: WorldBefore
     private lateinit var rowsBefore: Map<String, List<Map<String, Any?>>>
     private lateinit var picturesBefore: Map<String, String>
+    private lateinit var daysOfTheUpdate: JsonNode
+
+    /** Of a phone that has got [daysOfTheUpdate]. */
+    private lateinit var valueCursor: String
 
     @BeforeAll
     fun update() {
@@ -51,6 +55,9 @@ class UpgradeTest {
         leaveWork()
         server.startAgain(ServerProgram.underTest)
         waitUntilTheWorkIsDone()
+        val values = world.anna.get("/portfolio/values?cursor=${world.valueCursor}").expect(200)
+        daysOfTheUpdate = values.json.get("days")
+        valueCursor = values.text("cursor")
     }
 
     @AfterAll
@@ -65,7 +72,7 @@ class UpgradeTest {
 
         /**
          * It also worked everything out again that is made from the rest, so it comes to the same as the old version
-         * did.
+         * did. What the days are worth is the exception, below.
          */
         @Test
         fun `starting changes nothing in the database`() {
@@ -73,6 +80,27 @@ class UpgradeTest {
             for ((table, rows) in rowsBefore) {
                 assertThat(rowsAfterTheStart[table]).describedAs(table).isEqualTo(rows)
             }
+        }
+
+        /**
+         * Copy 101 was played from 11 June, and has been worth 40% of the price since a later version. In euro it was
+         * 150, 150 and 145, and is 60, 60 and 58. In dollars it was 175 and 9000, and is 70 and 3600. The day before
+         * is as it was, so it doesn't come.
+         */
+        @Test
+        fun `a phone gets the days that have a worn copy, and no others`() {
+            val days = daysOfTheUpdate.values().map { day ->
+                listOf("day", "source", "value", "copies", "unpriced", "olderPrice", "fromPrices", "fromCards")
+                    .joinToString(" ") { day.get(it)?.asString() ?: "-" }
+            }
+
+            assertThat(days).containsExactly(
+                "2024-06-11 cardmarket 985 9 0 0 100 -60", // was 1075, of which 125 and 5
+                "2024-06-11 tcgplayer 770 9 4 0 - -", // was 875
+                "2024-06-12 cardmarket 835 9 1 8 0 -150", // was 925
+                "2024-06-12 tcgplayer 30600 9 5 0 30005 -175", // was 36000, of which 35300 from prices
+                "2024-06-13 cardmarket 653 9 1 0 -17 -165", // was 740, of which -20 from prices
+            )
         }
 
         @Test
@@ -294,7 +322,7 @@ class UpgradeTest {
             world.deliverer.deliver(MossHollow.pricesAddress("2024-06-14"), prices).expect(200)
             server.waitUntilWorkedOut()
             val changes = world.anna.get("/changes/prices?cursor=${world.priceCursor}").expect(200).json
-            val values = world.anna.get("/portfolio/values?cursor=${world.valueCursor}").expect(200).json
+            val values = world.anna.get("/portfolio/values?cursor=$valueCursor").expect(200).json
 
             assertThat(both(changes.get("prices"), "card", "version"))
                 .containsExactlyInAnyOrder("en/moss1-001 normal", "en/moss1-002 reverse")
@@ -369,11 +397,15 @@ class UpgradeTest {
         rowsAfterTheStart = rowsToCompare()
     }
 
-    /** Without the notes about when and how often something was worked out, and without what [leaveWork] changes. */
+    /**
+     * Without the notes about when and how often something was worked out, without what [leaveWork] changes, and without
+     * what a day is worth, which has a test of its own.
+     */
     private fun rowsToCompare(): Map<String, List<Map<String, Any?>>> =
         StoredRows(server.database).byTable().mapValues { (table, rows) ->
             when (table) {
-                "portfolio_value_work" -> rows.map { it - "marks" }
+                "portfolio_value" -> rows.map { it - setOf("value", "from_prices", "from_cards", "rev") }
+                "portfolio_value_work" -> rows.map { it - setOf("marks", "rev") }
                 "price_day_work" -> rows.map { it - setOf("marks", "done_at") }
                 "oidc_attempt" -> rows.map { it - "expires_at" }
                 else -> rows
@@ -397,10 +429,11 @@ class UpgradeTest {
             anna.get("/changes/cards?cursor=${world.cardCursor}") to """{"cursor":"${world.cardCursor}",$cards""",
             anna.get("/changes/cards?language=en&cursor=${world.englishCardCursor}") to
                 """{"cursor":"${world.englishCardCursor}",$cards""",
-            anna.get("/portfolio/values?cursor=${world.valueCursor}") to
-                """{"cursor":"${world.valueCursor}","more":false,"days":[]}""",
+            anna.get("/portfolio/values?cursor=$valueCursor") to
+                """{"cursor":"$valueCursor","more":false,"days":[]}""",
             anna.post("/portfolio/sync", WorldBefore.NO_CHANGES + ("cursor" to world.portfolioCursor)) to
-                """{"cursor":"${world.portfolioCursor}","more":false,"refused":[],"copies":[],"removed":[]}""",
+                """{"cursor":"${world.portfolioCursor}","more":false,"refused":[],"copies":[],"removed":[],""" +
+                WorldBefore.CONDITION_SHARES + "}",
         )
         for ((answer, expected) in answers) {
             assertThat(answer.text).describedAs(answer.request).isEqualTo(expected)

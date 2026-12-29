@@ -502,6 +502,7 @@ paths:
         - A change to a copy only touches the fields it has. If two devices change the same field, the last one to arrive wins.
         - A removed copy stays removed until a `restore`.
         - The answer also has the changes that were just sent, as the server saved them.
+        - Every answer has `conditionShares`, also when nothing else is new: what the price of a copy does with its condition.
 
         `410 cursor_expired`: the server has been put back to an earlier time. Nothing was saved. Begin again without a cursor, and then send every copy on the phone that didn't
         come, as `add` with the ids they have and new ids for the changes. Nothing is lost, and nothing is doubled.
@@ -1141,6 +1142,25 @@ components:
           items: { $ref: "#/components/schemas/RefusedChange" }
         copies: { type: array, items: { $ref: "#/components/schemas/Copy" } }
         removed: { type: array, items: { $ref: "#/components/schemas/Uuid" }, description: "Copies that are gone" }
+        conditionShares: { $ref: "#/components/schemas/ConditionShares" }
+    ConditionShares:
+      type: object
+      description: |
+        How much of `market` a copy in each condition is worth, in whole percent. All steps of `Condition` are here, but not the empty one. The value of each day follows the
+        same shares, so an app that works out a price itself has to do exactly this:
+
+        1. **The copy has a condition with a share, and the price has `market`**: `market` × share / 100, **rounded up** to a whole hundredth. With whole numbers that is
+           `(market * share + 99) / 100`, where the division drops what is left over. Round each copy by itself, and add up afterwards.
+        2. **Anything else is the price as it is**, `market` or else `low`: a condition that isn't set, one that has no share here, and a price with only `low`. That one is
+           already what the cheapest copy costs, whatever its condition.
+
+        So with `good` at 75, a copy with a `market` of 1250 is worth 938 (937.5 rounded up), two of them 1876, and one with a `market` of 1 is worth 1. With only a `low` of 40 it is worth 40.
+
+        **Save them with the cursor, in place of those from before.** They can become others at any time, with nothing else new in the answer, and then all copies follow the new ones at once. The days
+        that became others come from `/portfolio/values` a little later. An app that has none yet uses the price as it is. The same goes when an answer doesn't have the field:
+        then the server is older than this, and the app forgets the ones it had.
+      additionalProperties: { type: integer, minimum: 0, maximum: 1000 }
+      examples: [{ mint: 100, near-mint: 100, excellent: 90, good: 75, light-played: 55, played: 40, poor: 30 }]
     RefusedChange:
       type: object
       required: [id, code, detail]
@@ -1168,7 +1188,7 @@ components:
       type: object
       description: |
         The portfolio as it was when the day ended, with the prices of that day. Each source and currency has its own days, and they are never added together. A copy is worth
-        `market`, or else `low`.
+        its share of `market` for the condition it had on that day, or else `low`: see `ConditionShares`.
       required: [day, source, currency, value, copies, unpriced, olderPrice]
       properties:
         day: { $ref: "#/components/schemas/Day", description: "From midnight to midnight in Central Europe, as the days of the prices" }

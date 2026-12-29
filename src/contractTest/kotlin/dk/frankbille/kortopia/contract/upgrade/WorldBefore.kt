@@ -86,18 +86,20 @@ class WorldBefore(
     val valueCursor: String = anna.get("/portfolio/values").text("cursor")
     val portfolioCursor: String = anna.post("/portfolio/sync", NO_CHANGES).text("cursor")
 
-    /** What is asked for before the update and after it. */
+    /**
+     * What is asked for before the update and after it. The value of the days isn't here: a worn copy has been worth less
+     * since a later version, and [UpgradeTest] says what they become.
+     */
     val remembered: List<RememberedAnswer> =
         ANNA_READS.map { RememberedAnswer(anna, it) } +
             restOf("/changes/cards", 2) +
             restOf("/changes/cards", 100) +
             restOf("/changes/cards?language=en&language=ja", 30) +
             restOf("/changes/prices", 1) +
-            restOf("/portfolio/values", 2) +
             restOfPortfolio() +
             pictureAddresses().map { RememberedAnswer(anna, it) } +
             ManyCards.cards.indices.step(20).map { RememberedAnswer(anna, "/cards/en/many1-%03d".format(it)) } +
-            RememberedAnswer(anna, "/portfolio/sync", NO_CHANGES) +
+            RememberedAnswer(anna, "/portfolio/sync", NO_CHANGES, CONDITION_SHARES) +
             RememberedAnswer(anna, "/prices/lookup", mapOf("ids" to listOf("en/moss1-001"))) +
             listOf("/ingest/sets", "/ingest/cards", "/ingest/images").map { RememberedAnswer(deliverer, it) } +
             listOf("/admin/users", "/admin/sync-keys").map { RememberedAnswer(keeper, it) }
@@ -139,7 +141,8 @@ class WorldBefore(
 
     private fun restOfPortfolio(): RememberedAnswer {
         val first = anna.post("/portfolio/sync", NO_CHANGES + ("limit" to 2)).expect(200)
-        return RememberedAnswer(anna, "/portfolio/sync", NO_CHANGES + ("cursor" to first.text("cursor")))
+        val rest = NO_CHANGES + ("cursor" to first.text("cursor"))
+        return RememberedAnswer(anna, "/portfolio/sync", rest, CONDITION_SHARES)
     }
 
     private fun pictureAddresses(): List<String> =
@@ -152,6 +155,10 @@ class WorldBefore(
     companion object {
 
         val NO_CHANGES = mapOf<String, Any>("changes" to emptyList<Any>())
+
+        /** What a later version put last in the answer of a sync. */
+        const val CONDITION_SHARES = """"conditionShares":{"mint":100,"near-mint":100,"excellent":90,"good":75,""" +
+            """"light-played":55,"played":40,"poor":30}"""
 
         val GONE_SET = mapOf("id" to "en/gone1", "name" to "Gone Glade")
         val GONE_CARD = mapOf("id" to "en/gone1-001", "set" to "en/gone1", "name" to "Lost Leaf", "number" to "1")
@@ -176,7 +183,6 @@ class WorldBefore(
             "/cards/en/moss1-001/prices/history?from=2024-01-01",
             "/rates",
             "/rates/history",
-            "/portfolio/values",
         )
     }
 }
