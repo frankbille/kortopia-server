@@ -1,0 +1,60 @@
+package dk.frankbille.kortopia.server.catalog
+
+import dk.frankbille.kortopia.server.Client
+import dk.frankbille.kortopia.server.Server
+import dk.frankbille.kortopia.server.db.Feeds
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+class CardIndexTest {
+    private val server = Server.shared
+    private val index get() = server.bean<CardIndex>()
+    private lateinit var sync: Client
+
+    @BeforeEach
+    fun setUp() {
+        server.reset()
+        sync = server.sync()
+        sync.sets(set("en/moss1"))
+    }
+
+    private fun rows() = server.db.jdbc.query("SELECT card_id, names, keys, number FROM card_index ORDER BY card_id") { rs, _ -> (1..4).map { rs.getString(it) } }
+
+    @Test
+    fun `rows that are gone or wrong are made again, without telling the phones`() {
+        sync.cards(card("en/moss1-001"), card("en/moss1-002"), card("en/moss1-003"))
+        val right = rows()
+        assertThat(right).hasSize(3)
+        val phone = server.signedIn("reader")
+        val cursor = phone.get("/changes/cards")["cursor"].asString()
+        val head = server.bean<Feeds>().head("cards")
+
+        server.db.jdbc.update("DELETE FROM card_index WHERE card_id = ?", "en/moss1-001")
+        server.db.jdbc.update("UPDATE card_index SET names = 'wrong' WHERE card_id = ?", "en/moss1-002")
+        server.db.jdbc.update("UPDATE card_index SET number = NULL WHERE card_id = ?", "en/moss1-003")
+
+        assertThat(index.check()).isEqualTo(3)
+        assertThat(rows()).isEqualTo(right)
+        assertThat(index.check()).isZero()
+        assertThat(server.bean<Feeds>().head("cards")).isEqualTo(head)
+        val changes = phone.get("/changes/cards?cursor=$cursor")
+        for (field in listOf("sets", "cards", "removedSets", "removedCards")) assertThat(changes[field].size()).isZero()
+    }
+
+    @Test
+    fun `a delivery with nothing new writes nothing`() {
+        sync.cards(card("en/moss1-001"))
+        server.db.jdbc.update("UPDATE card_index SET names = 'left alone'")
+        assertThat(sync.cards(card("en/moss1-001")).counts()).containsExactly(0, 0, 1, 0)
+        assertThat(rows().single()[1]).isEqualTo("left alone")
+        assertThat(index.check()).isEqualTo(1)
+    }
+
+    @Test
+    fun `names with control characters can be delivered`() {
+        sync.cards(card("en/moss1-001", more = arrayOf("name" to "Peb\u0000blit", "number" to "0\u00001", "names" to mapOf("fr" to "Cail\u0001lou"))))
+        assertThat(rows().single()[1]).contains("peb blit", "cail lou")
+        assertThat(index.check()).isZero()
+    }
+}

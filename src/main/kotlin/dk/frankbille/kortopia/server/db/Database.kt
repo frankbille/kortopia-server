@@ -72,9 +72,12 @@ class Database(val jdbc: JdbcTemplate, manager: JdbcTransactionManager, private 
     /** For whole numbers. */
     val amongNumbers = if (isSqlite) among else "= ANY (ARRAY(SELECT jsonb_array_elements_text(?::jsonb)::integer))"
 
-    /** The whole number in [field] of the JSON in [column], or nothing. For a few rows: it is read each time. */
-    fun number(column: String, field: String) =
-        if (isSqlite) "CAST($column ->> '$field' AS INTEGER)" else "CAST(CAST($column AS jsonb) ->> '$field' AS INTEGER)"
+    /** Rows with an `id` and a `number`, which are given as one parameter: see [pairs]. */
+    val paired =
+        if (isSqlite) "SELECT json_extract(value, '$[0]') AS id, json_extract(value, '$[1]') AS number FROM json_each(?)"
+        else "SELECT value ->> 0 AS id, CAST(value ->> 1 AS INTEGER) AS number FROM jsonb_array_elements(CAST(? AS jsonb))"
+
+    fun pairs(numbers: Map<String, Long>) = list(numbers.map { listOf(it.key, it.value) })
 
     fun list(values: Collection<Any>): String = json.writeValueAsString(values)
 }

@@ -15,7 +15,7 @@ private val ACCENTS = Regex("[\\u0300-\\u036f]")
 private val BLANKS = Regex("[\\s\\p{Z}\\p{Cc}]+")
 private val ZEROS = Regex("(?<![0-9])0+(?=[0-9])")
 
-/** Text as it is compared: `Flabébé` is `flabebe`, and wide or narrow characters are the ordinary ones. A Japanese か and が stay two. */
+/** Text as it is compared: `Pébblit` is `pebblit`, and wide or narrow characters are the ordinary ones. A Japanese か and が stay two. */
 fun plain(text: String): String {
     val bare = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(ACCENTS, "")
     return Normalizer.normalize(bare, Normalizer.Form.NFKC).lowercase(Locale.ROOT).replace(BLANKS, " ").trim()
@@ -52,7 +52,7 @@ class Wanted(typed: String) {
 
 /**
  * `card_index` has what is inside a card's JSON and the database has to look for or count. Both databases can read JSON, but not in the same way, and neither
- * finds `Flabébé` for `flabebe`.
+ * finds `Pébblit` for `pebblit`.
  *
  * It can't stay wrong: it is written in the same transaction as the card, and all of it is compared with the cards each time the server starts. So it is also right
  * after an older version has been running, after a restore, and when [index] is changed. Nothing the app gets comes from here.

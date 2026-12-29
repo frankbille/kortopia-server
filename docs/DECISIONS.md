@@ -323,6 +323,25 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
 - **The cookie is `Lax`, not `Strict`.** With `Strict` the browser wouldn't send it on the way back from the provider. A program on another address of the same domain counts as the same site in either case, so every form also has a token.
 - **Pages from the server with Thymeleaf.** It comes with Spring Boot, needs no build step, and its forms get that token by themselves. No JavaScript, so the browser is told to run none.
 
+### Pages about cards
+
+- **Everything is counted when a page is opened.** With 47,000 cards that is fast enough, see [MEASUREMENTS.md](MEASUREMENTS.md#the-backoffice), and it can't be wrong. Stored totals would have to follow every delivery of sets, cards, pictures and
+  prices, and somebody would have to find out when they no longer agree.
+- **Only what is inside a card's JSON is prepared**, in `card_index`. PostgreSQL and SQLite read JSON in different ways, it takes too long for all cards, and neither finds `Pébblit` when somebody types `pebblit`. It is written in the same transaction as the
+  card. It is also compared with all cards at each start, in the background, so it corrects itself after a restore, or after an older version has been running. Turned down: **a column in `card`** (every row would be written again), **filling it in the
+  migration** (the server would be away longer, and it would only be right that one time), and **a search engine**.
+- **"Of the printed" counts numbers, not cards.** A set of 102 can have 120 cards and still lack number 17. So it is how many of the numbers from 1 to 102 there is a card for. It can't be more than 100%, and the page of the set says which ones are missing. Where the size
+  isn't known, or the numbers aren't plain ones (`TG01`), there is no share. Shares are rounded down, so 100% means all.
+- **A card has a price** when any version has an amount, from any source, and that source has mentioned it within the last 7 days it delivered for. The app goes on showing an older price, but here the point is to see that it stopped. A day that came only in part
+  does no harm.
+- **Known and new are told apart by what the server has, not by rules about languages or sources.** A missing picture or price **stands out** when other cards in the same set have one, or when that card had a price before. Sets where no card has one are
+  listed as sets, with the newest first. A language where no card has one is only mentioned. So a Chinese card without a price doesn't hide an English one, and the day Chinese prices arrive, those that are still missing stand out by themselves.
+  The lists have what changed last on top, as the server doesn't know when a card first came.
+- **What this can't see**: a new set that gets no prices at all is among the whole sets, not among what stands out. And where a set has always had only half of its pictures, all the others stand out.
+- **CSV with commas, in UTF-8 with a byte order mark.** Without the mark, Excel shows Japanese and Chinese as nonsense. An Excel that is set to a language with decimal commas may want the file imported (**Data > From Text/CSV**) rather than opened. Semicolons would
+  have the same problem the other way around. Text that begins with `=`, `+`, `-` or `@` gets a `'` in front, as [OWASP suggests](https://owasp.org/www-community/attacks/CSV_Injection).
+- **Sets come up in the search too**, by name, code and id.
+
 Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [sign-in for native apps](https://www.rfc-editor.org/rfc/rfc8252),
 [OAuth security](https://www.rfc-editor.org/rfc/rfc9700), [lost answers when renewing](https://supabase.com/docs/guides/auth/sessions),
 [Pocket ID on scopes and claims](https://pocket-id.org/docs/guides/scopes-and-claims), [`__Host-` cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#cookie_prefixes).
@@ -331,6 +350,7 @@ Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Passw
 
 `KORTOPIA_PUBLIC_CATALOG` is `false` by default: you must be signed in. The pictures belong to The Pokémon Company, and the data and the prices to those who collected
 them. Showing them to the family is one thing, handing them out to everybody on the internet is another. Portfolios are private whatever the setting is.
+In the backoffice, cards and pictures are only for its administrators, also when the setting is `true`.
 
 ## Deployment
 

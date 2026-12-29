@@ -73,7 +73,7 @@ enum class Only(val key: String?) { ALL(null), NO_PICTURE("no-picture"), NO_PRIC
 class Condition(val sql: String, vararg val arguments: Any)
 
 /**
- * What the pages about cards ask the database. It only reads, without a transaction, and never goes through `price_point`: whether a card has a price is in
+ * What the pages about cards ask the database. It only reads, without a transaction, and never goes through all of `price_point`: whether a card has a price is in
  * `price_series`, which has the latest of each. Counting is done each time, so it can't be wrong; what that costs is in docs/MEASUREMENTS.md.
  */
 @Component
@@ -88,13 +88,13 @@ class Catalog(private val db: Database, private val json: ObjectMapper, private 
     /** All sets that aren't removed, or those of one language, with what there is of their cards. */
     fun sets(language: String? = null): List<SetCounts> {
         val sets = if (language == null) setsWhere("removed = FALSE") else setsWhere("removed = FALSE AND language = ?", language)
-        val counts = if (language == null) counts(EVERYTHING, EVERYTHING) else counts(Condition("c.language = ?", language), Condition("s.language = ?", language))
+        val counts = if (language == null) counts(sets, EVERYTHING, EVERYTHING) else counts(sets, Condition("c.language = ?", language), Condition("s.language = ?", language))
         return sets.map { SetCounts(it, counts[it.id] ?: empty(it)) }
     }
 
     /** Also one that is removed. */
     fun set(id: String): SetCounts? = setsWhere("id = ?", id).firstOrNull()?.let {
-        SetCounts(it, counts(Condition("c.set_id = ?", id), Condition("s.card_id IN (SELECT id FROM card WHERE set_id = ?)", id))[id] ?: empty(it))
+        SetCounts(it, counts(listOf(it), Condition("c.set_id = ?", id), Condition("s.card_id IN (SELECT id FROM card WHERE set_id = ?)", id))[id] ?: empty(it))
     }
 
     private fun empty(set: SetInfo) = Counts(sets = 1, printed = set.official ?: 0)
@@ -110,28 +110,39 @@ class Catalog(private val db: Database, private val json: ObjectMapper, private 
         }, *arguments)
 
     /**
-     * By set, for those that have cards. A set has more cards than its printed size when some have a higher number, and can still lack one below it. So it is the
+     * By set, for those of [sets] that have cards. A set has more cards than its printed size when some have a higher number, and can still lack one below it. So it is the
      * numbers from 1 to the printed size that are looked for, each counted once. Where no card's number is a plain one, nothing can be compared.
+     *
+     * The printed sizes are given to the database, as it would have to read the JSON of a set for each card, and PostgreSQL refuses some of what may be in it.
      */
-    private fun counts(cards: Condition, prices: Condition): Map<String, Counts> = jdbc.query(
-        """SELECT c.set_id, COUNT(*), SUM(CASE WHEN $NO_PICTURE THEN 0 ELSE 1 END), COALESCE(SUM(p.has), 0), COUNT(p.has),
-                  COUNT(DISTINCT CASE WHEN i.number >= 1 AND i.number <= t.official THEN i.number END), COUNT(i.number), MAX(t.official)
-           FROM card c JOIN (SELECT id, ${db.number("body", "official")} AS official FROM card_set) t ON t.id = c.set_id
-           LEFT JOIN card_index i ON i.card_id = c.id LEFT JOIN ${priced(prices)} p ON p.card_id = c.id
-           WHERE c.removed = FALSE AND ${cards.sql} GROUP BY c.set_id""",
-        { rs, _ ->
-            val comparable = rs.getLong(7) > 0
-            rs.getString(1) to Counts(
-                1, rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5) - rs.getLong(4),
-                printed = if (comparable) rs.getLong(8) else 0, found = if (comparable) rs.getLong(6) else 0,
-            )
-        },
-        *prices.arguments, *cards.arguments,
-    ).toMap()
+    private fun counts(sets: List<SetInfo>, cards: Condition, prices: Condition): Map<String, Counts> {
+        val sizes = sets.associate { it.id to (it.official ?: 0) }
+        return jdbc.query(
+            """WITH t AS MATERIALIZED (${db.paired})
+               SELECT c.set_id, COUNT(*), SUM(CASE WHEN $NO_PICTURE THEN 0 ELSE 1 END), COALESCE(SUM(p.has), 0), COUNT(p.has),
+                      COUNT(DISTINCT CASE WHEN i.number >= 1 AND i.number <= t.number THEN i.number END), COUNT(i.number)
+               FROM card c JOIN t ON t.id = c.set_id
+               LEFT JOIN card_index i ON i.card_id = c.id LEFT JOIN ${priced(prices)} p ON p.card_id = c.id
+               WHERE c.removed = FALSE AND ${cards.sql} GROUP BY c.set_id""",
+            { rs, _ ->
+                val comparable = rs.getLong(7) > 0
+                rs.getString(1) to Counts(
+                    1, rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5) - rs.getLong(4),
+                    printed = if (comparable) sizes.getValue(rs.getString(1)) else 0, found = if (comparable) rs.getLong(6) else 0,
+                )
+            },
+            db.pairs(sizes), *prices.arguments, *cards.arguments,
+        ).toMap()
+    }
 
-    /** Each card that has or had a price, with 1 in `has` if it has one now, and else 0. */
+    /**
+     * Each card a source has said something about, with 1 in `has` if it has a price now, 0 if it had one before, and nothing if it never did.
+     * Only for a price that is empty now does this look in the history, from its first day until there is an amount: normally that is the first row. It is written so
+     * that PostgreSQL can't choose to read all of the history instead, as it may with EXISTS.
+     */
     private fun priced(prices: Condition) =
-        """(SELECT s.card_id, MAX(CASE WHEN (s.market IS NOT NULL OR s.low IS NOT NULL) AND s.day > n.day - ${PriceNow.STOPPED} THEN 1 ELSE 0 END) AS has
+        """(SELECT s.card_id, MAX(CASE WHEN s.market IS NOT NULL OR s.low IS NOT NULL THEN CASE WHEN s.day > n.day - ${PriceNow.STOPPED} THEN 1 ELSE 0 END
+                   WHEN (SELECT h.day FROM price_point h WHERE h.series_id = s.id AND (h.market IS NOT NULL OR h.low IS NOT NULL) ORDER BY h.day LIMIT 1) IS NOT NULL THEN 0 END) AS has
             FROM price_series s JOIN price_source n ON n.source = s.source AND n.currency = s.currency WHERE ${prices.sql} GROUP BY s.card_id)"""
 
     /** The numbers from 1 to the printed size that no card has, such as `5` and `40–52`. */

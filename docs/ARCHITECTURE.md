@@ -69,6 +69,13 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **`price_point` is never gone through.** Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
 - `last_delivery` says when each kind was last saved, also when nothing in it was new. `Deliveries` writes it.
 - What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
+- **What the pages about cards ask the database is in `Catalog`**, and nothing it counts is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
+  [DECISIONS.md](DECISIONS.md#pages-about-cards).
+- **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndex` writes it with the card, and compares all of it with the cards each time the server starts.
+  To change what is in it, change `CardIndex.index`: the next start does the rest, without a migration. Nothing the app gets comes from it.
+- Addresses are made in `To`, because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
+- **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `Security.kt` for all of `/backoffice` is what guards them.
+- A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
 
 ## Exchange rates
 

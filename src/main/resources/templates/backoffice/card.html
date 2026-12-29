@@ -29,7 +29,7 @@
                 <td class="number" th:text="${price.market == null ? '–' : format.amount(price.market, price.currency)}">1.20 EUR</td>
                 <td class="number" th:text="${price.low == null ? '–' : format.amount(price.low, price.currency)}">0.50 EUR</td>
                 <td class="number"><span th:text="${format.day(price.day)}">14 June 2030</span>
-                  <strong class="gone" th:if="${price.text == null}">No longer has a price</strong>
+                  <strong class="gone" th:if="${price.text == null}">The source has no price now</strong>
                   <strong class="gone" th:if="${price.text != null and price.stopped}">No newer price has come</strong></td>
               </tr>
             </th:block>
