@@ -157,7 +157,7 @@ class UpgradeTest {
         )
         server.use {
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys).containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
             assertThat(server.db.jdbc.queryForList("SELECT confirmed_at FROM identity", Long::class.java)).containsExactly(now)
@@ -198,7 +198,7 @@ class UpgradeTest {
             val until = System.nanoTime() + 20_000_000_000
             while (!index.isReady) check(System.nanoTime() < until) { "The index wasn't made" }.also { Thread.sleep(10) }
             server.settled()
-            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6")
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
             assertThat(everything(server.db.jdbc)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
@@ -209,6 +209,47 @@ class UpgradeTest {
             // Each number is once in a set. 0 isn't one of the printed numbers, and a removed card doesn't count.
             assertThat(catalog.sets("ja").map { it.counts.printed }).containsOnly(2000)
             assertThat(catalog.sets("ja").sumOf { it.counts.found }).isEqualTo((1..4500).filter { it != 9 && it / 3 >= 1 }.size.toLong())
+        }
+    }
+
+    @Test
+    fun `a database from the version before gets the totals of all its days, and the phones hear nothing of it`() {
+        lateinit var before: Map<String, List<String>>
+        val server = Server(
+            prepare = { database ->
+                fillVersionTwo(database)
+                Flyway.configure().dataSource(database).target("6").load().migrate()
+                val jdbc = JdbcTemplate(database)
+                assertThat(migrations(jdbc)).containsExactly("1", "2", "4", "5", "6")
+                before = everything(jdbc)
+            },
+        )
+        server.use {
+            // The server looks for the days by itself after the start, and only then is there something to wait for.
+            val until = System.nanoTime() + 10_000_000_000
+            while (server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_day_work", Long::class.java) == 0L) {
+                check(System.nanoTime() < until) { "The days weren't found" }
+                Thread.sleep(10)
+            }
+            server.settled()
+            assertThat(migrations(server.db.jdbc)).containsExactly("1", "2", "4", "5", "6", "7")
+            assertThat(everything(server.db.jdbc)).isEqualTo(before)
+
+            val totals = server.db.jdbc.query(
+                """SELECT day, prices, value, day_before, compared, rose, fell, from_prices FROM price_day
+                   WHERE source = 'cardmarket' AND currency = 'EUR' AND language = 'en' ORDER BY day""",
+            ) { rs, _ ->
+                val dayBefore = rs.getLong(4).takeUnless { rs.wasNull() }
+                tuple(rs.getLong(1) - newest, rs.getLong(2), rs.getLong(3), dayBefore?.minus(newest), rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getLong(8))
+            }
+            assertThat(totals).containsExactly(
+                tuple(-4L, 3L, 1300L, null, 0L, 0L, 0L, 0L),
+                tuple(-3L, 3L, 1420L, -4L, 3L, 3L, 0L, 120L),
+                tuple(-1L, 3L, 1260L, -3L, 3L, 2L, 1L, -160L),
+                tuple(0L, 3L, 1580L, -1L, 3L, 3L, 0L, 320L),
+            )
+            assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_day", Long::class.java)).isEqualTo(4)
+            assertThat(server.db.jdbc.queryForObject("SELECT COUNT(*) FROM price_jump", Long::class.java)).isZero()
         }
     }
 

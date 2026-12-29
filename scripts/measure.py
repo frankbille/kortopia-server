@@ -7,6 +7,9 @@ With more than 365 days, only the cards of the portfolio have prices further bac
 (kortopia-measure-<database>...), and removes them with their data afterwards. Nothing in the data is real. Don't run two at once for
 numbers to keep: they disturb each other.
 
+The year isn't quite whole: two days are missing, one came only in part, and a few prices are 12 times as high for one day. A server that
+works out totals of prices for each day is measured with its pages about them; from a version before, that is left out.
+
 After the API has been measured, about 22,000 cards in Japanese and Traditional Chinese come in, some prices and cards go away, and pictures are
 put straight into the database (only their names: there are no files). The pages of the backoffice are measured with all of that.
 """
@@ -155,27 +158,48 @@ def sqlite(code, *arguments):
     return sh("docker", "run", "--rm", "--user", "10001:10001", "-v", VOLUME + ":/data", "python:3-alpine", "python", "-c", "import sqlite3,os,sys; c=sqlite3.connect('/data/kortopia.db', timeout=60); " + code, *arguments)
 
 
+def psql(*statements):
+    return sh("docker", "exec", DB, "psql", "-qAt", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", *(part for statement in statements for part in ("-c", statement)))
+
+
+def has_table(name):
+    """A version before may not have it. On SQLite only while the server is stopped."""
+    if KIND == "postgres": return psql(f"SELECT to_regclass('{name}') IS NOT NULL").strip() == "t"
+    return sqlite("print(c.execute('SELECT COUNT(*) FROM sqlite_master WHERE name=?', sys.argv[1:]).fetchone()[0])", name).split()[-1] == "1"
+
+
 def fill(held):
     """The days straight into the database: through the API that would take many minutes. Before the last year, only for the [held] cards."""
     first, last, year = TODAY - DAYS - 1, TODAY - 2, TODAY - min(DAYS, 365) - 1
-    amount = "(CAST(s.market AS BIGINT) * (80 + ((s.id * 7 + d.day * 13) % 40)) / 100)"
-    ranges = [(year, last, "")]
-    if first < year: ranges.append((first, year - 1, "WHERE s.card_id IN (%s)" % ",".join(f"'{card['id']}'" for card in held)))
+    # Two days are missing, one came only in part (3 series of 10), and 1 price a day in 40,000 is 12 times as high.
+    missing, part = f"{TODAY - 40}, {TODAY - 53}", TODAY - 20
+    amount = "(CAST(s.market AS BIGINT) * (80 + ((s.id * 7 + d.day * 13) % 40)) / 100 * (CASE WHEN (s.id * 31 + d.day * 17) % 40000 = 0 THEN 12 ELSE 1 END))"
+    odd = f"d.day NOT IN ({missing}) AND (d.day <> {part} OR s.id % 10 < 3)"
+    # Day by day, as deliveries leave it: the oldest first.
+    ranges = [(year, last, odd)]
+    if first < year: ranges.insert(0, (first, year - 1, f"{odd} AND s.card_id IN (%s)" % ",".join(f"'{card['id']}'" for card in held)))
     if KIND == "postgres":
-        inserts = [f"INSERT INTO price_point SELECT s.id, d.day, {amount}, {amount} / 2 FROM generate_series({a}, {b}) d(day) CROSS JOIN price_series s {where}" for a, b, where in ranges]
-        statements = ("SET session_replication_role = replica", "ALTER TABLE price_point DROP CONSTRAINT price_point_pkey", *inserts,
-                "SET maintenance_work_mem = '1GB'", "ALTER TABLE price_point ADD PRIMARY KEY (series_id, day)", "VACUUM ANALYZE price_point")
-        sh("docker", "exec", DB, "psql", "-q", "-v", "ON_ERROR_STOP=1", "-U", "kortopia", *(part for statement in statements for part in ("-c", statement)))
-        out = sh("docker", "exec", DB, "psql", "-At", "-U", "kortopia", "-c", "SELECT count(*), pg_total_relation_size('price_point') FROM price_point")
-        rows, size = map(int, out.strip().split("|"))
+        inserts = [f"INSERT INTO price_point SELECT s.id, d.day, {amount}, {amount} / 2 FROM generate_series({a}, {b}) d(day) CROSS JOIN price_series s WHERE {where} ORDER BY d.day, s.id" for a, b, where in ranges]
+        by_day = has_table("price_point_day")
+        psql("SET session_replication_role = replica", "ALTER TABLE price_point DROP CONSTRAINT price_point_pkey", "DROP INDEX IF EXISTS price_point_day",
+             "SET work_mem = '1GB'", *inserts, "SET maintenance_work_mem = '1GB'", "ALTER TABLE price_point ADD PRIMARY KEY (series_id, day)",
+             *(["CREATE INDEX price_point_day ON price_point (day)"] if by_day else []), "VACUUM ANALYZE price_point")
+        rows, size = map(int, psql("SELECT count(*), pg_total_relation_size('price_point') FROM price_point").strip().split("|"))
     else:
         sh("docker", "pull", "-q", "python:3-alpine")
         sh("docker", "stop", APP)
-        inserts = [f"INSERT INTO price_point WITH RECURSIVE d(day) AS (SELECT {a} UNION ALL SELECT day+1 FROM d WHERE day<{b}) SELECT s.id, d.day, {amount}, {amount} / 2 FROM d CROSS JOIN price_series s {where}" for a, b, where in ranges]
-        out = sqlite("[c.execute(s) for s in sys.argv[1:]]; c.commit(); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); print(c.execute('SELECT count(*) FROM price_point').fetchone()[0], os.path.getsize('/data/kortopia.db'))", *inserts)
+        inserts = [f"INSERT INTO price_point WITH RECURSIVE d(day) AS (SELECT {a} UNION ALL SELECT day+1 FROM d WHERE day<{b}) SELECT s.id, d.day, {amount}, {amount} / 2 FROM d CROSS JOIN price_series s NOT INDEXED WHERE {where}" for a, b, where in ranges]
+        out = sqlite("by_day = c.execute(\"SELECT sql FROM sqlite_master WHERE name='price_point_day'\").fetchone(); c.execute('DROP INDEX IF EXISTS price_point_day'); "
+                     "[c.execute(s) for s in sys.argv[1:]]; by_day and c.execute(by_day[0]); c.commit(); c.execute('PRAGMA wal_checkpoint(TRUNCATE)'); "
+                     "print(c.execute('SELECT count(*) FROM price_point').fetchone()[0], os.path.getsize('/data/kortopia.db'))", *inserts)
         rows, size = map(int, out.split()[-2:])
+        # Starting again makes a server with totals of each day work out all the days it hasn't heard of, which takes minutes and mustn't go on while
+        # the API is measured. So it is told that they are done. They are worked out from nothing further down.
+        marked = has_table("price_day_work")
+        if marked: sqlite("c.execute('INSERT OR IGNORE INTO price_day_work SELECT DISTINCT day, 0, 0, 1, 9000000000000000 FROM price_point'); c.commit()")
         sh("docker", "start", APP)
         answering(time.perf_counter())
+        if marked: time.sleep(10)  # It still takes 1 in 24 of them once more.
     what = "A year of prices" if DAYS == 365 else f"{DAYS:,} days of prices" + (", before the last year only for the cards of the portfolio" if DAYS > 365 else "")
     print(f"\n{what}: {rows:,} rows, {size / 1e9:.2f} GB on disk, {size / rows:.0f} bytes a row\n\n| What | Time | Sent | |\n|---|---|---|---|")
 
@@ -209,7 +233,7 @@ def open_backoffice():
     return key
 
 
-def page(path, key):
+def page(path, key, may_be_missing=False):
     """Seconds, bytes on the wire, and the text."""
     request = urllib.request.Request(f"http://localhost:{PORT}{path}", headers={"Accept-Encoding": "gzip", "Cookie": "kortopia-backoffice=" + key})
     begin = time.perf_counter()
@@ -220,8 +244,42 @@ def page(path, key):
             assert answer.status == 200 and answer.url.endswith(path), f"{path} asks to sign in"
             text = (gzip.decompress(data) if answer.headers.get("Content-Encoding") == "gzip" else data).decode()
     except urllib.error.HTTPError as error:
+        if may_be_missing and error.code == 404: return None
         sys.exit(f"{path}: {error.code}\n" + sh("docker", "logs", "--tail", "80", APP))
     return seconds, len(data), text
+
+
+def days_worked_out(key):
+    """Waits until the totals of all days are there. False from a server that has no pages about prices."""
+    begin = time.perf_counter()
+    while True:
+        time.sleep(0.5)  # Also before the first time: right after a start, the server may not yet have seen which days there are.
+        answer = page("/backoffice/prices", key, may_be_missing=True)
+        if answer is None: return False
+        if "still being worked out" not in answer[2]: return True
+        if time.perf_counter() - begin > 300: sys.exit("The days were never worked out: " + sh("docker", "logs", "--tail", "50", APP))
+
+
+def sizes():
+    """Of the whole database, and of what the totals of each day need."""
+    tables = ["price_day", "price_jump", "price_day_work"]
+    if KIND == "postgres":
+        total = int(psql("SELECT pg_database_size('kortopia')"))
+        parts = [(name, int(psql(f"SELECT pg_total_relation_size('{name}')"))) for name in tables if has_table(name)]
+        if has_table("price_point_day"): parts.append(("price_point_day", int(psql("SELECT pg_relation_size('price_point_day')"))))
+    else:
+        sh("docker", "stop", APP)
+        total, parts = json.loads(sqlite("""
+import json
+c.execute('PRAGMA wal_checkpoint(TRUNCATE)')
+parts = []
+for name in sys.argv[1:]:
+    of = [n for n, in c.execute("SELECT name FROM sqlite_master WHERE name=? OR (tbl_name=? AND type='index')", (name, name))]
+    try:
+        if of: parts.append((name, sum(c.execute('SELECT SUM(pgsize) FROM dbstat WHERE name=?', (n,)).fetchone()[0] for n in of)))
+    except sqlite3.OperationalError: pass  # no dbstat
+print(json.dumps((os.path.getsize('/data/kortopia.db'), parts)))""".strip(), *tables, "price_point_day").splitlines()[-1])
+    print(f"\nThe database: {total / 1e6:,.0f} MB." + (" Of that " + ", ".join(f"{name} {size / 1e6:,.2f} MB" for name, size in parts) + "." if parts else ""))
 
 
 def noon(days_ago): return (TODAY - days_ago) * 86400_000 + 36000_000
@@ -288,6 +346,9 @@ try:
     report("Daily sync: cards, when nothing changed", nothing[1], nothing[2])
     _, seconds, size, _ = call("POST", "/portfolio/sync", {"changes": [], "cursor": mine["cursor"]}, admin)
     report("Daily sync: portfolio, when nothing changed", seconds, size)
+    old = [call("POST", path + day(-DAYS - 1 - n), prices(), sync) for n in range(1, 6)]
+    assert all(answer["refusedCount"] == 0 and answer["added"] for answer, *_ in old), old
+    report("Import of 5 old days, one after the other", sum(seconds for _, seconds, *_ in old) / 5, old[0][3], "each, on average")
     times = sorted(call("GET", f"/sets/en/gen{n}", key=admin)[1:3] for n in range(100))
     report("A full set of 100 cards (median of 100)", times[50][0], times[50][1])
     times = sorted(call("GET", f"/cards/en/gen{n}-001/prices/history", key=admin)[1:3] for n in range(100))
@@ -316,12 +377,17 @@ try:
     sh("docker", "stop", APP), sh("docker", "rm", APP)
     backoffice = open_backoffice()
     add_pictures()
+    # As at the first start of a version that has them: no day is worked out.
+    for table in ("price_day_work", "price_day", "price_jump"):
+        if has_table(table): psql(f"DELETE FROM {table}") if KIND == "postgres" else sqlite(f"c.execute('DELETE FROM {table}'); c.commit()")
     report("Start with all this in the database", start())
     begin = time.perf_counter()
     while "has just started" in page("/backoffice/cards", backoffice)[2]:
         if time.perf_counter() - begin > 300: sys.exit("The cards were never looked through: " + sh("docker", "logs", "--tail", "50", APP))
         time.sleep(0.2)
     report("After that, until the cards have been looked through", time.perf_counter() - begin)
+    priced = days_worked_out(backoffice)
+    if priced: report("After that, until all days are worked out", time.perf_counter() - begin)
     # The two syllables that are in the most names.
     names = [n.lower() for c in cards + new_cards for n in (c["name"], c.get("names", {}).get("en", ""))]
     often = collections.Counter(a + b for a in SYLLABLES for b in SYLLABLES for n in names[::20] if a + b in n).most_common(1)[0][0]
@@ -331,6 +397,11 @@ try:
         "cards without a picture": "/missing/pictures", "cards without a price": "/missing/prices", "all cards without a price, last page": "/missing/prices?show=all&page=9999",
         "sets where no card has a price": "/missing/prices?show=sets", "sets without cards": "/missing/sets", "removed cards": "/missing/removed",
     }
+    if priced:
+        pages |= {
+            "prices": "/prices", "prices over all days": "/prices?period=all", "prices day by day": "/prices/days", "largest changes": "/prices/changes",
+            "largest changes in a month by percent": "/prices/changes?since=month&by=percent&least=0", "look like faults": "/prices/faults?period=all",
+        }
     for what, address in pages.items():
         first, times = page("/backoffice" + address, backoffice), sorted(page("/backoffice" + address, backoffice)[:2] for _ in range(30))
         report(f"Backoffice: {what} (median of 30)", *times[15], f"{first[0] * 1000:.0f} ms the first time")
@@ -343,7 +414,8 @@ try:
             yield what, sorted(call("GET", request(n), key=admin)[1:3] for n in range(50))[25]
     alone, done, asked = dict(phone()), threading.Event(), []
     def browse(n):
-        while not done.is_set(): asked.append(page(("/backoffice/cards", "/backoffice/missing/prices")[n % 2], backoffice)[0])
+        while not done.is_set(): asked.append(page(rotation[n % len(rotation)], backoffice)[0])
+    rotation = ["/backoffice/cards", "/backoffice/missing/prices"] + (["/backoffice/prices", "/backoffice/prices/changes"] if priced else [])
     with concurrent.futures.ThreadPoolExecutor(4) as browsers:
         running = [browsers.submit(browse, n) for n in range(4)]
         try:
@@ -354,5 +426,6 @@ try:
         for one in running: one.result()
     print(f"\nPages asked for meanwhile: {len(asked)}, median {sorted(asked)[len(asked) // 2] * 1000:.0f} ms. Memory of the server after the pages: {memory(APP)}.")
     print(f"\nMemory of the server: {empty} after the start, {used} after all of the above." + (f" PostgreSQL: {used_db}, and {memory(DB)} after the pages." if used_db else ""))
+    sizes()
 finally:
     clean()

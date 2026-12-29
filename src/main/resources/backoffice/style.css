@@ -12,6 +12,9 @@
   --good-background: #e3f4ea;
   --bad: #8f1d14;
   --bad-background: #fdeae8;
+  --chart: #1f56c3;
+  --chart-other: #b3540a;
+  --shade: #e4e7ec;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -27,6 +30,9 @@
     --good-background: #14301f;
     --bad: #ffb4ab;
     --bad-background: #3d1a17;
+    --chart: #5b8def;
+    --chart-other: #d9772b;
+    --shade: #31363f;
   }
 }
 
@@ -185,6 +191,43 @@ details { margin-top: 2rem; }
 summary { cursor: pointer; color: var(--accent); }
 pre { overflow-x: auto; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; font-size: .85rem; }
 
+/* The pages about prices */
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0 0 1.5rem; border-bottom: 1px solid var(--line); }
+.tabs a { padding-bottom: .35rem; text-decoration: none; }
+.tabs a[aria-current] { color: var(--text); font-weight: 600; border-bottom: 3px solid var(--accent); }
+h3 { font-size: 1rem; margin: 0 0 .5rem; }
+.tiles + p, .table + p { margin-top: 1rem; }
+.table.long { max-height: 24rem; overflow-y: auto; margin-top: .75rem; }
+
+/* A chart: the picture is stretched, so its lines and all text keep their size. */
+.figure { margin: 0 0 1rem; padding: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
+.figure details { margin-top: .5rem; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0 0 .75rem; font-size: .9rem; }
+.plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem .6rem; margin: .5rem 0 1.25rem; color: var(--quiet); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.plot svg { display: block; width: 100%; height: 12rem; }
+.scale { display: flex; flex-direction: column; justify-content: space-between; margin: -.6rem 0; line-height: 1.2rem; text-align: right; }
+.days { grid-column: 2; display: flex; justify-content: space-between; }
+.days span:only-child { margin: 0 auto; }
+.chart path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .gap { fill: var(--shade); stroke: var(--shade); stroke-width: 1; }
+.chart .bars { fill: var(--chart); }
+.chart .main { stroke: var(--chart); }
+.chart .other { stroke: var(--chart-other); stroke-dasharray: 2 5; }
+
+/* A calendar */
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.25rem; }
+.month { table-layout: fixed; align-self: start; }
+.month caption { padding-bottom: .25rem; font-weight: 600; text-align: left; }
+.month th { padding: .15rem; font-size: .75rem; font-weight: 400; text-align: center; }
+.month tr { border: 0; }
+.month td { height: 2.9rem; padding: .15rem; border: 1px solid var(--line); background: var(--surface); font-size: .75rem; line-height: 1.15; text-align: center; vertical-align: top; }
+.month td .more { font-size: .75rem; }
+.month td strong { display: block; }
+.month td.off { border-color: transparent; background: none; }
+.month td.none, .month td.part { border: 2px solid var(--bad); background: var(--bad-background); color: var(--bad); font-weight: 600; }
+.month td.part { border-style: dashed; }
+
 /* A phone */
 @media (max-width: 34rem) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -198,6 +241,10 @@ pre { overflow-x: auto; padding: 1rem; background: var(--surface); border: 1px s
   .cards img, .cards .nothing { width: 2.75rem; height: 3.85rem; }
   td.title { min-width: 5rem; }
   .versions .price { margin-left: 0; }
+  .tight { font-size: .8rem; }
+  .tight th, .tight td { padding: .4rem .3rem; }
+  .tight td .more { font-size: .75rem; }
+  .figure { padding: .75rem .5rem; }
 
   /* Too many columns: the name and the day are a line above the numbers. */
   .groups tr, .missing tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: .25rem 0; }

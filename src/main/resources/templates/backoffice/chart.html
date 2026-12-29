@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* A Chart. The picture is stretched to the page, and all text is beside it. */-->
+<div th:fragment="chart(chart, legend)" class="chart" th:if="${chart != null}">
+  <p class="legend" th:if="${legend}">
+    <span th:each="line : ${chart.lines}"><svg viewBox="0 0 28 10" width="28" height="10" aria-hidden="true"><path th:class="${line.style}" d="M1 5H27"></path></svg> <span th:text="${line.name}">Usual price</span></span>
+  </p>
+  <div class="plot">
+    <div class="scale" aria-hidden="true"><span th:each="mark : ${chart.marks}" th:text="${mark}">100</span></div>
+    <svg viewBox="0 0 1000 250" preserveAspectRatio="none" role="img" th:attr="aria-label=${chart.label}">
+      <path class="gap" th:unless="${chart.gaps.isEmpty()}" th:attr="d=${chart.gaps}"></path>
+      <path class="grid" d="M0 0H1000M0 62.5H1000M0 125H1000M0 187.5H1000M0 250H1000"></path>
+      <path class="bars" th:if="${chart.bars != null}" th:attr="d=${chart.bars}"></path>
+      <path th:each="line : ${chart.lines}" th:class="${line.style}" th:attr="d=${line.path}"></path>
+    </svg>
+    <div class="days" aria-hidden="true"><span th:each="day : ${chart.days}" th:text="${day}">14 Jun 2030</span></div>
+  </div>
+</div>
+</body>
+</html>

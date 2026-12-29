@@ -61,12 +61,28 @@ itself needs to search by has a column. The order of fields in the text must sta
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;`. All days are then worked out again when the server starts, and the phones get those that became another. The app has the same rule, and
   the two have to agree.
 
+## The totals of prices for each day
+
+`price_day` has a row for each source, currency, language and day: how many prices, what they add up to, and how they compare with the last day before that had any. `price_jump` has the prices that look like faults. Only the
+backoffice reads them, and the app hears nothing of it. `PriceDays` makes both. Why, and what the numbers mean, is in [DECISIONS.md](DECISIONS.md#pages-about-prices).
+
+1. **Whoever changes prices, or removes a card or brings it back, marks the days** in the same transaction, in `price_day_work`. So nothing is forgotten if the server stops.
+2. **Then one thread works each day out from all its prices**, the first day first. It never adds to what was there, so it doesn't matter in which order days come, or how often. If the day was marked again meanwhile (`marks`), the result is
+   thrown away. A day whose prices changed has the next one done again as well, since that is compared with it (`follow`).
+3. **It can't stay wrong.** At the start and once an hour, `check` adds days that nobody marked, and has a 24th of all days worked out again. So each is done about once a day, and is also right after a restore, after an older version has been
+   running, and after a mistake here.
+
+- After an update the days that are there already are filled in by themselves, in the same way. It rests after each day for as long as the day took. If the server is restarted, it goes on where it was.
+- **`price_point_day` is the index that lets one day be read** without the rest. Never ask `price_point` for something without a series or a day.
+- Anything new that changes a price or whether a card counts has to call `PriceDays.changed`. If it doesn't, the totals are wrong for up to a day.
+- **When a rule in it changes**, such as what looks like a fault: add a migration with `UPDATE price_day_work SET todo = TRUE, marks = marks + 1;`. Otherwise it takes a day before all days follow it.
+
 ## Backoffice pages
 
 Pages are made on the server with Thymeleaf (`templates/backoffice`), without JavaScript, with one style sheet of our own. How to add one, and how to test it, is written at `Backoffice` in the tests.
 
 - **A page never loads everything into memory, or holds up the app.** The database counts, and long lists are shown a page at a time (`Paging` and `pager.html`). Reading has no transaction.
-- **`price_point` is never gone through.** Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
+- **`price_point` is never gone through.** One day of it can be read, over the index `price_point_day`. Its rows are counted up to 200,000, and above that guessed from what the database knows about the table (`ServerStatus.history`).
 - `last_delivery` says when each kind was last saved, also when nothing in it was new. `Deliveries` writes it.
 - What the overview calls wrong is in `problems`. Cards are delivered by hand now and then, so old cards aren't.
 - **What the pages about cards ask the database is in `Catalog`**, and nothing it counts is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
@@ -74,6 +90,10 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndex` writes it with the card, and compares all of it with the cards each time the server starts.
   To change what is in it, change `CardIndex.index`: the next start does the rest, without a migration. Nothing the app gets comes from it.
 - Addresses are made in `To`, because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
+- **What the pages about prices ask is in `PriceTotals`** (the days, and which of them stand out) **and `PriceChanges`** (single cards). Two sources or currencies are never added together: a page shows one `Origin` at a time.
+- **Charts are SVG in the page**, drawn by `Chart` and shown with `chart.html`. The picture is stretched to the width, and the amounts and days are ordinary text beside it. The browser is told to use no style from the page itself, so what lines look like is in
+  `style.css`, where they differ in more than colour. Days are joined only when they follow each other. Whoever uses a chart shows the numbers as text too.
+- In Thymeleaf, `th:replace` goes before `th:if` on the same tag. Put the condition on a `th:block` around it.
 - **Pictures have an address of their own under `/backoffice`**, since a browser has the cookie and not the app's key. `ImageSender` sends them for both, and the rule in `Security.kt` for all of `/backoffice` is what guards them.
 - A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
 

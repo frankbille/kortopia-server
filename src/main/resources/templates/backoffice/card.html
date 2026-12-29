@@ -45,6 +45,28 @@
     </div>
   </div>
 
+  <th:block th:unless="${charts.isEmpty()}">
+    <h2>Prices over time</h2>
+    <nav th:replace="~{backoffice/parts :: choices('How far back', ${reaches})}"></nav>
+    <section class="figure" th:each="one : ${charts}">
+      <h3><span th:text="${one.version}">normal</span> <span class="more" th:text="${one.origin.title}">cardmarket, EUR</span></h3>
+      <div th:replace="~{backoffice/chart :: chart(${one.chart}, true)}"></div>
+      <p class="note"><span th:text="${one.summary}">The usual price was highest on 3 June 2030.</span> <span th:text="${one.missing}">No price on 3 days.</span></p>
+      <details>
+        <summary>The numbers</summary>
+        <div class="table long" tabindex="0">
+          <table>
+            <thead><tr><th>Day</th><th class="number">Usual price</th><th class="number">Lowest offer</th></tr></thead>
+            <tbody>
+              <tr th:each="point : ${one.points}"><td class="day" th:text="${format.shortDay(point.day)}">2030-06-14</td><td class="number" th:text="${point.market == null ? '–' : format.amount(point.market, one.currency)}">1.20 EUR</td><td class="number" th:text="${point.low == null ? '–' : format.amount(point.low, one.currency)}">0.50 EUR</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+    <p class="note" th:if="${moreCharts > 0}" th:text="${format.count(moreCharts, 'more version')} + ' with prices.'">2 more versions with prices.</p>
+  </th:block>
+
   <h2>The card</h2>
   <dl class="list">
     <div th:each="fact : ${details.facts}"><dt th:text="${fact.what}">Rarity</dt><dd th:text="${fact.value}">Common</dd></div>

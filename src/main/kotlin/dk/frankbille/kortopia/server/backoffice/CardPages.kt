@@ -21,7 +21,7 @@ data class Choice(val title: String, val address: String, val here: Boolean, val
 /** From the languages to a card. Only administrators get here, pictures included: see `Security`. */
 @Controller
 @RequestMapping(To.CARDS)
-internal class CardPages(private val catalog: Catalog, private val images: ImageSender) {
+internal class CardPages(private val catalog: Catalog, private val images: ImageSender, private val changes: PriceChanges, private val prices: PriceTotals) {
     @ModelAttribute("preparing")
     fun preparing() = catalog.isPreparing
 
@@ -99,11 +99,17 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
     }
 
     @GetMapping("/{language}/card/{card}")
-    fun card(@PathVariable language: String, @PathVariable card: String, model: Model): String {
+    fun card(@PathVariable language: String, @PathVariable card: String, @RequestParam period: String?, model: Model): String {
         val found = catalog.card(id(language, card, "card")) ?: throw notFound("There is no such card")
         model.addAttribute("details", found)
         model.addAttribute("card", found.card)
         model.addAttribute("set", found.set)
+        val reach = Reach.of(period)
+        val newest = prices.newestDays()
+        val charts = CardChart.of(changes.ofCard(found.card.id, reach.from(newest.values.maxOrNull() ?: 0)), newest)
+        model.addAttribute("charts", charts.take(CHARTS))
+        model.addAttribute("moreCharts", charts.size - CHARTS)
+        model.addAttribute("reaches", Reach.choices(reach) { To.page(found.card.address, "period" to it.key) })
         return "backoffice/card"
     }
 
@@ -117,5 +123,8 @@ internal class CardPages(private val catalog: Catalog, private val images: Image
     private companion object {
         /** More sets than this aren't shown above the cards that were found. */
         const val SETS = 10
+
+        /** A card can have a hundred versions, and each has a year of numbers. */
+        const val CHARTS = 12
     }
 }

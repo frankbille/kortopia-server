@@ -91,6 +91,39 @@ What it means:
 - The first start with `card_index` took no longer than others. It was filled with 47,000 cards 1.1 seconds after the server began to answer. At later starts it takes about a second to compare them.
 - The server used 316 MB after all pages, and 317 MB before them.
 
+## The pages about prices
+
+29 December 2026, with `scripts/measure.py`: the same 47,000 cards and a year of prices, now 14.5 million rows, as two days are missing, one came only in part and some prices look like faults.
+"Before" is the version without these pages, measured the same way on the same day.
+
+| Page | PostgreSQL | SQLite | The first time, PostgreSQL | Sent, compressed |
+|---|---|---|---|---|
+| Prices | 195 ms | 281 ms | 202 ms | 10 KB |
+| Prices, over all days | 192 ms | 281 ms | 193 ms | 10 KB |
+| Day by day | 8 ms | 7 ms | 29 ms | 3 KB |
+| Largest changes since the day before | 46 ms | 107 ms | 63 ms | 4 KB |
+| Largest changes in a month, by percent | 109 ms | 166 ms | 87 ms | 3 KB |
+| Look like faults | 7 ms | 5 ms | 17 ms | 3 KB |
+| A card, with a chart for each version | 12 ms, before 4 ms | 12 ms, before 4 ms | 39 ms | 12 KB, before 1 KB |
+| Overview | 47 ms, before 55 ms | 57 ms, before 63 ms | 75 ms | 1 KB |
+
+| What | PostgreSQL | before | SQLite | before |
+|---|---|---|---|---|
+| The next day's prices | 1.7 s | 1.6 s | 1.3 s | 1.2 s |
+| The same day again | 334 ms | 368 ms | 256 ms | 246 ms |
+| An old day that is imported, each of 5 | 1.0 s | 0.9 s | 0.9 s | 0.9 s |
+| Daily sync: prices | 61 ms | 65 ms | 60 ms | 60 ms |
+| The whole database | 1,196 MB | 1,093 MB | 746 MB | 576 MB |
+| A year of prices, for each row | 74 bytes | 67 bytes | 48 bytes | 36 bytes |
+| The totals of all 365 days, worked out from nothing | 48 s |  | 111 s |  |
+
+- **A delivery takes about 0.1 second longer at most**, which is no more than two measurements of the same version differ. The totals are worked out after the answer.
+- **What takes room is the index on the day**: 102 MB with PostgreSQL and 170 MB with SQLite for a year. The totals themselves are less than 0.3 MB.
+- The first start with this version makes that index: PostgreSQL answered after 4.4 seconds and SQLite after 5.9, instead of about 2.5. After that the totals fill in while the server is in use.
+- "Prices" takes the longest because it compares the newest day with three others, price by price, and counts the cards without a price. How many days there are in the database matters little.
+- While the totals of old days are worked out, SQLite answers slower: a daily sync of prices took 0.15 to 0.2 second right after an import of old days, instead of 0.06.
+- The server used 336 MB after all pages, and 314 MB before this version.
+
 ## Asking the provider while the app is in use
 
 29 December 2026: `GET /me` from one program, one after the other, with the image, PostgreSQL and a Pocket ID on the same Mac.
@@ -119,4 +152,4 @@ The request doesn't wait for the answer. What it costs is that the server does t
 **Starting faster was tried and turned down.** With Java's AOT cache the server started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.
 The cache also has to be made on each platform. A server that starts once a week doesn't need it.
 
-Measure again: `scripts/measure.py postgres` or `sqlite`, about a minute each. It starts its own containers on port 18099 (SQLite: 18098) and removes them. A third argument is the number of days of prices: `scripts/measure.py sqlite <image> 1095` for three years, where only the cards of the portfolio have prices further back than a year.
+Measure again: `scripts/measure.py postgres` or `sqlite`: about 3 minutes with PostgreSQL and 5 with SQLite, most of it for filling in a year of prices and their totals. It starts its own containers on port 18099 (SQLite: 18098) and removes them. A third argument is the number of days of prices: `scripts/measure.py sqlite <image> 1095` for three years, where only the cards of the portfolio have prices further back than a year.

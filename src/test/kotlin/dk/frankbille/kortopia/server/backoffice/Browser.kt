@@ -66,7 +66,7 @@ class Browser(private val server: Server) {
         assertThat(page.headers.firstValue("Content-Security-Policy").get()).contains("default-src 'none'").contains("frame-ancestors 'none'").doesNotContain("unsafe")
         assertThat(page.headers.firstValue("Cache-Control").get()).isEqualTo("no-store")
         // Nothing from other sites, and nothing the rule above would stop the browser from using.
-        assertThat(Regex("(src|href|action)=\"([^\"]*)\"").findAll(page.html).map { it.groupValues[2] }.toList()).allMatch { it.startsWith("/backoffice") || it.startsWith("#") }
+        assertThat(Regex("\\s(src|href|action)=\"([^\"]*)\"").findAll(page.html).map { it.groupValues[2] }.toList()).allMatch { it.startsWith("/backoffice") || it.startsWith("#") }
         assertThat(page.html).doesNotContain("<script").doesNotContain(" style=").doesNotContain("<style").doesNotContain("th:")
         // A form that changes something without a token would never work.
         assertThat(Regex("<form[^>]*method=\"post\"").findAll(page.html).count()).isEqualTo(Regex("name=\"_csrf\"").findAll(page.html).count())

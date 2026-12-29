@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Look like faults', ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/prices-parts :: head('Look like faults', 'faults')}"></header>
+  <p th:text="'A price is here when it is at least ' + ${times} + ' times what it was on the last day before with prices, or the other way around, and the higher of the two is at least ' + ${atLeast} + '.'">A price is here when it is at least 10 times what it was.</p>
+  <p class="note">It is the price that the app uses: the usual one, else the lowest offer. So a card is also here when its usual price goes away and only a strange offer is left. A price that jumps and comes back is here twice, and says so. It isn't always a fault, only worth a look.</p>
+  <nav th:replace="~{backoffice/parts :: choices('How far back', ${reaches})}"></nav>
+  <th:block th:if="${languages != null}"><nav th:replace="~{backoffice/parts :: choices('Language', ${languages})}"></nav></th:block>
+  <p th:if="${jumps.isEmpty()}">None.</p>
+  <div class="table" th:unless="${jumps.isEmpty()}" tabindex="0">
+    <table class="tight">
+      <thead><tr><th>Card</th><th class="number">Before</th><th class="number">That day</th><th class="number">Now</th></tr></thead>
+      <tbody>
+        <tr th:each="jump : ${jumps}">
+          <td th:replace="~{backoffice/prices-parts :: card(${jump.card})}">Pebblit</td>
+          <td class="number"><span th:text="${format.amount(jump.before, jump.origin.currency)}">1.20 EUR</span> <span class="more" th:if="${jump.offerBefore}">Only an offer</span> <span class="more day" th:text="${format.shortDay(jump.dayBefore)}">2030-06-13</span></td>
+          <td class="number"><strong th:text="${(jump.rose ? '↑ ' : '↓ ') + format.amount(jump.after, jump.origin.currency)}">↑ 24.00 EUR</strong> <span class="more" th:if="${jump.offer}">Only an offer</span> <span class="more day" th:text="${format.shortDay(jump.day)}">2030-06-14</span></td>
+          <td class="number"><span th:text="${jump.now == null ? 'No price' : format.amount(jump.now, jump.origin.currency)}">1.20 EUR</span>
+            <span class="more" th:if="${jump.back}">This is it coming back</span><span class="more" th:if="${jump.came != null and !jump.back}">Came back on <span class="day" th:text="${format.shortDay(jump.came)}">2030-06-15</span></span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <nav th:replace="~{backoffice/pager :: pager(${paging})}"></nav>
+</main>
+</body>
+</html>

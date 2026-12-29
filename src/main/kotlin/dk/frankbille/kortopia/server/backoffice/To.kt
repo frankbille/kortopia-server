@@ -9,6 +9,7 @@ import java.net.URLEncoder
 object To {
     const val CARDS = "$BACKOFFICE/cards"
     const val MISSING = "$BACKOFFICE/missing"
+    const val PRICES = "$BACKOFFICE/prices"
 
     fun language(language: String): String = "$CARDS/$language"
 
@@ -20,6 +21,9 @@ object To {
 
     /** A list of what is missing, as in `Kind` and `Show`. */
     fun missing(kind: String, show: String?, language: String?): String = page("$MISSING/$kind", "show" to show, "language" to language)
+
+    /** A page about prices, which begins with `/` but for the first. [origin] is the key of an `Origin`. */
+    fun prices(path: String, origin: String?, language: String?, vararg more: Pair<String, String?>): String = page(PRICES + path, "from" to origin, "language" to language, *more)
 
     /** With the version, so that the browser can keep it. */
     fun picture(card: String, size: String, sha256: String): String = "${card(card)}/$size?v=${imageVersion(sha256)}"

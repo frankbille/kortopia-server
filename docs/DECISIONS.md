@@ -165,7 +165,7 @@ lowest offer (`low`), in whole cents. A price is never turned into another curre
 | All languages, Cardmarket | 44,000 | 16 million |
 | All languages, and a second source | about 80,000 | 29 million |
 
-A row is small, because card, version, source and currency are in a list of their own and the row only has its number. It takes 67 bytes on the disk, see
+A row is small, because card, version, source and currency are in a list of their own and the row only has its number. It takes 67 bytes on the disk, and 7 more since there is an index on the day, see
 [MEASUREMENTS.md](MEASUREMENTS.md): about 1 GB a year for English, and 2 GB for everything in the table.
 
 - **Only storing changes** would save perhaps half. But then a missing row could mean "the same price" or "no delivery that day", and correcting one day would change
@@ -341,6 +341,25 @@ Turned down: **working it out when the app asks** (slow for years of prices, and
 - **CSV with commas, in UTF-8 with a byte order mark.** Without the mark, Excel shows Japanese and Chinese as nonsense. An Excel that is set to a language with decimal commas may want the file imported (**Data > From Text/CSV**) rather than opened. Semicolons would
   have the same problem the other way around. Text that begins with `=`, `+`, `-` or `@` gets a `'` in front, as [OWASP suggests](https://owasp.org/www-community/attacks/CSV_Injection).
 - **Sets come up in the search too**, by name, code and id.
+
+### Pages about prices
+
+- **Totals for each day are stored, one row for each language.** Going through a year of prices takes seconds. Each day is worked out from all its prices, in the background after the delivery. Turned down: **inside the delivery** (it would be slower,
+  and the days that are there already need the other way anyway), and **adding and subtracting what changed** (faster, but one mistake would stay for good).
+- **An index on the day**, although it takes 7 bytes for each price with PostgreSQL and 12 with SQLite. Without it, a day has to be collected from all over the table, once for each price. It is made by the migration, which takes some seconds once. Turned down:
+  **making it in the background**, which needs code for what happens when it is stopped halfway, on both databases.
+- **The total is one of each version, at the usual price, else the lowest offer**, as the app counts. Cards that are removed don't count on any day, and are back on all of them when they come back.
+- **A change of the total is always divided in two: prices that rose or fell, and prices that came or went.** The percent is only of the first. It is the same division as for [the value of a portfolio](#the-value-of-each-day). The two days
+  are compared by the versions that have a price on both, and never by adding up the days between: over a day that came only in part, a rise would seem to be cards that went and came. So a language that gets its first prices doesn't look like a rise. Below the chart of the total is one of how many prices are in it, for the same reason. Turned down: **only the cards that are there
+  on all days** (few are left after some years), and **an index that begins at 100** (nobody can check it).
+- **A day came only in part when a language has less than four fifths of what is usual**, which is the middle one of the 14 days before it with prices. Each language by itself, since one that is missing can be a small part of all. A change that lasts is the usual after about
+  a week. More than usual is never strange. Such a day isn't in the chart of the total, no period begins or ends with it, and it is said on the first page while it is the newest.
+- **A day without prices is a day without prices.** It is a gap in the charts and `none` in the calendar. The day after it is compared with the last day before it that has some, and the page says which.
+- **Largest changes use only the usual price**, of cards that have it on both days. The lowest offer is what one person asks. The higher of the two prices is at least 1 unless something else is chosen.
+- **A price looks like a fault when it is ten times what it was the day before, or a tenth of it, and the higher one is at least 5.** It is about the price that the app shows, so also when the usual price goes away and a strange offer is left. A price that
+  comes back is two such changes, and each says so: hiding one would hide that it happened. Turned down: comparing with the usual price over some weeks, which is better at finding faults but hard to explain.
+  What it can't see: prices that move slowly to something wrong, and a card that had no price the day before.
+- **Charts are drawn on the server**, as there is no JavaScript. So nothing happens when one points at a line, and the numbers are in a table below it.
 
 Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), [sign-in for native apps](https://www.rfc-editor.org/rfc/rfc8252),
 [OAuth security](https://www.rfc-editor.org/rfc/rfc9700), [lost answers when renewing](https://supabase.com/docs/guides/auth/sessions),

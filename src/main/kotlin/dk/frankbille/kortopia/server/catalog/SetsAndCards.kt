@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.catalog
 
+import dk.frankbille.kortopia.server.catalog.prices.PriceDays
 import dk.frankbille.kortopia.server.db.Change
 import dk.frankbille.kortopia.server.db.Database
 import jakarta.servlet.http.HttpServletRequest
@@ -126,6 +127,7 @@ class SetsAndCards(
     private val json: ObjectMapper,
     private val clock: Clock,
     private val index: CardIndex,
+    private val priceDays: PriceDays,
 ) {
     fun deliverSets(request: HttpServletRequest, strict: Boolean, allowRemovals: Int): Delivery = deliveries.lines(
         request, "sets", "cards", strict, allowRemovals,
@@ -139,7 +141,7 @@ class SetsAndCards(
         id = { line -> line.text("id")?.takeIf(::isId) },
         parse = { line -> card(line.into(CardLine::class.java)).let { it.id to it } },
         apply = ::writeCards,
-    )
+    ).also { if (it.saved) priceDays.wake() }
 
     private fun set(line: SetLine): NewSet {
         val id = checkedId(line.id)
@@ -311,5 +313,6 @@ class SetsAndCards(
         )
         index.write(writes.associate { it[0] as String to it[4] as String })
         db.jdbc.batchUpdate("UPDATE card SET removed = ?, rev = ?, updated_at = ? WHERE id = ?", removals)
+        priceDays.changed(removals.map { it[3] as String } + writes.map { it[0] as String }.filter { rows[it]?.removed == true })
     }
 }
