@@ -1,0 +1,63 @@
+GET /api/v1/cards/en/moss1-001
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "id": "en/moss1-001",
+  "set": "en/moss1",
+  "name": "Pébblit",
+  "names": {
+    "da": "Stenvæsen",
+    "ja": "ペブリット"
+  },
+  "number": "001",
+  "printed": "1/98",
+  "versions": [
+    "normal",
+    "reverse",
+    "holo-cosmos"
+  ],
+  "illustrator": "Ida \"Lyng\" O'Moss",
+  "rarity": "Common",
+  "category": "Creature",
+  "reprinted": true,
+  "stamped": true,
+  "images": {
+    "small": "08cba7624b7e1181",
+    "large": "fa06e2a26adecb5d"
+  },
+  "references": [
+    {
+      "source": "cardmarket",
+      "id": "1234",
+      "version": "normal"
+    },
+    {
+      "source": "tcgdex",
+      "id": "moss1-001"
+    }
+  ],
+  "extra": {
+    "attacks": [
+      {
+        "cost": [
+          "Moss"
+        ],
+        "damage": 10.5,
+        "name": "Pebble Toss"
+      }
+    ],
+    "hp": 60,
+    "legal": {
+      "expanded": false,
+      "standard": true
+    },
+    "retreat": null,
+    "types": [
+      "Moss",
+      "Stone"
+    ]
+  }
+}

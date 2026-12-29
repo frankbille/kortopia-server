@@ -1,0 +1,11 @@
+POST /api/v1/portfolio/import
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "too_many",
+  "detail": "A portfolio has at most 200000 copies, with those that were removed"
+}

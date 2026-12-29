@@ -1,0 +1,16 @@
+POST /api/v1/ingest/cards
+
+422
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": false,
+  "code": "too_many_removals",
+  "added": 0,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 101,
+  "refusedCount": 0,
+  "refused": []
+}

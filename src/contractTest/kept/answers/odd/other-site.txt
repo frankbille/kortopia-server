@@ -1,0 +1,16 @@
+GET /api/v1/cards/en/moss1-002
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "id": "en/moss1-002",
+  "set": "en/moss1",
+  "name": "Fernling",
+  "number": "002",
+  "versions": [],
+  "reprinted": false,
+  "stamped": false,
+  "images": {}
+}

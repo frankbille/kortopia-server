@@ -1,0 +1,8 @@
+GET /api/v1/images/en/moss1-001/small?v=08cba7624b7e1181
+
+200
+cache-control: private, max-age=31536000, immutable
+content-type: image/png
+etag: "08cba7624b7e1181ea6ace478a8e88db640bf3e0266c477b75436914cdec1276"
+
+(42208 bytes)

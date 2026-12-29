@@ -1,0 +1,10 @@
+POST /api/v1/portfolio/import
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "added": 0,
+  "known": 3
+}

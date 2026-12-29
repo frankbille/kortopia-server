@@ -1,0 +1,8 @@
+GET /backoffice/sign-in/main
+
+303
+cache-control: no-store
+location: <the provider>/authorize?scope=openid+email+profile+groups&response_type=code&redirect_uri=https%3A%2F%2Fcards.example.org%2Fapi%2Fv1%2Fauth%2Foidc%2Fmain%2Fcallback&state=<a random state>&code_challenge_method=S256&nonce=<a random nonce>&client_id=kortopia-in-moss-hollow&code_challenge=<a random code_challenge>
+set-cookie: __Host-kortopia-backoffice-sign-in=<the value of __Host-kortopia-backoffice-sign-in>; Path=/; Max-Age=600; Expires=<a day and time that is Max-Age from now>; Secure; HttpOnly; SameSite=Lax
+
+(empty)

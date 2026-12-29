@@ -1,0 +1,10 @@
+GET /api/v1/sets?language=da
+
+200
+cache-control: private, no-cache
+content-type: application/json;charset=UTF-8
+etag: W/"<a checksum>"
+
+{
+  "sets": []
+}

@@ -1,0 +1,20 @@
+POST /api/v1/cards/lookup
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cards": [
+    {
+      "id": "en/moss1-002",
+      "set": "en/moss1",
+      "name": "Fernling",
+      "number": "002",
+      "versions": [],
+      "reprinted": false,
+      "stamped": false,
+      "images": {}
+    }
+  ]
+}

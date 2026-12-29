@@ -1,0 +1,8 @@
+POST /backoffice/sign-out
+
+303
+cache-control: no-store
+location: /backoffice/sign-in
+set-cookie: __Host-kortopia-backoffice=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; HttpOnly; SameSite=Lax
+
+(empty)

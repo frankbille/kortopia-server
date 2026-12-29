@@ -1,0 +1,11 @@
+GET /api/v1/portfolio/values
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Bera's values>.1.",
+  "more": false,
+  "days": []
+}

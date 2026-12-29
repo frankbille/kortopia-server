@@ -1,0 +1,18 @@
+GET /api/v1/server
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "apiVersion": 1,
+  "version": "<the version>",
+  "signUp": true,
+  "publicCatalog": true,
+  "providers": [
+    {
+      "id": "main",
+      "name": "Moss ID"
+    }
+  ]
+}

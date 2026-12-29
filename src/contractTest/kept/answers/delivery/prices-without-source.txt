@@ -1,0 +1,11 @@
+POST /api/v1/ingest/prices?currency=EUR&day=2024-06-10
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "The request doesn't follow the contract"
+}

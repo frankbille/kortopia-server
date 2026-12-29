@@ -1,0 +1,23 @@
+POST /api/v1/ingest/images
+
+422
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": false,
+  "code": "too_many_refused",
+  "added": 1,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 1,
+  "refused": [
+    {
+      "line": 2,
+      "id": "en/moss1-999",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    }
+  ]
+}

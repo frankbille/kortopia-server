@@ -1,0 +1,11 @@
+POST /api/v1/auth/sign-up
+
+403
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 403,
+  "code": "sign_up_off",
+  "detail": "An administrator has to make a user for you"
+}

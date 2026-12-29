@@ -1,0 +1,244 @@
+POST /api/v1/portfolio/sync
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Malou's portfolio>.2.",
+  "more": false,
+  "refused": [
+    {
+      "id": "not a UUID",
+      "code": "invalid",
+      "detail": "id must be a UUID"
+    },
+    {
+      "id": "",
+      "code": "invalid",
+      "detail": "id must be a UUID"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000102",
+      "code": "invalid",
+      "detail": "copy must be a UUID"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000103",
+      "code": "invalid",
+      "detail": "copy must be a UUID"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000104",
+      "code": "invalid",
+      "detail": "type must be add, change, remove or restore"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000105",
+      "code": "invalid",
+      "detail": "type must be add, change, remove or restore"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000106",
+      "code": "invalid",
+      "detail": "card is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000107",
+      "code": "invalid",
+      "detail": "card.id is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000108",
+      "code": "invalid",
+      "detail": "card.id has at most 120 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000109",
+      "code": "invalid",
+      "detail": "card.id isn't the id of a card"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000110",
+      "code": "invalid",
+      "detail": "card.versions is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000111",
+      "code": "invalid",
+      "detail": "card.versions has at most 100 versions"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000112",
+      "code": "invalid",
+      "detail": "version is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000113",
+      "code": "invalid",
+      "detail": "version has at most 100 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000114",
+      "code": "invalid",
+      "detail": "card.name is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000115",
+      "code": "invalid",
+      "detail": "card.name has at most 200 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000116",
+      "code": "invalid",
+      "detail": "card.name has a character that can't be saved"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000117",
+      "code": "invalid",
+      "detail": "card.number is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000118",
+      "code": "invalid",
+      "detail": "card.number has at most 40 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000119",
+      "code": "invalid",
+      "detail": "card.setID is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000120",
+      "code": "invalid",
+      "detail": "card.setID has at most 120 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000121",
+      "code": "invalid",
+      "detail": "card.setName is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000122",
+      "code": "invalid",
+      "detail": "card.setName has at most 200 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000123",
+      "code": "invalid",
+      "detail": "card.image has at most 500 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000124",
+      "code": "invalid",
+      "detail": "card is too large"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000125",
+      "code": "invalid",
+      "detail": "version is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000126",
+      "code": "invalid",
+      "detail": "version has at most 100 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000127",
+      "code": "invalid",
+      "detail": "condition has at most 40 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000128",
+      "code": "invalid",
+      "detail": "at must be a time in milliseconds"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000129",
+      "code": "invalid",
+      "detail": "at must be a time in milliseconds"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000130",
+      "code": "invalid",
+      "detail": "at must be a time in milliseconds"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000200",
+      "code": "invalid",
+      "detail": "version or condition is needed"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000201",
+      "code": "invalid",
+      "detail": "version has at most 100 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000202",
+      "code": "invalid",
+      "detail": "condition has at most 40 characters"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000203",
+      "code": "unknown_copy",
+      "detail": "There is no such copy"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000204",
+      "code": "invalid",
+      "detail": "copy must be a UUID"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000205",
+      "code": "invalid",
+      "detail": "at must be a time in milliseconds"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000206",
+      "code": "unknown_copy",
+      "detail": "There is no such copy"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000207",
+      "code": "unknown_copy",
+      "detail": "There is no such copy"
+    }
+  ],
+  "copies": [
+    {
+      "id": "00000000-0000-1000-8000-000000000001",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "",
+      "addedAt": 1717200000000
+    },
+    {
+      "id": "00000000-0000-1000-8000-000000000002",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "",
+      "addedAt": 1717200000000
+    }
+  ],
+  "removed": []
+}

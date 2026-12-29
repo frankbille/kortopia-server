@@ -1,0 +1,11 @@
+GET /api/v1/rates
+
+404
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 404,
+  "code": "no_rates",
+  "detail": "This server has no exchange rates yet"
+}

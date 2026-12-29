@@ -1,0 +1,23 @@
+POST /api/v1/ingest/images
+
+422
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": false,
+  "code": "too_many_refused",
+  "added": 0,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 1,
+  "refused": [
+    {
+      "line": 1,
+      "id": "en/wide-1",
+      "code": "invalid",
+      "detail": "A picture is from 16x16 to 3000x3000"
+    }
+  ]
+}

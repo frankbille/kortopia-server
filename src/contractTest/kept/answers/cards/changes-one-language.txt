@@ -1,0 +1,37 @@
+GET /api/v1/changes/cards?language=ja
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.hPUMzQZt.3.",
+  "more": false,
+  "sets": [
+    {
+      "id": "ja/koke1",
+      "language": "ja",
+      "name": "こけの谷",
+      "releaseDate": "2023-11-10"
+    }
+  ],
+  "cards": [
+    {
+      "id": "ja/koke1-001",
+      "set": "ja/koke1",
+      "name": "ペブリット",
+      "names": {
+        "en": "Pebblit"
+      },
+      "number": "001",
+      "versions": [
+        "normal"
+      ],
+      "reprinted": false,
+      "stamped": false,
+      "images": {}
+    }
+  ],
+  "removedSets": [],
+  "removedCards": []
+}

@@ -1,0 +1,11 @@
+GET /api/v1/me
+
+503
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 503,
+  "code": "unavailable",
+  "detail": "The database can't be reached right now"
+}

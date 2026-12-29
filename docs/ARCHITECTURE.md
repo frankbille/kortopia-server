@@ -150,6 +150,9 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 | `./gradlew test` | All tests on SQLite |
 | `./gradlew testPostgres` | The same tests on PostgreSQL, in a container that comes and goes by itself |
 | `./gradlew test --tests '*Portfolio*'` | Some of them |
+| `./gradlew contractTest` | The tests that hold the API and the database still, on the program from this checkout |
+| `./gradlew contractTest -PcontractImage=ghcr.io/frankbille/kortopia-server:latest` | The same on a published image |
+| `./gradlew writeKeptAnswers` | Writes what they compare with again. `--tests '*Card*'` does it for some of them |
 | `./gradlew bootRun` | Starts the server, with the two `KORTOPIA_ADMIN_` variables set |
 | `docker build -t ghcr.io/frankbille/kortopia-server:try .` | The image. `KORTOPIA_VERSION=try docker compose up -d` starts it |
 | `scripts/smoke.py http://localhost:8080` | Goes through a running server from outside |
@@ -158,7 +161,21 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
 written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`). **No test uses the internet**: fetching exchange rates is turned off for all of them in `src/test/resources/config`, and those that are about it have a source of their own (`FakeBank`).
 
-GitHub (`.github/workflows/build.yml`) runs all tests on both databases, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
+**The contract tests** (`src/contractTest`) hold still what phones, the program that delivers and the next version of the server rely on. They know nothing of the code: the build gives them no class from `src/main`.
+They get the finished program, start it with settings, a PostgreSQL and a data folder as a user does, and use only HTTP and SQL. So they stay the same when all of the code becomes another.
+
+- `kept/answers` has a readable file for each answer: what was asked, the status, the headers and every field. `Disguise` hides only what is new each time. `ContractCoverageTest` fails when an operation, a status or a code
+  has no file.
+- `kept/access.txt` says who may do what, `kept/database.txt` how the tables are, and `kept/rows.txt` what is in them after everything has been done once.
+- `UpgradeTest` fills a server of the version before the rewrite, whose image is fixed by its checksum in `ServerProgram`, and starts the new version on the same database and folder. Nobody may notice.
+- `together` has phones that sync while everything changes, and several who ask for the same thing at the same moment.
+- `running` starts servers with every setting in the README, with unsafe ones, without a database, and stops them in the middle of something. `SettingsAreTestedTest` fails when a setting in the README has no test.
+- `PretendProvider` and `PretendBank` stand in for the sign-in provider and the bank.
+
+When one fails, the message says which line of which file is another. If the change is meant, write the files again, read the difference, and explain it in the pull request.
+A new migration has to be written into `kept/database.txt` in the same way, and is held from then on.
+
+GitHub (`.github/workflows/build.yml`) runs all tests on both databases and the contract tests, builds the image on both platforms and runs `smoke.py` against it with an empty database. On `main` and for version tags the
 images that were tried are then published. Pull requests do everything but publish.
 
 After a push to `main`, the job `deploy` asks Coolify to start the new `latest`, and waits until `/api/v1/server` has this commit in `version`. A newer commit is fine too. One push to `main` is finished before

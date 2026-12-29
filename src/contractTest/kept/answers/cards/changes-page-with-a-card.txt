@@ -1,0 +1,27 @@
+GET /api/v1/changes/cards?limit=1&cursor=<epoch>.hMcQqEDj.1.0ja/koke1
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.hMcQqEDj.2.1en/moss1-%3F+é",
+  "more": true,
+  "sets": [],
+  "cards": [
+    {
+      "id": "en/moss1-%3F+é",
+      "set": "en/moss1",
+      "name": "Mossy <\\> <U+2028> 🌿",
+      "number": "?",
+      "versions": [
+        ""
+      ],
+      "reprinted": false,
+      "stamped": false,
+      "images": {}
+    }
+  ],
+  "removedSets": [],
+  "removedCards": []
+}

@@ -1,0 +1,11 @@
+POST /api/v1/me/delete
+
+409
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 409,
+  "code": "last_administrator",
+  "detail": "The server needs an administrator"
+}

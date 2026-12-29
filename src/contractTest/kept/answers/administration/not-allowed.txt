@@ -1,0 +1,11 @@
+GET /api/v1/admin/users
+
+403
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 403,
+  "code": "not_allowed",
+  "detail": "This key can't be used for that"
+}

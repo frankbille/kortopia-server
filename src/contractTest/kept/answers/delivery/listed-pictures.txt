@@ -1,0 +1,12 @@
+GET /api/v1/ingest/images
+
+200
+cache-control: no-store
+content-type: application/x-ndjson;charset=UTF-8
+
+{"card":"en/moss1-001","size":"large","sha256":"fa06e2a26adecb5ddf50911e49d541b6127ad0e8daa49586fb6ede9453120fb7","derived":false}
+{"card":"en/moss1-001","size":"small","sha256":"08cba7624b7e1181ea6ace478a8e88db640bf3e0266c477b75436914cdec1276","derived":false}
+{"card":"en/moss1-002","size":"large","sha256":"98178cf3261be5b84f25088ad6193763bc6d8ed59c9c96b87ff40983abbf016c","derived":false}
+{"card":"en/moss1-002","size":"small","sha256":"<checksum of the small picture made of Fernling>","derived":true}
+{"card":"ja/koke1-001","size":"large","sha256":"66dc983b42b14590cb71d44c0b55660acdaf037551df8f957b2409be6ff43eff","derived":false}
+{"card":"ja/koke1-001","size":"small","sha256":"8976d459403c04d782d526cf37ce1614fdd0e1af5b0cd7a40d83abda4973f789","derived":false}

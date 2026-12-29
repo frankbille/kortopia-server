@@ -1,0 +1,11 @@
+GET /api/v1/cards/en/moss1-001/prices/history?from=2024-06-31
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "A day is such as 2026-12-28"
+}

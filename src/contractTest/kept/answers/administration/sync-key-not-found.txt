@@ -1,0 +1,11 @@
+DELETE /api/v1/admin/sync-keys/00000000-0000-1000-8000-000000000001
+
+404
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 404,
+  "code": "not_found",
+  "detail": "There is no such key"
+}

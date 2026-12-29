@@ -1,0 +1,6 @@
+DELETE /api/v1/me/sessions/<the tablet's session>
+
+204
+cache-control: no-store
+
+(empty)

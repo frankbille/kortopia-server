@@ -1,0 +1,22 @@
+GET /api/v1/cards/en/moss1-001/prices/history?from=2024-06-01&to=2024-06-01
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "card": "en/moss1-001",
+  "series": [
+    {
+      "version": "normal",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "points": [
+        {
+          "day": "2024-06-01",
+          "market": 1
+        }
+      ]
+    }
+  ]
+}

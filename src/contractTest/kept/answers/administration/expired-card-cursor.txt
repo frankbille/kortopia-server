@@ -1,0 +1,11 @@
+GET /api/v1/changes/cards?cursor=<epoch>.hMcQqEDj.1.
+
+410
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 410,
+  "code": "cursor_expired",
+  "detail": "Begin again without a cursor"
+}

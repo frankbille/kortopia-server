@@ -1,0 +1,11 @@
+GET /api/v1/sets?language=English
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "A language is such as en, ja or zh-tw"
+}

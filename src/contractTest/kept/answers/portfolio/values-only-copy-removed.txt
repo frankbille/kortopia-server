@@ -1,0 +1,63 @@
+GET /api/v1/portfolio/values
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Disa's values>.3.",
+  "more": false,
+  "days": [
+    {
+      "day": "2024-06-10",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 0,
+      "copies": 0,
+      "unpriced": 0,
+      "olderPrice": 0
+    },
+    {
+      "day": "2024-06-11",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 0,
+      "copies": 0,
+      "unpriced": 0,
+      "olderPrice": 0,
+      "fromPrices": 0,
+      "fromCards": 0
+    },
+    {
+      "day": "2024-06-11",
+      "source": "tcgplayer",
+      "currency": "USD",
+      "value": 0,
+      "copies": 0,
+      "unpriced": 0,
+      "olderPrice": 0
+    },
+    {
+      "day": "2024-06-12",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 0,
+      "copies": 0,
+      "unpriced": 0,
+      "olderPrice": 0,
+      "fromPrices": 0,
+      "fromCards": 0
+    },
+    {
+      "day": "2024-06-13",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 0,
+      "copies": 0,
+      "unpriced": 0,
+      "olderPrice": 0,
+      "fromPrices": 0,
+      "fromCards": 0
+    }
+  ]
+}

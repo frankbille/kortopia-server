@@ -1,0 +1,63 @@
+GET /api/v1/portfolio/values
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Asrun's values>.3.",
+  "more": false,
+  "days": [
+    {
+      "day": "2024-06-10",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 375,
+      "copies": 4,
+      "unpriced": 1,
+      "olderPrice": 0
+    },
+    {
+      "day": "2024-06-11",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 765,
+      "copies": 6,
+      "unpriced": 1,
+      "olderPrice": 0,
+      "fromPrices": 75,
+      "fromCards": 315
+    },
+    {
+      "day": "2024-06-11",
+      "source": "tcgplayer",
+      "currency": "USD",
+      "value": 525,
+      "copies": 6,
+      "unpriced": 3,
+      "olderPrice": 0
+    },
+    {
+      "day": "2024-06-12",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 775,
+      "copies": 5,
+      "unpriced": 1,
+      "olderPrice": 4,
+      "fromPrices": 0,
+      "fromCards": 10
+    },
+    {
+      "day": "2024-06-13",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 150,
+      "copies": 5,
+      "unpriced": 3,
+      "olderPrice": 0,
+      "fromPrices": -5,
+      "fromCards": -620
+    }
+  ]
+}

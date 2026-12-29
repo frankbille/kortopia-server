@@ -1,0 +1,10 @@
+POST /api/v1/ingest/sets
+
+415
+content-type: application/problem+json
+
+{
+  "status": 415,
+  "code": "invalid",
+  "detail": "Files can't be sent here"
+}

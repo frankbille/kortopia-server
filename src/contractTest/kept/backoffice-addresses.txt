@@ -1,0 +1,176 @@
+GET /backoffice/sign-in
+    nobody: 200 text/html;charset=UTF-8
+    a signed-in administrator: 302 -> /backoffice
+    an app administrator's key: 200 text/html;charset=UTF-8
+GET /backoffice/sign-in/main
+    nobody: 303 -> <the provider>/authorize?...
+    a signed-in administrator: 303 -> <the provider>/authorize?...
+    an app administrator's key: 303 -> <the provider>/authorize?...
+GET /backoffice/sign-in/nobody
+    nobody: 404 text/html;charset=UTF-8
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 404 text/html;charset=UTF-8
+GET /backoffice/style.css
+    nobody: 200 text/css;charset=UTF-8
+    a signed-in administrator: 200 text/css;charset=UTF-8
+    an app administrator's key: 200 text/css;charset=UTF-8
+GET /backoffice
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards?q=pebb
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/xx
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en/set/moss1
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en/set/nothing
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en/card/moss1-001
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en/card/moss1-999
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en/card/moss1-001/small
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 image/jpeg
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en/card/moss1-001/large
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 image/png
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/cards/en/card/moss1-002/small
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/pictures
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/pictures/csv
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/csv;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/prices
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/prices/csv
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/csv;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/sets
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/sets/csv
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/csv;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/removed
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/removed/csv
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/csv;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/nothing
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/prices
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/prices/days
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/prices/changes
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/prices/faults
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/users
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/deliveries
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/keys
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/maintenance
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/maintenance/fetch-again
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/nothing-here
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/users/<theo>
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/users/<theo>/delete
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/users/nobody
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/deliveries/<the delivery of cards>
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/deliveries/nothing
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/keys/<the key>/withdraw
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/keys/nothing/withdraw
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 404 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in

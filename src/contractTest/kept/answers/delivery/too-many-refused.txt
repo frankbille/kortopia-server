@@ -1,0 +1,32 @@
+POST /api/v1/ingest/cards
+
+422
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": false,
+  "code": "too_many_refused",
+  "added": 17,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 3,
+  "refused": [
+    {
+      "line": 18,
+      "code": "invalid",
+      "detail": "The line isn't a JSON object"
+    },
+    {
+      "line": 19,
+      "code": "invalid",
+      "detail": "The line isn't a JSON object"
+    },
+    {
+      "line": 20,
+      "code": "invalid",
+      "detail": "The line isn't a JSON object"
+    }
+  ]
+}

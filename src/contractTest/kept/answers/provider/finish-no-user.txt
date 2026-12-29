@@ -1,0 +1,11 @@
+POST /api/v1/auth/oidc/finish
+
+403
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 403,
+  "code": "no_user",
+  "detail": "There is no user for you on this server. Ask its administrator"
+}

@@ -1,0 +1,7 @@
+HEAD /api/v1/cards/en/moss1-001
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+(empty)

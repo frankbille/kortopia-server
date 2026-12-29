@@ -1,0 +1,11 @@
+POST /api/v1/auth/oidc/finish
+
+403
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 403,
+  "code": "no_user",
+  "detail": "There is a user here that may be yours, but this provider isn't added to it. Sign in with its password and add it, or ask the administrator"
+}

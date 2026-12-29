@@ -1,0 +1,12 @@
+POST /api/v1/me/delete
+
+429
+cache-control: no-store
+content-type: application/problem+json
+retry-after: <seconds>
+
+{
+  "status": 429,
+  "code": "too_many_attempts",
+  "detail": "Too many attempts. Try again in 15 minutes"
+}

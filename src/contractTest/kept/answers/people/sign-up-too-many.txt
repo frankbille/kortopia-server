@@ -1,0 +1,12 @@
+POST /api/v1/auth/sign-up
+
+429
+cache-control: no-store
+content-type: application/problem+json
+retry-after: <seconds>
+
+{
+  "status": 429,
+  "code": "too_many_attempts",
+  "detail": "Too many attempts. Try again in 60 minutes"
+}

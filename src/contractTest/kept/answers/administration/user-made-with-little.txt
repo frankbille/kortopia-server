@@ -1,0 +1,14 @@
+POST /api/v1/admin/users
+
+201
+cache-control: no-store
+content-type: application/json
+
+{
+  "id": "<an id>",
+  "username": "vera",
+  "administrator": false,
+  "disabled": false,
+  "hasPassword": false,
+  "createdAt": <now>
+}

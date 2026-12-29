@@ -15,6 +15,10 @@ kotlin {
     }
 }
 
+// The tests that hold the API and the database still. They have no classes of the server on their classpath, so they can't use any:
+// they get the finished program, start it, and talk to it over HTTP and SQL. Keep it so.
+val contractTest: SourceSet = sourceSets.create("contractTest")
+
 repositories { mavenCentral() }
 
 dependencies {
@@ -38,6 +42,16 @@ dependencies {
     testImplementation("org.testcontainers:testcontainers-postgresql")
     testImplementation("tools.jackson.dataformat:jackson-dataformat-yaml")
     testImplementation(libs.json.schema.validator)
+
+    "contractTestImplementation"(platform(libs.spring.boot.bom)) // only for the versions
+    "contractTestImplementation"("org.junit.jupiter:junit-jupiter")
+    "contractTestImplementation"("org.assertj:assertj-core")
+    "contractTestImplementation"("org.testcontainers:testcontainers-postgresql")
+    "contractTestImplementation"("org.postgresql:postgresql")
+    "contractTestImplementation"("tools.jackson.core:jackson-databind")
+    "contractTestImplementation"("org.yaml:snakeyaml")
+    "contractTestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    "contractTestRuntimeOnly"("org.slf4j:slf4j-nop")
 }
 
 springBoot { buildInfo { excludes = setOf("time") } } // without the time, the same code gives the same jar
@@ -63,4 +77,48 @@ val testPostgres by tasks.registering(Test::class) {
     shouldRunAfter(tasks.test)
 }
 
-tasks.check { dependsOn(testPostgres) }
+/** What the contract tests start: the program that was just built, or the one in a published image (`-PcontractImage=`). */
+abstract class ContractServer : CommandLineArgumentProvider {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val program: RegularFileProperty
+
+    @get:Input
+    @get:Optional
+    abstract val image: Property<String>
+
+    override fun asArguments() = listOfNotNull(
+        "-Dcontract.program=${program.get().asFile}",
+        image.orNull?.let { "-Dcontract.image=$it" },
+    )
+}
+
+fun Test.contractTests() {
+    group = "verification"
+    testClassesDirs = contractTest.output.classesDirs
+    classpath = contractTest.runtimeClasspath
+    jvmArgumentProviders.add(
+        objects.newInstance<ContractServer>().apply {
+            program = tasks.bootJar.flatMap { it.archiveFile }
+            image = providers.gradleProperty("contractImage")
+        },
+    )
+    inputs.file("api/openapi.yaml").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("README.md").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file("docker-compose.yml").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+tasks.register<Test>(contractTest.name) {
+    description = "Checks that the API and the database are what they were. Needs Docker."
+    contractTests()
+    inputs.dir("src/contractTest").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+tasks.register<Test>("writeKeptAnswers") {
+    description = "Writes what the contract tests compare with again. That is a change to the contract: see CLAUDE.md."
+    contractTests()
+    systemProperty("contract.write", "true")
+    outputs.upToDateWhen { false }
+}
+
+tasks.check { dependsOn(testPostgres, contractTest.name) }

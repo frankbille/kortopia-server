@@ -1,0 +1,11 @@
+POST /api/v1/ingest/sets
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "Only gzip is understood as Content-Encoding"
+}

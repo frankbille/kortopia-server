@@ -1,0 +1,20 @@
+GET /api/v1/changes/cards?limit=1
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.hMcQqEDj.1.0en/fern1",
+  "more": true,
+  "sets": [
+    {
+      "id": "en/fern1",
+      "language": "en",
+      "name": "Fern \"Gully\" & Sons"
+    }
+  ],
+  "cards": [],
+  "removedSets": [],
+  "removedCards": []
+}

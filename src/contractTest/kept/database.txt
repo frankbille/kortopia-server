@@ -1,0 +1,398 @@
+table administrator_action
+    number          integer not null
+    at              bigint not null
+    who             text not null
+    way             text not null
+    what            text not null
+    about           text
+  constraint administrator_action_pkey: PRIMARY KEY (number)
+  index administrator_action_pkey: CREATE UNIQUE INDEX administrator_action_pkey ON public.administrator_action USING btree (number)
+
+table app_user
+    id              text not null
+    username        text not null
+    username_key    text not null
+    email           text
+    email_key       text
+    email_trusted   boolean not null
+    password_hash   text
+    administrator   boolean not null
+    disabled        boolean not null
+    portfolio_rev   bigint not null
+    created_at      bigint not null
+  constraint app_user_email_key_key: UNIQUE (email_key)
+  constraint app_user_pkey: PRIMARY KEY (id)
+  constraint app_user_username_key_key: UNIQUE (username_key)
+  index app_user_email_key_key: CREATE UNIQUE INDEX app_user_email_key_key ON public.app_user USING btree (email_key)
+  index app_user_pkey: CREATE UNIQUE INDEX app_user_pkey ON public.app_user USING btree (id)
+  index app_user_username_key_key: CREATE UNIQUE INDEX app_user_username_key_key ON public.app_user USING btree (username_key)
+
+table backoffice_administrator
+    issuer          text not null
+    subject         text not null
+    name            text not null
+    signed_in_at    bigint not null
+  constraint backoffice_administrator_pkey: PRIMARY KEY (issuer, subject)
+  index backoffice_administrator_pkey: CREATE UNIQUE INDEX backoffice_administrator_pkey ON public.backoffice_administrator USING btree (issuer, subject)
+
+table backoffice_session
+    id              text not null
+    key_hash        text not null
+    provider        text not null
+    issuer          text not null
+    subject         text not null
+    admins_group    text not null
+    name            text not null
+    signed_in_at    bigint not null
+    expires_at      bigint not null
+  constraint backoffice_session_key_hash_key: UNIQUE (key_hash)
+  constraint backoffice_session_pkey: PRIMARY KEY (id)
+  index backoffice_session_key_hash_key: CREATE UNIQUE INDEX backoffice_session_key_hash_key ON public.backoffice_session USING btree (key_hash)
+  index backoffice_session_of: CREATE INDEX backoffice_session_of ON public.backoffice_session USING btree (issuer, subject)
+  index backoffice_session_pkey: CREATE UNIQUE INDEX backoffice_session_pkey ON public.backoffice_session USING btree (id)
+
+table card
+    id              text not null
+    set_id          text not null
+    language        text not null
+    position        integer not null
+    body            text not null
+    details         text not null
+    small_image     text
+    large_image     text
+    removed         boolean not null
+    rev             bigint not null
+    updated_at      bigint not null
+  constraint card_pkey: PRIMARY KEY (id)
+  constraint card_set_id_fkey: FOREIGN KEY (set_id) REFERENCES card_set(id)
+  index card_in_set: CREATE INDEX card_in_set ON public.card USING btree (set_id, "position", id)
+  index card_pkey: CREATE UNIQUE INDEX card_pkey ON public.card USING btree (id)
+  index card_rev: CREATE INDEX card_rev ON public.card USING btree (rev, id)
+
+table card_image
+    card_id         text not null
+    size            text not null
+    sha256          text not null
+    content_type    text not null
+    bytes           integer not null
+    width           integer not null
+    height          integer not null
+    derived         boolean not null
+    updated_at      bigint not null
+  constraint card_image_card_id_fkey: FOREIGN KEY (card_id) REFERENCES card(id)
+  constraint card_image_pkey: PRIMARY KEY (card_id, size)
+  index card_image_file: CREATE INDEX card_image_file ON public.card_image USING btree (sha256)
+  index card_image_pkey: CREATE UNIQUE INDEX card_image_pkey ON public.card_image USING btree (card_id, size)
+
+table card_index
+    card_id         text not null
+    names           text not null
+    keys            text not null
+    number          integer
+  constraint card_index_card_id_fkey: FOREIGN KEY (card_id) REFERENCES card(id) ON DELETE CASCADE
+  constraint card_index_pkey: PRIMARY KEY (card_id)
+  index card_index_pkey: CREATE UNIQUE INDEX card_index_pkey ON public.card_index USING btree (card_id)
+
+table card_set
+    id              text not null
+    language        text not null
+    body            text not null
+    removed         boolean not null
+    rev             bigint not null
+    updated_at      bigint not null
+  constraint card_set_pkey: PRIMARY KEY (id)
+  index card_set_pkey: CREATE UNIQUE INDEX card_set_pkey ON public.card_set USING btree (id)
+  index card_set_rev: CREATE INDEX card_set_rev ON public.card_set USING btree (rev, id)
+
+table delivery
+    id              text not null
+    kind            text not null
+    about           text
+    key_id          text not null
+    key_name        text not null
+    began_at        bigint not null
+    ended_at        bigint not null
+    requests        integer not null
+    outcome         text not null
+    note            text
+    added           integer not null
+    changed         integer not null
+    unchanged       integer not null
+    removed         integer not null
+    refused         integer not null
+  constraint delivery_pkey: PRIMARY KEY (id)
+  index delivery_newest: CREATE INDEX delivery_newest ON public.delivery USING btree (began_at, id)
+  index delivery_pkey: CREATE UNIQUE INDEX delivery_pkey ON public.delivery USING btree (id)
+
+table delivery_refused
+    delivery_id     text not null
+    number          integer not null
+    line            integer not null
+    item            text
+    code            text not null
+    detail          text not null
+  constraint delivery_refused_delivery_id_fkey: FOREIGN KEY (delivery_id) REFERENCES delivery(id) ON DELETE CASCADE
+  constraint delivery_refused_pkey: PRIMARY KEY (delivery_id, number)
+  index delivery_refused_pkey: CREATE UNIQUE INDEX delivery_refused_pkey ON public.delivery_refused USING btree (delivery_id, number)
+
+table exchange_rate
+    day             integer not null
+    rates           text not null
+  constraint exchange_rate_pkey: PRIMARY KEY (day)
+  index exchange_rate_pkey: CREATE UNIQUE INDEX exchange_rate_pkey ON public.exchange_rate USING btree (day)
+
+table feed
+    name            text not null
+    rev             bigint not null
+  constraint feed_pkey: PRIMARY KEY (name)
+  index feed_pkey: CREATE UNIQUE INDEX feed_pkey ON public.feed USING btree (name)
+
+table identity
+    id              text not null
+    user_id         text not null
+    issuer          text not null
+    subject         text not null
+    provider        text not null
+    email           text
+    created_at      bigint not null
+    confirmed_at    bigint
+    refreshes       boolean not null default false
+  constraint identity_issuer_subject_key: UNIQUE (issuer, subject)
+  constraint identity_pkey: PRIMARY KEY (id)
+  constraint identity_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index identity_issuer_subject_key: CREATE UNIQUE INDEX identity_issuer_subject_key ON public.identity USING btree (issuer, subject)
+  index identity_of_user: CREATE INDEX identity_of_user ON public.identity USING btree (user_id)
+  index identity_pkey: CREATE UNIQUE INDEX identity_pkey ON public.identity USING btree (id)
+
+table identity_past
+    user_id         text not null
+    issuer          text not null
+    subject         text not null
+  constraint identity_past_pkey: PRIMARY KEY (issuer, subject, user_id)
+  constraint identity_past_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index identity_past_of_user: CREATE INDEX identity_past_of_user ON public.identity_past USING btree (user_id)
+  index identity_past_pkey: CREATE UNIQUE INDEX identity_past_pkey ON public.identity_past USING btree (issuer, subject, user_id)
+
+table last_delivery
+    kind            text not null
+    at              bigint not null
+  constraint last_delivery_pkey: PRIMARY KEY (kind)
+  index last_delivery_pkey: CREATE UNIQUE INDEX last_delivery_pkey ON public.last_delivery USING btree (kind)
+
+table oidc_attempt
+    state_hash      text not null
+    provider        text not null
+    nonce           text not null
+    verifier        text not null
+    browser_hash    text not null
+    app_challenge   text not null
+    app_state       text not null
+    code_hash       text
+    issuer          text
+    subject         text
+    email           text
+    email_verified  boolean
+    preferred_name  text
+    expires_at      bigint not null
+    backoffice      boolean not null default false
+    in_users_group  boolean
+    refresh_token   text
+  constraint oidc_attempt_code_hash_key: UNIQUE (code_hash)
+  constraint oidc_attempt_pkey: PRIMARY KEY (state_hash)
+  index oidc_attempt_code_hash_key: CREATE UNIQUE INDEX oidc_attempt_code_hash_key ON public.oidc_attempt USING btree (code_hash)
+  index oidc_attempt_pkey: CREATE UNIQUE INDEX oidc_attempt_pkey ON public.oidc_attempt USING btree (state_hash)
+
+table portfolio_change
+    user_id         text not null
+    id              text not null
+    received_at     bigint not null
+  constraint portfolio_change_pkey: PRIMARY KEY (user_id, id)
+  constraint portfolio_change_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index portfolio_change_age: CREATE INDEX portfolio_change_age ON public.portfolio_change USING btree (received_at)
+  index portfolio_change_pkey: CREATE UNIQUE INDEX portfolio_change_pkey ON public.portfolio_change USING btree (user_id, id)
+
+table portfolio_copy
+    user_id         text not null
+    id              text not null
+    card_id         text not null
+    card            text not null
+    version         text not null
+    condition       text not null
+    added_at        bigint not null
+    removed_at      bigint
+    rev             bigint not null
+  constraint portfolio_copy_pkey: PRIMARY KEY (user_id, id)
+  constraint portfolio_copy_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index portfolio_copy_card: CREATE INDEX portfolio_copy_card ON public.portfolio_copy USING btree (card_id)
+  index portfolio_copy_pkey: CREATE UNIQUE INDEX portfolio_copy_pkey ON public.portfolio_copy USING btree (user_id, id)
+  index portfolio_copy_rev: CREATE INDEX portfolio_copy_rev ON public.portfolio_copy USING btree (user_id, rev, id)
+
+table portfolio_copy_past
+    user_id         text not null
+    copy_id         text not null
+    until_at        bigint not null
+    version         text not null
+    condition       text not null
+  constraint portfolio_copy_past_pkey: PRIMARY KEY (user_id, copy_id, until_at)
+  constraint portfolio_copy_past_user_id_copy_id_fkey: FOREIGN KEY (user_id, copy_id) REFERENCES portfolio_copy(user_id, id) ON DELETE CASCADE
+  index portfolio_copy_past_pkey: CREATE UNIQUE INDEX portfolio_copy_past_pkey ON public.portfolio_copy_past USING btree (user_id, copy_id, until_at)
+
+table portfolio_value
+    user_id         text not null
+    source          text not null
+    currency        text not null
+    day             integer not null
+    value           bigint not null
+    copies          integer not null
+    unpriced        integer not null
+    older_price     integer not null
+    from_prices     bigint
+    from_cards      bigint
+    rev             bigint not null
+  constraint portfolio_value_pkey: PRIMARY KEY (user_id, source, currency, day)
+  constraint portfolio_value_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index portfolio_value_pkey: CREATE UNIQUE INDEX portfolio_value_pkey ON public.portfolio_value USING btree (user_id, source, currency, day)
+  index portfolio_value_rev: CREATE INDEX portfolio_value_rev ON public.portfolio_value USING btree (user_id, rev, day, source, currency)
+
+table portfolio_value_work
+    user_id         text not null
+    rev             bigint not null
+    from_day        integer
+    marks           bigint not null
+  constraint portfolio_value_work_pkey: PRIMARY KEY (user_id)
+  constraint portfolio_value_work_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index portfolio_value_work_pkey: CREATE UNIQUE INDEX portfolio_value_work_pkey ON public.portfolio_value_work USING btree (user_id)
+
+table price_day
+    source          text not null
+    currency        text not null
+    day             integer not null
+    language        text not null
+    prices          integer not null
+    value           bigint not null
+    day_before      integer
+    compared        integer not null
+    rose            integer not null
+    fell            integer not null
+    from_prices     bigint not null
+  constraint price_day_pkey: PRIMARY KEY (source, currency, day, language)
+  index price_day_pkey: CREATE UNIQUE INDEX price_day_pkey ON public.price_day USING btree (source, currency, day, language)
+
+table price_day_work
+    day             integer not null
+    todo            boolean not null
+    follow          boolean not null
+    marks           bigint not null
+    done_at         bigint not null
+  constraint price_day_work_pkey: PRIMARY KEY (day)
+  index price_day_work_pkey: CREATE UNIQUE INDEX price_day_work_pkey ON public.price_day_work USING btree (day)
+
+table price_jump
+    day             integer not null
+    series_id       integer not null
+    day_before      integer not null
+    amount_before   integer not null
+    offer_before    boolean not null
+    amount          integer not null
+    offer           boolean not null
+  constraint price_jump_pkey: PRIMARY KEY (day, series_id)
+  index price_jump_pkey: CREATE UNIQUE INDEX price_jump_pkey ON public.price_jump USING btree (day, series_id)
+  index price_jump_series: CREATE INDEX price_jump_series ON public.price_jump USING btree (series_id, day)
+
+table price_point
+    series_id       integer not null
+    day             integer not null
+    market          integer
+    low             integer
+  constraint price_point_pkey: PRIMARY KEY (series_id, day)
+  constraint price_point_series_id_fkey: FOREIGN KEY (series_id) REFERENCES price_series(id)
+  index price_point_day: CREATE INDEX price_point_day ON public.price_point USING btree (day)
+  index price_point_pkey: CREATE UNIQUE INDEX price_point_pkey ON public.price_point USING btree (series_id, day)
+
+table price_series
+    id              integer not null
+    card_id         text not null
+    language        text not null
+    version         text not null
+    source          text not null
+    currency        text not null
+    day             integer not null
+    market          integer
+    low             integer
+    rev             bigint not null
+  constraint price_series_card_id_fkey: FOREIGN KEY (card_id) REFERENCES card(id)
+  constraint price_series_card_id_version_source_currency_key: UNIQUE (card_id, version, source, currency)
+  constraint price_series_pkey: PRIMARY KEY (id)
+  index price_series_card_id_version_source_currency_key: CREATE UNIQUE INDEX price_series_card_id_version_source_currency_key ON public.price_series USING btree (card_id, version, source, currency)
+  index price_series_pkey: CREATE UNIQUE INDEX price_series_pkey ON public.price_series USING btree (id)
+  index price_series_rev: CREATE INDEX price_series_rev ON public.price_series USING btree (rev, id)
+
+table price_source
+    source          text not null
+    currency        text not null
+    day             integer not null
+  constraint price_source_pkey: PRIMARY KEY (source, currency)
+  index price_source_pkey: CREATE UNIQUE INDEX price_source_pkey ON public.price_source USING btree (source, currency)
+
+table server_state
+    id              integer not null
+    epoch           text not null
+  constraint server_state_id_check: CHECK ((id = 1))
+  constraint server_state_pkey: PRIMARY KEY (id)
+  index server_state_pkey: CREATE UNIQUE INDEX server_state_pkey ON public.server_state USING btree (id)
+
+table session
+    id              text not null
+    user_id         text not null
+    key_hash        text not null
+    next_hash       text
+    device          text not null
+    signed_in_at    bigint not null
+    last_used_at    bigint not null
+    expires_at      bigint not null
+    identity_id     text
+    token_provider  text
+    refresh_token   text
+    token_key       text
+    next_token_key  text
+    confirmed_at    bigint
+    ask_at          bigint
+  constraint session_identity_id_fkey: FOREIGN KEY (identity_id) REFERENCES identity(id) ON DELETE SET NULL
+  constraint session_key_hash_key: UNIQUE (key_hash)
+  constraint session_next_hash_key: UNIQUE (next_hash)
+  constraint session_pkey: PRIMARY KEY (id)
+  constraint session_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index session_key_hash_key: CREATE UNIQUE INDEX session_key_hash_key ON public.session USING btree (key_hash)
+  index session_next_hash_key: CREATE UNIQUE INDEX session_next_hash_key ON public.session USING btree (next_hash)
+  index session_of_user: CREATE INDEX session_of_user ON public.session USING btree (user_id)
+  index session_pkey: CREATE UNIQUE INDEX session_pkey ON public.session USING btree (id)
+
+table sync_key
+    id              text not null
+    name            text not null
+    key_hash        text not null
+    created_at      bigint not null
+    last_used_at    bigint
+  constraint sync_key_key_hash_key: UNIQUE (key_hash)
+  constraint sync_key_pkey: PRIMARY KEY (id)
+  index sync_key_key_hash_key: CREATE UNIQUE INDEX sync_key_key_hash_key ON public.sync_key USING btree (key_hash)
+  index sync_key_pkey: CREATE UNIQUE INDEX sync_key_pkey ON public.sync_key USING btree (id)
+
+table user_activity
+    user_id         text not null
+    at              bigint not null
+  constraint user_activity_pkey: PRIMARY KEY (user_id)
+  constraint user_activity_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index user_activity_pkey: CREATE UNIQUE INDEX user_activity_pkey ON public.user_activity USING btree (user_id)
+
+anything else, such as sequences, views, triggers and functions
+  none
+
+migrations, with Flyway's checksum of each
+  V1__first_version.sql 683144782 done
+  V2__value_for_each_day.sql 1979554509 done
+  V4__exchange_rates.sql 1592390569 done
+  V5__groups_and_backoffice.sql 487115771 done
+  V6__card_index.sql -1069843067 done
+  V7__totals_of_each_day.sql -1079728800 done
+  V8__users_keys_and_deliveries.sql -1128574524 done

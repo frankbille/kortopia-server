@@ -1,0 +1,8 @@
+GET /api/v1/images/en/fern1-001/large?v=<version of the JPEG>
+
+200
+cache-control: private, max-age=31536000, immutable
+content-type: image/jpeg
+etag: "<checksum of the JPEG>"
+
+<the bytes of the JPEG>

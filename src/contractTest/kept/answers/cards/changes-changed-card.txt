@@ -1,0 +1,26 @@
+GET /api/v1/changes/cards?cursor=<epoch>.hMcQqEDj.3.
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.hMcQqEDj.4.",
+  "more": false,
+  "sets": [],
+  "cards": [
+    {
+      "id": "en/moss1-002",
+      "set": "en/moss1",
+      "name": "Fernling",
+      "number": "002",
+      "versions": [],
+      "rarity": "Rare",
+      "reprinted": false,
+      "stamped": false,
+      "images": {}
+    }
+  ],
+  "removedSets": [],
+  "removedCards": []
+}
