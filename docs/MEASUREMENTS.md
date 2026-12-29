@@ -37,9 +37,45 @@ What it means:
 
 - **A phone's first sync is less than 1 MB and half a second of work.** The daily one is about 130 KB on a day when half of the prices move, and a few hundred bytes when nothing did.
 - The generated cards have no pictures. Each card with pictures has two checksums that can't be compressed, so real cards take some hundred KB more.
-- Give the server 512 MB, and PostgreSQL 256 MB or more. The most it was seen to use was 433 MB, while somebody tried to bring it down: 32,000 sign-ins with long names, eight
-  pictures of 3000x3000 at once, a gzip bomb, and six phones with 50,000 of the largest copies. It kept answering and didn't restart.
+- Give the server 512 MB, or better 640, and PostgreSQL 256 MB or more. The most the server was seen to use is 492 MB, see [With JPA](#with-jpa).
 - The time for "a year in the database" is with a year of rows put straight into the database. Delivering 365 days through the API wasn't measured.
+
+## With JPA
+
+29 December 2026: the version with Hibernate and Spring Data JPA, and the one before it, measured one after the other in the same way. The two with 500,000 prices and 50,000 copies are from another program, which made much of everything.
+
+| What | Before | After |
+|---|---|---|
+| Start with an empty database, until it answers | 2.7 s | 5.6 s |
+| Start with a year of prices and 47,000 cards | 2.6 s | 5.4 s |
+| Memory after the start | 282 MB | 380 MB |
+| Memory after all of the measurement | 383 MB | 457 MB |
+| Deliver 25,000 cards | 1.5 s | 1.7 s |
+| The same cards again | 320 ms | 393 ms |
+| The next day's prices, 40,000 | 1.5 s | 1.7 s |
+| The same day again | 332 ms | 413 ms |
+| An old day that is imported, each of 5 | 0.9 s | 0.9 s |
+| 500,000 prices in one delivery | 24.5 s | 25.9 s |
+| A phone's first sync: all cards | 220 ms | 381 ms |
+| A phone's first sync: all prices | 227 ms | 290 ms |
+| Five phones' first sync at the same time | 691 ms | 785 ms |
+| Daily sync: prices | 65 ms | 85 ms |
+| Daily sync: cards, when nothing changed | 5 ms | 7 ms |
+| Daily sync: portfolio, when nothing changed | 4 ms | 4 ms |
+| 1,000 copies up, the first time after a start | 104 ms | 222 ms |
+| The value of all days after that | 315 ms | 829 ms |
+| A copy added a year ago: until all days are right | 448 ms | 450 ms |
+| An import of 50,000 copies | 1.9 s | 2.0 s |
+| A full set, and a year of prices for a card | 4 and 5 ms | 4 and 5 ms |
+| All 365 days of totals, worked out from nothing | 51 s | 52 s |
+| The backoffice: overview, search, cards without a price | 51, 131, 195 ms | 51, 131, 193 ms |
+
+- **The start takes twice as long, and the server needs 75 to 100 MB more.** Hibernate and Spring Data are 9,000 more classes, and all queries are checked at the start.
+- **The first request of a kind after a start is slower**, as more code has to warm up. The sixth portfolio of 1,000 copies in a row took 54 ms to move up, and 47 before.
+- **It fits in 512 MB, but with little to spare**: 474 MB at most during this measurement, and 492 MB with the worst that is allowed at the same time: two deliveries of 500,000 prices, five users who each
+  import 50,000 of the largest copies, eight pictures of 3000x3000 and 200 sign-ins. The version before used 437 MB for that. For this the `Dockerfile` gives 224 MB for data (192 was too little, and with 256 the server was stopped),
+  and 48 MB for compiled code, which otherwise grew to 74.
+- Thousands of ids in an `IN` made a delivery of 500,000 prices take 34.5 seconds. With `anyOf` it is 25.
 
 ## The value of each day
 
@@ -171,7 +207,7 @@ The request doesn't wait for the answer. What it costs is that the server does t
 
 ## What was tried
 
-**Starting faster was tried and turned down.** With Java's AOT cache the server started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.
+**Starting faster was tried and turned down.** With Java's AOT cache the server, then without JPA, started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.
 The cache also has to be made on each platform. A server that starts once a week doesn't need it.
 
 Measure again: `scripts/measure.py`: about 3 minutes, most of it for filling in a year of prices and their totals. It starts its own containers on port 18099 and removes them. A second argument is the number of days of prices: `scripts/measure.py <image> 1095` for three years, where only the cards of the portfolio have prices further back than a year.

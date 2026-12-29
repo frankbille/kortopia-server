@@ -117,6 +117,8 @@ Links: [PostgreSQL versions](https://endoflife.date/postgresql), [MySQL insert o
 A repository has names like `findByIdAndIsRemovedFalse`, and a query in JPQL where a name isn't enough. A few classes have SQL, and `ArchitectureTest` has the list of them:
 writing up to 500,000 prices in one delivery, and adding up all prices of a day. JPA would have to make an object for each row, and there the database is many times faster.
 
+JPA costs a start that takes twice as long and 75 to 100 MB of memory, measured in [MEASUREMENTS.md](MEASUREMENTS.md#with-jpa). What it gives is less code, that looks like other programs.
+
 What JPA offers and isn't used, because each of them hides when the database is asked, or what it is asked:
 
 - **Relations between entities.** An entity has the id of the other one, and a query joins them. Then nothing is fetched by surprise, and nothing one by one.
