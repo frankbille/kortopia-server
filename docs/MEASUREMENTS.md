@@ -61,6 +61,16 @@ What it means:
 - The memory of the server is as before.
 - Not measured: many users with large portfolios. They are worked out one after the other.
 
+## The backoffice
+
+29 December 2026, with 45,000 cards with pictures, and a year of prices for 44,000 of them (16.1 million rows). SQLite, and the program started directly on the same Mac with the memory setting of the image.
+
+| Page | The first time | Median of 30 |
+|---|---|---|
+| Overview | 256 ms | 46 ms |
+
+Not measured with PostgreSQL yet. `scripts/measure.py` does it too, and has a list to add new pages to.
+
 ## What was tried
 
 **Starting faster was tried and turned down.** With Java's AOT cache the server started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.
