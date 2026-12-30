@@ -1,7 +1,7 @@
 # Kortopia server: notes for Claude
 
-The server for Kortopia, a native iPhone and iPad app for collectors of physical Pokémon cards (`frankbille/kortopia`). It has the cards, the prices, the pictures, the users and
-their portfolios. First of all for the owner's child, later maybe for more people than the family. It runs on a small server, in Coolify, and one person looks after it.
+The server for Kortopia, a native iPhone and iPad app for collectors of physical Pokémon cards in Denmark who trade face to face (`frankbille/kortopia`). It has the cards, the prices, the pictures, the users and
+their portfolios. It is for a small number of users, runs on a small server, in Coolify, and one person looks after it.
 
 Read `docs/ARCHITECTURE.md` before changing code: structure, how sync works, tests and known pitfalls. `docs/DECISIONS.md` says why things are as they are.
 Keep those files, `README.md` and this one up to date in the same commit when something they describe changes.

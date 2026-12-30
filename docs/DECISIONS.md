@@ -80,7 +80,7 @@ full first load into a local database, a number for the last change seen, and a 
 - **JSON with gzip**, not a binary format. The sizes are in [MEASUREMENTS.md](MEASUREMENTS.md). Everyone can read it with `curl`.
 - **iOS decides when an app may work in the background**, for about 30 seconds at a time, and never promises it. So a sync has to be short, and
   must be able to stop halfway and go on later. Cursors do that. The app should sync when it opens, and see the background as a bonus.
-- Not built: pushing changes to an app that is open. Asking again when the app comes to the front is enough for one family.
+- Not built: pushing changes to an app that is open. Asking again when the app comes to the front is enough for a small group of users.
 
 Links: [Linear on its sync](https://linear.app/now/rebuilding-delta-sync-read-path), [how it works, taken apart](https://github.com/wzhudev/reverse-linear-sync-engine),
 [PowerSync and GRDB](https://docs.powersync.com/client-sdks/orms/swift/grdb.md), [running PowerSync](https://docs.powersync.com/maintenance-ops/self-hosting/coolify.md),
@@ -518,7 +518,7 @@ Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Passw
 ## Who can read cards, prices and pictures
 
 `KORTOPIA_PUBLIC_CATALOG` is `false` by default: you must be signed in. The pictures belong to The Pokémon Company, and the data and the prices to those who collected
-them. Showing them to the family is one thing, handing them out to everybody on the internet is another. Portfolios are private whatever the setting is.
+them. Showing them to a small group of users is one thing, handing them out to everybody on the internet is another. Portfolios are private whatever the setting is.
 In the backoffice, cards and pictures are only for its administrators, also when the setting is `true`.
 
 ## Deployment
