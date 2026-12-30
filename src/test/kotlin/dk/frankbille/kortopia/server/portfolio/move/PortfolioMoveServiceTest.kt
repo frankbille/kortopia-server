@@ -15,6 +15,7 @@ import dk.frankbille.kortopia.server.portfolio.daily
 import dk.frankbille.kortopia.server.portfolio.does
 import dk.frankbille.kortopia.server.portfolio.entry
 import dk.frankbille.kortopia.server.portfolio.gone
+import dk.frankbille.kortopia.server.portfolio.graded
 import dk.frankbille.kortopia.server.portfolio.have
 import dk.frankbille.kortopia.server.portfolio.june
 import dk.frankbille.kortopia.server.portfolio.newId
@@ -83,8 +84,8 @@ class PortfolioMoveServiceTest {
 
     private fun past(user: String) =
         rows(
-            "SELECT copy_id, until_at, version, condition FROM portfolio_copy_past WHERE user_id = ? " +
-                "ORDER BY copy_id, until_at",
+            "SELECT copy_id, until_at, version, condition, grading_company, grading_grade " +
+                "FROM portfolio_copy_past WHERE user_id = ? ORDER BY copy_id, until_at",
             id(user),
         )
 
@@ -170,6 +171,48 @@ class PortfolioMoveServiceTest {
             // It is a removed copy of ben's.
             assertThat(benOne.sync(restore(removed.copyId))).isEmpty()
             assertThat(benOne.copies).containsKey(removed.copyId)
+        }
+    }
+
+    @Nested
+    inner class GradedCopies {
+
+        @Test
+        fun `keep their grading, number and past gradings when they are moved, and when they are moved back`() {
+            val anna = phone("anna")
+            val ben = phone("ben")
+            val copy = add(condition = "poor", grading = graded(number = "00000001"))
+            val removed = add(grading = graded("tag", "10", "A0000001"))
+            anna.sync(copy, removed)
+            anna.sync(
+                alter(copy.copyId, grading = graded(grade = "10", number = "00000001")),
+                remove(removed.copyId),
+            )
+            val before = sent(anna)
+            val pastBefore = past("anna")
+            assertThat(pastBefore.map { it["grading_company"] to it["grading_grade"] }).containsExactly("psa" to "9")
+
+            move("anna", "ben")
+
+            assertThat(sent(ben)).isEqualTo(before)
+            assertThat(past("ben")).isEqualTo(pastBefore)
+            assertThat(ben.sync(restore(removed.copyId))).isEmpty()
+            assertThat(ben.fresh().getValue(removed.copyId).grading)
+                .isEqualTo(mapOf("company" to "tag", "grade" to "10", "number" to "A0000001"))
+
+            // Anna's rows are still there, and get what ben has now. Later, so that it is a past of its own.
+            server.clock.forward(Duration.ofHours(1))
+            ben.sync(alter(copy.copyId, grading = graded("cgc", "9.5", "0000000001")))
+            val bens = sent(ben)
+            val pastBens = past("ben")
+            assertThat(pastBens).hasSize(2)
+
+            move("ben", "anna")
+
+            assertThat(sent(anna)).isEqualTo(bens)
+            assertThat(past("anna")).isEqualTo(pastBens)
+            assertThat(anna.fresh().getValue(copy.copyId).grading)
+                .isEqualTo(mapOf("company" to "cgc", "grade" to "9.5", "number" to "0000000001"))
         }
     }
 

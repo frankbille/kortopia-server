@@ -32,14 +32,25 @@ fun have(
     version: String = "normal",
     copy: String = newId(),
     condition: String? = null,
-) = change("add", copy, newId(), "card" to pebblit(card), "version" to version, "condition" to condition, "at" to at)
+    grading: Map<String, Any>? = null,
+) = change(
+    "add",
+    copy,
+    newId(),
+    "card" to pebblit(card),
+    "version" to version,
+    "condition" to condition,
+    "grading" to grading,
+    "at" to at,
+)
 
 fun altered(
     copy: String,
     at: Long?,
     version: String? = null,
     condition: String? = null,
-) = change("change", copy, newId(), "version" to version, "condition" to condition, "at" to at)
+    grading: Map<String, Any>? = null,
+) = change("change", copy, newId(), "version" to version, "condition" to condition, "grading" to grading, "at" to at)
 
 fun gone(
     copy: String,

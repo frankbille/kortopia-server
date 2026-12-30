@@ -167,7 +167,8 @@ each company, and why it is like this, is in [DECISIONS.md](DECISIONS.md#graded-
 - **To add a page**: somebody has to have seen it work, without an account. It goes in `page`, with `{number}` where the number goes.
 - **A code is never changed, removed or used again.** It is on phones and in the database. Names, titles, pages and the order can be changed freely. A pattern may only become wider.
 - **One can go back to an image from before this**, as it ignores the later migration and leaves the columns alone. It then refuses changes with a grading, takes the share for the condition from graded copies too, and doesn't remember the grading of a copy it changes. **Don't move a
-  portfolio with that image**: the other user would get the cards without their gradings. After going forward again, some days can be wrong: run `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;` by hand and start the server again.
+  portfolio with that image**: the other user would get the cards without their gradings. After going forward again, the days that it worked out can be wrong: run
+  `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;` by hand and start the server again. What can't be put right is a graded copy that was changed meanwhile: it counts as not graded in the days before that change.
 
 ## The totals of prices for each day
 

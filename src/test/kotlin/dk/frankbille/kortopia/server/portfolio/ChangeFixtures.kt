@@ -17,20 +17,46 @@ fun pebblit(number: Int = 1) =
 
 const val AT = 1_900_000_000_000L
 
+/** What a copy is graded as. The numbers in the tests are invented. */
+fun graded(
+    company: String = "psa",
+    grade: String = "9",
+    number: String? = null,
+): Map<String, Any> =
+    buildMap {
+        put("company", company)
+        put("grade", grade)
+        if (number != null) put("number", number)
+    }
+
+/** Takes the grading away. */
+val NOT_GRADED = mapOf("company" to "")
+
 fun add(
     copy: String = newId(),
     version: String = "normal",
     condition: String? = null,
     card: Any = pebblit(),
     id: String = newId(),
-) = change("add", copy, id, "card" to card, "version" to version, "condition" to condition, "at" to AT)
+    grading: Map<String, Any>? = null,
+) = change(
+    "add",
+    copy,
+    id,
+    "card" to card,
+    "version" to version,
+    "condition" to condition,
+    "grading" to grading,
+    "at" to AT,
+)
 
 fun alter(
     copy: String,
     version: String? = null,
     condition: String? = null,
     id: String = newId(),
-) = change("change", copy, id, "version" to version, "condition" to condition)
+    grading: Map<String, Any>? = null,
+) = change("change", copy, id, "version" to version, "condition" to condition, "grading" to grading)
 
 fun remove(
     copy: String,
