@@ -41,17 +41,11 @@ class PortfolioChangeIntakeService(
                 .toHashSet()
         val storedStates = findStates(userId, inputs.mapNotNull { findUuid(it.copy) })
         val now = clock.millis()
+        val isAnyAdded = inputs.any { it.type == "add" }
         val copies =
             CopiesInRequest(
                 storedStates = storedStates,
-                storedCount =
-                    if (inputs.any { it.type == "add" }) {
-                        portfolioCopyRepository.countWithRemoved(
-                            userId,
-                        )
-                    } else {
-                        0
-                    },
+                storedCount = if (isAnyAdded) portfolioCopyRepository.countWithRemoved(userId) else 0,
                 receivedAt = now,
                 storedChangeTimes = findChangeTimes(userId, inputs),
             )

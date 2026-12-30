@@ -17,6 +17,14 @@ private const val IS_TO_BE_MOVED =
  */
 interface PortfolioMoveRepository : Repository<PortfolioCopy, PortfolioCopyId> {
 
+    /**
+     * For the rest of the transaction, the database matches copies with what they were by sorting or hashing them. It chooses
+     * by what it last counted, and a user whose rows came after that has none as far as it knows. Then it compared every row
+     * of the one with every row of the other, and a large portfolio took more than ten minutes.
+     */
+    @Query("SELECT function('set_config', 'enable_nestloop', 'off', TRUE)")
+    fun matchWithoutComparingAll(): String
+
     /** How many copies the other user has afterwards, with those that were removed. The two may have some of the same. */
     @Query(
         """

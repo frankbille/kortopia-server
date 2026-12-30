@@ -93,6 +93,7 @@ class PortfolioMoveService(
     ): Long {
         findReasonNotToMove(fromUserId, toUserId)?.let { throw PortfolioNotMovedException(it) }
         val copies = countCopies(fromUserId)
+        portfolioMoveRepository.matchWithoutComparingAll()
         portfolioMoveRepository.forgetWhenRemoved(toUserId)
         portfolioMoveRepository.deletePastOfSameCopies(fromUserId, toUserId)
         portfolioCopyBatchRepository.copyToUser(fromUserId, toUserId, toChange)

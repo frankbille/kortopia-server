@@ -40,8 +40,10 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+import kotlin.system.measureNanoTime
 
 private const val ROUNDS = 10
+private const val MANY = 40_000
 
 /** What becomes of a portfolio that is moved to another user, and what the devices of both hear and may still do. */
 class PortfolioMoveServiceTest {
@@ -168,6 +170,40 @@ class PortfolioMoveServiceTest {
             // It is a removed copy of ben's.
             assertThat(benOne.sync(restore(removed.copyId))).isEmpty()
             assertThat(benOne.copies).containsKey(removed.copyId)
+        }
+    }
+
+    @Nested
+    inner class ManyCopies {
+
+        /** Copies that are only in the database, each with something it was before. */
+        private fun fill(user: String) {
+            server.jdbcTemplate.update(
+                """INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, added_at, removed_at, rev)
+                   SELECT ?, 'filler-' || n, 'en/moss-1', '{}', '', '', 1, NULL, 0 FROM generate_series(1, $MANY) n""",
+                id(user),
+            )
+            server.jdbcTemplate.update(
+                """INSERT INTO portfolio_copy_past (user_id, copy_id, until_at, version, condition)
+                   SELECT user_id, id, 2, '', 'mint' FROM portfolio_copy WHERE user_id = ?""",
+                id(user),
+            )
+        }
+
+        @Test
+        fun `are moved quickly, also when the database doesn't know yet that the user has them`() {
+            listOf("anna", "ben", "carl").forEach { phone(it) }
+            fill("carl")
+            server.jdbcTemplate.execute("ANALYZE portfolio_copy, portfolio_copy_past")
+            fill("anna")
+
+            // Each row compared with each other takes minutes.
+            assertThat(Duration.ofNanos(measureNanoTime { move("anna", "ben") })).isLessThan(Duration.ofSeconds(20))
+            assertThat(Duration.ofNanos(measureNanoTime { move("ben", "anna") })).isLessThan(Duration.ofSeconds(20))
+
+            assertThat(past("anna")).hasSize(MANY)
+            assertThat(past("ben")).isEmpty()
+            server.settled()
         }
     }
 
