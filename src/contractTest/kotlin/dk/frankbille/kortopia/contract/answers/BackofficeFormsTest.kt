@@ -8,6 +8,7 @@ import dk.frankbille.kortopia.contract.provider.BackofficeSignIn
 import dk.frankbille.kortopia.contract.provider.PretendPerson
 import dk.frankbille.kortopia.contract.provider.PretendProvider
 import dk.frankbille.kortopia.contract.server.TestServer
+import dk.frankbille.kortopia.contract.world.PhoneChanges
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -134,6 +135,26 @@ class BackofficeFormsTest {
             assertThat(users("dora")).isZero()
             assertThat(answer.expect(303).header("Location")).isEqualTo("/backoffice/users?done=deleted")
         }
+
+        @Test
+        fun `a portfolio is moved when the name is written`() {
+            val phone = server.newUser("emil")
+            PhoneChanges.sync(phone, PhoneChanges.add(change = 1, copy = 1)).expect(200)
+            server.newUser("frida")
+            val from = userId("emil")
+            val to = userId("frida")
+            val form = formOn("/backoffice/users/$from/move?to=$to", "/backoffice/users/$from/move")
+
+            refusedWithoutToken(form.with("name", "frida"))
+            form.with("name", "somebody else").send(browser).expect(400)
+            assertThat(copies("emil")).isOne()
+            val answer = form.with("name", "frida").send(browser)
+
+            assertThat(copies("emil")).isZero()
+            assertThat(copies("frida")).isOne()
+            assertThat(answer.expect(303).header("Location"))
+                .isEqualTo("/backoffice/users/$to?done=portfolio-moved")
+        }
     }
 
     @Nested
@@ -195,6 +216,13 @@ class BackofficeFormsTest {
 
     private fun users(username: String): Int =
         server.database.value("SELECT COUNT(*)::int FROM app_user WHERE username = ?", username) as Int
+
+    private fun copies(username: String): Int =
+        server.database.value(
+            "SELECT COUNT(*)::int FROM portfolio_copy JOIN app_user ON app_user.id = user_id " +
+                "WHERE username = ? AND removed_at IS NULL",
+            username,
+        ) as Int
 
     private fun isDisabled(username: String): Boolean =
         server.database.value("SELECT disabled FROM app_user WHERE username = ?", username) as Boolean

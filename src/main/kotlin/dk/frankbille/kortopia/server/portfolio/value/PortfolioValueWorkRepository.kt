@@ -1,5 +1,7 @@
 package dk.frankbille.kortopia.server.portfolio.value
 
+import jakarta.persistence.LockModeType
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository
@@ -20,6 +22,14 @@ interface PortfolioValueWorkRepository : Repository<PortfolioValueWork, String> 
         userId: String,
         day: Int,
     )
+
+    /**
+     * Keeps all rows until the transaction is over. An `UPDATE` of many takes them in any order, and could then wait for
+     * somebody who has two of them and waits for it.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT work.userId FROM PortfolioValueWork work ORDER BY work.userId")
+    fun lockAllInOrder(): List<String>
 
     @Modifying
     @Query(

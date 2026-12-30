@@ -13,6 +13,10 @@ enum class Notice(
     SIGNED_OUT("The user is signed out everywhere."),
     DEVICE_SIGNED_OUT("The user is signed out on that device."),
     DELETED("The user is deleted, with their portfolio."),
+    PORTFOLIO_MOVED(
+        "The cards are moved to this user, and the apps of both follow the next time they sync. To undo it, move the " +
+            "cards back from here. That is possible for as long as the user who had them has no other cards.",
+    ),
     WITHDRAWN("The key is withdrawn, and no longer works."),
     FETCH_AGAIN("All apps fetch everything again the next time they sync."),
     ;

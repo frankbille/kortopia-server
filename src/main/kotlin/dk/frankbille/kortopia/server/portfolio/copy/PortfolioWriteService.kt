@@ -31,6 +31,21 @@ class PortfolioWriteService(
             result
         }
 
+    /**
+     * The same for the portfolios of two users in one transaction. The users are locked in the order of their ids, so that
+     * two of these can't wait for each other.
+     */
+    fun <T : Any> writeBoth(
+        userId: String,
+        otherUserId: String,
+        work: (change: Change, otherChange: Change) -> T,
+    ): T =
+        if (userId < otherUserId) {
+            write(userId) { change, _ -> write(otherUserId) { otherChange, _ -> work(change, otherChange) } }
+        } else {
+            write(otherUserId) { otherChange, _ -> write(userId) { change, _ -> work(change, otherChange) } }
+        }
+
     /** The last change that can be read. Ask for this first, and then for nothing newer. Takes no lock. */
     fun findLastRevision(userId: String): Long =
         userRepository.findPortfolioRevision(userId)

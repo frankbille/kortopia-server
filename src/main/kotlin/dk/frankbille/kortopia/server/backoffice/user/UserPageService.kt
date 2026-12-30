@@ -32,6 +32,11 @@ class UserPageService(
 
     fun describePerson(user: User): PersonRow = describePeople(listOf(user)).first()
 
+    /** The same as [findPeople], with how many cards each has. */
+    fun findOwners(pageable: Pageable): List<PortfolioOwnerRow> = describeOwners(userService.findUsers(pageable))
+
+    fun describeOwner(userId: String): PortfolioOwnerRow = describeOwners(listOf(userService.getUser(userId))).first()
+
     /** They have been in the backoffice within a year, and nobody has said since that they no longer may. */
     fun findOutsiders(): List<OutsiderRow> =
         backofficeSessionService
@@ -83,6 +88,14 @@ class UserPageService(
             changedAt,
             ExactPortfolio(languages, portfolioWorthService.calculateValuesNow(userId)),
         )
+    }
+
+    private fun describeOwners(users: List<User>): List<PortfolioOwnerRow> {
+        val copies =
+            portfolioCopyRepository
+                .countCopies(users.map { it.id }.toTypedArray())
+                .associate { it.userId to it.copies }
+        return describePeople(users).map { PortfolioOwnerRow(it, copies[it.id] ?: 0) }
     }
 
     private fun describePeople(users: List<User>): List<PersonRow> {

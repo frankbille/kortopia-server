@@ -63,7 +63,7 @@ class PortfolioImportService(
                         .flatMap { portfolioCopyRepository.findExistingIds(userId, it.toTypedArray()) }
                         .toHashSet()
                 val added = request.copies.values.filter { it.id !in knownIds }
-                if (added.isNotEmpty() && portfolioCopyRepository.countByUserId(userId) + added.size > MOST_COPIES) {
+                if (added.isNotEmpty() && portfolioCopyRepository.countWithRemoved(userId) + added.size > MOST_COPIES) {
                     throw TooManyCopiesException()
                 }
                 portfolioCopyBatchRepository.insertCopies(userId, added, change)

@@ -251,6 +251,9 @@ td form { margin: 0; }
   font: inherit;
 }
 .buttons { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.move { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; margin: 0 0 1rem; }
+.move h2 { margin: 0 0 .5rem; }
+.move .way { margin: 0; color: var(--accent); font-size: 2rem; line-height: 1; }
 .facts { margin-top: 1rem; }
 .tiles dd.words { font-size: 1.1rem; line-height: 1.4; padding-top: .3rem; }
 .pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; margin-top: 1rem; }
@@ -298,4 +301,6 @@ td form { margin: 0; }
   .deliveries td[data-is]::before { content: attr(data-is); display: block; color: var(--quiet); font-size: .8rem; }
   .actions > * { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .pair { grid-template-columns: minmax(0, 1fr); }
+  .move { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .move .way { justify-self: center; transform: rotate(90deg); }
 }

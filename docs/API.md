@@ -166,6 +166,7 @@ POST /portfolio/sync
 1. Got `200`? Take the changes that were sent out of the queue, also the refused ones. Save `copies`, `removed` and `cursor`. If something new has been queued for a copy meanwhile, keep the app's own version of it for now.
 2. No answer? Keep the queue, and send the same again later. A change that arrived already does nothing.
 3. `410`? Fetch everything without a cursor, and then send an `add` for each copy the app has and didn't get, with the copy's old id and a new id for the change. Copies that were removed on the server come back in `removed`.
+4. A copy in `removed` can also have been moved to another user by an administrator, with the whole portfolio. The app needs to do nothing special: a change to it that was waiting, also a `restore`, isn't refused but does nothing, and the answer has the copy in `removed`.
 
 **The condition of a copy** is `mint`, `near-mint`, `excellent`, `good`, `light-played`, `played` or `poor`, the best first, or empty when it isn't set. The server decides the list, and `Condition` in `openapi.yaml` says what each one means.
 A change with anything else is refused with `invalid`, and the others in the request are saved. The copy is then as it was on the server, so fetch it again if the app shows something else. Steps can be added later: show a code you don't
