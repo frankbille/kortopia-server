@@ -170,6 +170,7 @@ table identity
     created_at      bigint not null
     confirmed_at    bigint
     refreshes       boolean not null default false
+    picture         text
   constraint identity_issuer_subject_key: UNIQUE (issuer, subject)
   constraint identity_pkey: PRIMARY KEY (id)
   constraint identity_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
@@ -210,6 +211,7 @@ table oidc_attempt
     backoffice      boolean not null default false
     in_users_group  boolean
     refresh_token   text
+    picture         text
   constraint oidc_attempt_code_hash_key: UNIQUE (code_hash)
   constraint oidc_attempt_pkey: PRIMARY KEY (state_hash)
   index oidc_attempt_code_hash_key: CREATE UNIQUE INDEX oidc_attempt_code_hash_key ON public.oidc_attempt USING btree (code_hash)
@@ -424,3 +426,4 @@ migrations, with Flyway's checksum of each
   V9__condition_scale.sql 1435341231 done
   V10__price_for_a_condition.sql 909902354 done
   V11__fingerprints.sql -144805353 done
+  V12__profile_picture.sql 1151222580 done

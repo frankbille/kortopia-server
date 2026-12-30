@@ -79,8 +79,15 @@ class UpgradeTest {
         fun `starting changes nothing in the database`() {
             assertThat(rowsAfterTheStart.keys).containsAll(rowsBefore.keys)
             for ((table, rows) in rowsBefore) {
-                // A later version has a feed of its own for the fingerprints, where nothing has happened.
-                val expected = if (table == "feed") rows + mapOf("name" to "fingerprints", "rev" to 0L) else rows
+                val expected = when (table) {
+                    // A later version has a feed of its own for the fingerprints, where nothing has happened.
+                    "feed" -> rows + mapOf("name" to "fingerprints", "rev" to 0L)
+
+                    // And one after that remembers where a picture is, once the provider has said it.
+                    "identity", "oidc_attempt" -> rows.map { it + ("picture" to null) }
+
+                    else -> rows
+                }
                 assertThat(rowsAfterTheStart[table]?.sortedBy { it.toString() })
                     .describedAs(table)
                     .isEqualTo(expected.sortedBy { it.toString() })

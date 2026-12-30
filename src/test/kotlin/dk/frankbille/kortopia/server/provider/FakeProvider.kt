@@ -74,6 +74,9 @@ class FakeProvider(
     /** Is run before it answers, as to be slow. Afterwards it sends nothing if this is false. */
     var beforeAnswering: () -> Boolean = { true }
     var userInfo: Map<String, Any?>? = null
+
+    /** Anything but 200 is trouble with only that. */
+    var userInfoStatus = 200
     var signer: (JWTClaimsSet) -> String = { sign(it, key) }
     var changed: (JWTClaimsSet.Builder) -> Unit = {}
     val received = mutableListOf<Map<String, String>>()
@@ -108,7 +111,7 @@ class FakeProvider(
             )
         }
         http.createContext("/keys") { it.json(JWKSet(key.toPublicJWK()).toJSONObject()) }
-        http.createContext("/me") { it.json(userInfo ?: mapOf("sub" to claims["sub"])) }
+        http.createContext("/me") { it.json(userInfo ?: mapOf("sub" to claims["sub"]), userInfoStatus) }
         http.createContext("/token") {
             val form = parse(String(it.requestBody.readAllBytes()))
             if (form["grant_type"] == "refresh_token") return@createContext again(it, form.getValue("refresh_token"))

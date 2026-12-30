@@ -233,6 +233,8 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - Groups: `ProviderGroupService` says what they mean, and `MembershipService` how long that lasts. Every request with a person's key asks for it in `SessionRepository.findUsableSession`.
 - **`MembershipCheckService` asks the provider again while the app is in use**, beside the request. A refresh token is good for one use, so `SessionTokenService.takeToken` lets one ask at a time, and the next token is saved before the answer is believed. Nothing is held while the provider
   is asked: no transaction and no connection. `SealedTokens` says how the token is locked. When a session gets another key, `next_token_key` has to follow `next_hash` in every statement.
+- **`ProfilePicture` is what a provider said about a picture**: `null` means that it couldn't say, and one without an `address` that there is none. Don't mix them up, or a provider with trouble takes the picture away. The address is personal: it is in
+  `AccountResponse` and nowhere else, and never in the log. Why is in [DECISIONS.md](DECISIONS.md#the-users-picture).
 - **The backoffice has rules of its own in `SecurityConfiguration`**, before those of the API. It looks only at its cookie, and the API only at the `Authorization` header. A page under `/backoffice` needs an administrator without anything
   being written for it. What changes something is a `POST` from a form with `th:action`, which gets the token by itself; a `GET` never changes anything.
 

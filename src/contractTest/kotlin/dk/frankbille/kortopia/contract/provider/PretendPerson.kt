@@ -8,6 +8,8 @@ data class PretendPerson(
     val isEmailVerified: Boolean = true,
     /** Null: the provider says nothing about groups. */
     val groups: List<String>? = null,
+    /** The address of their picture. Null: the provider says nothing about one. */
+    val picture: String? = null,
 ) {
 
     fun claims(): Map<String, Any> =
@@ -20,6 +22,9 @@ data class PretendPerson(
             }
             if (groups != null) {
                 put("groups", groups)
+            }
+            if (picture != null) {
+                put("picture", picture)
             }
         }
 }

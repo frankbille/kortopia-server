@@ -8,6 +8,7 @@ data class AccountResponse(
     val administrator: Boolean,
     val hasPassword: Boolean,
     val identities: List<IdentityResponse>,
+    val picture: String?,
 ) {
 
     constructor(account: Account) : this(
@@ -17,5 +18,6 @@ data class AccountResponse(
         administrator = account.user.isAdministrator,
         hasPassword = account.user.hasPassword,
         identities = account.identities.map(::IdentityResponse),
+        picture = account.picture,
     )
 }

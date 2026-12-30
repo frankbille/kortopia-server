@@ -16,4 +16,6 @@ data class ProviderPerson(
     val isInUsersGroup: Boolean? = null,
     /** What the provider can be asked with later. Only when a group decides, and only for the app. */
     val refreshToken: Secret? = null,
+    /** Null when the provider couldn't say. That is no reason to forget the one we know of. */
+    val picture: ProfilePicture? = null,
 )

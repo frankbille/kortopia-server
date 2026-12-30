@@ -10,6 +10,7 @@ import dk.frankbille.kortopia.server.key.SealedTokens
 import dk.frankbille.kortopia.server.key.Secret
 import dk.frankbille.kortopia.server.session.BackofficeSessionService
 import dk.frankbille.kortopia.server.session.BackofficeSignInProblem
+import dk.frankbille.kortopia.server.session.ProfilePicture
 import dk.frankbille.kortopia.server.session.ProviderPerson
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
 import dk.frankbille.kortopia.server.user.IdentityService
@@ -125,7 +126,7 @@ class ProviderSignInService(
         val person =
             providerClient
                 .findPerson(attempt, code)
-                ?.let(providerGroupService::applyGroups)
+                ?.let(::applyStatement)
                 ?.person
                 ?.let(::withTokenOnlyIfItIsUseful)
         if (person == null || lacksToken(person)) {
@@ -134,6 +135,13 @@ class ProviderSignInService(
         }
         val codeForApp = signInAttemptService.savePerson(attempt, person) ?: throw UnknownSignInException()
         return createAppAddress("code", codeForApp, attempt)
+    }
+
+    /** What was said just now counts for a user who is here already, whatever they came for. */
+    private fun applyStatement(statement: ProviderStatement): ProviderStatement {
+        val person = statement.person
+        person.picture?.let { identityService.changePicture(person.issuer, person.subject, it.address) }
+        return providerGroupService.applyGroups(statement)
     }
 
     private fun withTokenOnlyIfItIsUseful(person: ProviderPerson): ProviderPerson {
@@ -189,7 +197,7 @@ class ProviderSignInService(
         val statement =
             providerClient
                 .findPerson(attempt, answer.code, answer.issuer)
-                ?.let(providerGroupService::applyGroups)
+                ?.let(::applyStatement)
                 ?: return SignInDestination.BackofficeSignIn(BackofficeSignInProblem.FAILED)
         return when {
             statement.groups == null -> {
@@ -230,6 +238,7 @@ class ProviderSignInService(
             name = attempt.preferredName,
             isInUsersGroup = attempt.isInUsersGroup,
             refreshToken = refreshToken,
+            picture = ProfilePicture.of(attempt.picture),
         )
     }
 

@@ -43,6 +43,7 @@ class IdentityService(
         subject: String,
         provider: String,
         email: String?,
+        picture: String?,
     ) {
         val now = clock.millis()
         identityRepository.saveAndFlush(
@@ -55,6 +56,7 @@ class IdentityService(
                 email = email,
                 createdAt = now,
                 confirmedAt = now,
+                picture = picture,
             ),
         )
     }
@@ -64,6 +66,14 @@ class IdentityService(
         identity: Identity,
         hasRefreshToken: Boolean,
     ) = identityRepository.updateHasRefreshToken(identity.id, hasRefreshToken)
+
+    /** @param picture where the provider said just now that it is, or null if they have none */
+    @Transactional
+    fun changePicture(
+        issuer: String,
+        subject: String,
+        picture: String?,
+    ) = identityRepository.updatePicture(issuer, subject, picture)
 
     /** The provider said just now that they may use the app. */
     @Transactional

@@ -31,7 +31,7 @@ interface SignInAttemptRepository : JpaRepository<SignInAttempt, String> {
         SET attempt.codeHash = :codeHash, attempt.issuer = :issuer, attempt.subject = :subject, attempt.email = :email,
             attempt.isEmailVerified = :isEmailVerified, attempt.preferredName = :preferredName,
             attempt.isInUsersGroup = :isInUsersGroup, attempt.refreshToken = :refreshToken,
-            attempt.expiresAt = :expiresAt
+            attempt.picture = :picture, attempt.expiresAt = :expiresAt
         WHERE attempt.stateHash = :stateHash AND attempt.codeHash IS NULL AND attempt.isForBackoffice = FALSE
         """,
     )
@@ -45,6 +45,7 @@ interface SignInAttemptRepository : JpaRepository<SignInAttempt, String> {
         preferredName: String?,
         isInUsersGroup: Boolean?,
         refreshToken: String?,
+        picture: String?,
         expiresAt: Long,
     ): Int
 

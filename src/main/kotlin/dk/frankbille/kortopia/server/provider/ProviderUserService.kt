@@ -195,6 +195,7 @@ class ProviderUserService(
         subject = person.subject,
         provider = person.provider,
         email = person.email,
+        picture = person.picture?.address,
     )
 
     private fun findUsernameOf(person: ProviderPerson): String? =

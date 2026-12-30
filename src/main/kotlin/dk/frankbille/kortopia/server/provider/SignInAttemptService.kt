@@ -67,6 +67,7 @@ class SignInAttemptService(
                 preferredName = person.name,
                 isInUsersGroup = person.isInUsersGroup,
                 refreshToken = refreshToken,
+                picture = person.picture?.address,
                 expiresAt = clock.millis() + TIME_FOR_APP.toMillis(),
             )
         return code.takeIf { saved == 1 }

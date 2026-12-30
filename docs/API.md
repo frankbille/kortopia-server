@@ -251,6 +251,45 @@ Don't renew the key and add a provider (`POST /me/identities`) at the same time:
 `403 no_user`: the provider knows them, but there is no user here. An administrator makes one with the same email, or they sign in with a password and add the provider. If their account at the
 provider was made again, an administrator uses `DELETE /admin/users/{user}/identities`.
 
+### The user's own picture
+
+```
+GET /me    -> {"id": "...", "username": "mira", ..., "picture": "https://id.example.org/people/1/picture.png"}
+```
+
+`picture` is where the provider that the user signs in with keeps their profile picture. It is also in `user` in the answers to a sign-in and to `/auth/renew`, and in that of `POST /me/identities`. Nobody but the user gets it.
+The server only passes the address on. The app loads the picture itself, straight from the provider.
+
+**When it is missing**, there is no picture, so show the letter: the user signs in with a password only, the provider has no picture of them, or the server is older than this. With several providers, it is the picture of the one that was added
+first and has any.
+
+**When it can change**: every time the server hears from the provider. That is at a sign-in, and about once an hour while the app is in use, if a group at the provider decides who may use the server. Without such a group it is only at a sign-in.
+The server asks beside a request and nobody waits for it, so what is new is first in the *next* answer from `/me`. So ask `/me` each time the app is opened, and the user never has to sign out to get a picture.
+When the provider can't be reached, `picture` stays as it was. It only goes away when the provider has answered that there is none.
+
+**The picture can be another one while the address is the same.** Pocket ID works that way: the address never changes, so the app can't see from `/me` that there is a new picture. It has to load it again now and then:
+
+1. After `/me`, load it if there is no copy, if the address is another than the copy was loaded from, or if it was last loaded more than a day ago. Also when the settings are opened, if that is more than 15 minutes ago.
+2. Send an ordinary `GET` to the address, **without the `Authorization` header**: it is another server, and must never see the session's key. No sign-in is needed. Follow redirects only to `https`.
+3. If the provider gives an `ETag` or `Last-Modified`, send it back the next time, and `304` means that nothing is new. `URLSession` does it by itself with its ordinary cache. Pocket ID gives neither, but `Cache-Control: public, max-age=900`, so
+   compare what came with the copy.
+4. Save a copy in the app, together with the address, and show only the copy. So it is there offline too.
+
+| What happens | What the app does |
+|---|---|
+| `200` with a picture that can be opened | Replaces the copy |
+| `304`, or the same bytes | Keeps the copy, and remembers that it was looked at now |
+| No network, a `5xx`, `429` or a time-out | Keeps the copy, and tries again the next time |
+| `404` or `410`, or something that isn't a picture | Deletes the copy and shows the letter. Tries again after a day |
+| `/me` answers without `picture` | Deletes the copy and shows the letter |
+| `/me` doesn't answer, or not with a `200` | Changes nothing |
+| The user signs out, or another one signs in | Deletes the copy, also from the cache of `URLSession` |
+
+- Take any size and shape: cut it to a square in the middle, make it as small as it is shown, and stop loading at 10 MB. Pocket ID's are PNG of 300 x 300.
+- **Pocket ID gives everybody an address**, also those who never chose a picture: it then draws one with their initials, or shows the one its administrator has chosen for all. A picture that is removed there becomes that one again, at the same address.
+  The app can't tell the difference, and shows it like any other picture.
+- Anybody who has the address can load the picture. Don't log it, and don't send it anywhere else.
+
 ### A Swift client from the contract
 
 [swift-openapi-generator](https://github.com/apple/swift-openapi-generator) makes one from `api/openapi.yaml`.

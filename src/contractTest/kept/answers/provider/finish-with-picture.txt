@@ -1,0 +1,25 @@
+POST /api/v1/auth/oidc/finish
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "key": "<a new key that begins with kps_>",
+  "expiresAt": <now + 30 days>,
+  "user": {
+    "id": "<an id>",
+    "username": "ida",
+    "email": "ida@example.org",
+    "administrator": false,
+    "hasPassword": false,
+    "identities": [
+      {
+        "id": "<an id>",
+        "provider": "main",
+        "email": "ida@example.org"
+      }
+    ],
+    "picture": "https://id.example.org/ida.png"
+  }
+}

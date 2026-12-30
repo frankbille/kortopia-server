@@ -231,7 +231,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys)
                 .containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
@@ -239,7 +239,9 @@ class UpgradeTest {
                 .containsExactly(now)
 
             val anna = Client(server, key)
-            assertThat(anna.get("/me")["id"].asString()).isEqualTo("id-anna")
+            val me = anna.get("/me")
+            assertThat(me["id"].asString()).isEqualTo("id-anna")
+            assertThat(me.json.has("picture")).describedAs("nobody has asked the provider yet").isFalse()
             assertThat(anna.get("/rates")["day"].asString()).isEqualTo("2030-06-14")
             assertThat(readValues(anna).last()).isEqualTo(tuple(formatDay(0), 1340L, 2, 0, 310L, 0L))
             val phone = Phone(anna)
@@ -306,7 +308,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
@@ -351,7 +353,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
 
             val totals =
@@ -453,7 +455,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11")
+            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
             val activity =
@@ -514,7 +516,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11")
+            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
             assertThat(readConditions(jdbc)).containsExactly(
                 tuple(FIRST, "near-mint", 3L),
                 tuple(SECOND, "", 3L),
@@ -590,7 +592,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc).last()).isEqualTo("11")
+            assertThat(readMigrations(jdbc).last()).isEqualTo("12")
             // Only the days, and that they were worked out.
             val written = setOf("portfolio_value", "portfolio_value_work")
             assertThat(readEverything(jdbc) - written).isEqualTo(before - written)
@@ -841,6 +843,7 @@ class UpgradeTest {
                 "token_key",
                 "next_token_key",
                 "ask_at",
+                "picture",
             )
         const val FIRST = "00000000-0000-4000-8000-000000000001"
         const val SECOND = "00000000-0000-4000-8000-000000000002"

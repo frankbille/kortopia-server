@@ -22,6 +22,8 @@ class Identity(
     val createdAt: Long,
     /** When the provider last said that they may use the app. Null when it has said no since. */
     val confirmedAt: Long?,
+    /** Where the provider says their picture is. Nobody but the user may see it. */
+    val picture: String?,
 ) : AssignedIdEntity<String>() {
 
     /** Has the provider given a token to ask with? */
