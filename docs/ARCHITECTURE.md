@@ -277,5 +277,5 @@ the next one starts, so they can't overtake each other, and an old run that is s
   may only need those that are on `main` already.
   But an image that has the higher number and not the lower one then doesn't start on that database (`Detected applied migration not resolved locally`), so going back is harder. If it can still be changed, give the one that comes last the highest number.
   That is why there is no number 3.
-- Kotlin's version follows Spring Boot's.
+- Kotlin's version follows Spring Boot's. Renovate updates Spring Boot but not Kotlin, so that is done by hand afterwards.
 - Spring Boot's own user with a password in the log is turned off in `Application`. Keep it so.

@@ -80,7 +80,7 @@ full first load into a local database, a number for the last change seen, and a 
 - **JSON with gzip**, not a binary format. The sizes are in [MEASUREMENTS.md](MEASUREMENTS.md). Everyone can read it with `curl`.
 - **iOS decides when an app may work in the background**, for about 30 seconds at a time, and never promises it. So a sync has to be short, and
   must be able to stop halfway and go on later. Cursors do that. The app should sync when it opens, and see the background as a bonus.
-- Not built: pushing changes to an app that is open. Asking again when the app comes to the front is enough for one family.
+- Not built: pushing changes to an app that is open. Asking again when the app comes to the front is enough for a small group of users.
 
 Links: [Linear on its sync](https://linear.app/now/rebuilding-delta-sync-read-path), [how it works, taken apart](https://github.com/wzhudev/reverse-linear-sync-engine),
 [PowerSync and GRDB](https://docs.powersync.com/client-sdks/orms/swift/grdb.md), [running PowerSync](https://docs.powersync.com/maintenance-ops/self-hosting/coolify.md),
@@ -518,7 +518,7 @@ Links: [OWASP on passwords](https://cheatsheetseries.owasp.org/cheatsheets/Passw
 ## Who can read cards, prices and pictures
 
 `KORTOPIA_PUBLIC_CATALOG` is `false` by default: you must be signed in. The pictures belong to The Pokémon Company, and the data and the prices to those who collected
-them. Showing them to the family is one thing, handing them out to everybody on the internet is another. Portfolios are private whatever the setting is.
+them. Showing them to a small group of users is one thing, handing them out to everybody on the internet is another. Portfolios are private whatever the setting is.
 In the backoffice, cards and pictures are only for its administrators, also when the setting is `true`.
 
 ## Deployment
@@ -528,7 +528,10 @@ In the backoffice, cards and pictures are only for its administrators, also when
 - **Built on GitHub's own arm64 and amd64 machines**, which are free for public repositories.
 - **GitHub tells Coolify to update**, after the image is published. The token is stored in GitHub and can only deploy this one service. Coolify 4.8's trusted publishers need no stored token, but are still being tested.
 - **The deploy job is a short script with curl**, not somebody else's action: it holds the token. It fails if a secret is missing, as a green job that did nothing would look like a delivery. In a fork it is skipped.
-- **Dependabot** suggests updates. It is part of GitHub.
+- **Renovate** updates the dependencies, as `renovate.json` says. Small updates come once a month and merge by themselves when the checks are green. Major ones wait in the issue
+  Dependency Dashboard until the owner ticks them.
+- **Security fixes come at once, but not for everything.** Renovate asks OSV, which can only answer for Gradle and for what has a version of its own in `gradle/libs.versions.toml`, except Spring Boot.
+  Fixes for Spring Boot and all it brings, and for the actions, come with the monthly update. The images of Java are the newest there are at each build.
 
 Links: [compose in Coolify](https://coolify.io/docs/knowledge-base/docker/compose), [the missing backups](https://github.com/coollabsio/coolify/issues/7528), [deploy webhooks](https://coolify.io/docs/core/automation/deploy-webhooks),
 [GitHub's machines](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [images for several platforms](https://docs.docker.com/build/ci/github-actions/multi-platform/).
