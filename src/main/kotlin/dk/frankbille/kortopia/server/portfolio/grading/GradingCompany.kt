@@ -31,7 +31,7 @@ enum class GradingCompany(
         title = "PSA",
         numberPattern = "^[0-9]{5,10}$",
         numberExample = "00000000",
-        page = null,
+        page = "https://www.psacard.com/cert/{number}",
         grades =
             listOf(
                 grade("10", "Gem Mint"),
@@ -61,7 +61,7 @@ enum class GradingCompany(
         title = "CGC",
         numberPattern = "^[0-9]{7,13}$",
         numberExample = "0000000000",
-        page = null,
+        page = "https://www.cgccards.com/certlookup/{number}/",
         grades =
             listOf(
                 PRISTINE_10,
@@ -95,7 +95,7 @@ enum class GradingCompany(
         title = "BGS",
         numberPattern = "^[0-9]{5,12}$",
         numberExample = "0000000000",
-        page = null,
+        page = "https://www.beckett.com/grading/card-lookup?item_type=BGS&item_id={number}",
         grades =
             listOf(
                 Grade("black-label-10", "Black Label 10", "Pristine"),
@@ -157,7 +157,7 @@ enum class GradingCompany(
         title = "ACE",
         numberPattern = "^[0-9]{4,10}$",
         numberExample = "000000",
-        page = null,
+        page = "https://acegrading.com/cert/{number}",
         grades =
             listOf(
                 grade("10", "Gem Mint"),

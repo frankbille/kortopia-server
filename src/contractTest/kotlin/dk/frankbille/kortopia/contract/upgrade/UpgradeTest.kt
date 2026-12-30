@@ -86,6 +86,11 @@ class UpgradeTest {
                     // And one after that remembers where a picture is, once the provider has said it.
                     "identity", "oidc_attempt" -> rows.map { it + ("picture" to null) }
 
+                    // And later still a copy can be graded, which none was.
+                    "portfolio_copy" -> rows.map { it + listOf("company", "grade", "number").associate(::noGrading) }
+
+                    "portfolio_copy_past" -> rows.map { it + listOf("company", "grade").associate(::noGrading) }
+
                     else -> rows
                 }
                 assertThat(rowsAfterTheStart[table]?.sortedBy { it.toString() })
@@ -93,6 +98,8 @@ class UpgradeTest {
                     .isEqualTo(expected.sortedBy { it.toString() })
             }
         }
+
+        private fun noGrading(part: String): Pair<String, Any?> = "grading_$part" to null
 
         /**
          * Copy 101 was played from 11 June, and has been worth 40% of the price since a later version. In euro it was
