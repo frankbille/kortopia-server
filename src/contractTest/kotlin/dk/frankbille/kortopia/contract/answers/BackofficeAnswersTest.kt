@@ -29,6 +29,7 @@ class BackofficeAnswersTest {
         MossHollow.deliverPrices(deliverer)
         deliverer.deliverPictures(listOf("large:en/moss1-001" to Drawings.png(120))).expect(200)
         server.newUser("theo")
+        server.newUser("mira")
         server.waitUntilWorkedOut()
     }
 
@@ -125,6 +126,9 @@ class BackofficeAnswersTest {
         val key = id("SELECT id FROM sync_key")
         addresses += "/backoffice/users/<theo>" to "/backoffice/users/$user"
         addresses += "/backoffice/users/<theo>/delete" to "/backoffice/users/$user/delete"
+        val receiver = id("SELECT id FROM app_user WHERE username = 'mira'")
+        addresses += "/backoffice/users/<theo>/move" to "/backoffice/users/$user/move"
+        addresses += "/backoffice/users/<theo>/move?to=<mira>" to "/backoffice/users/$user/move?to=$receiver"
         addresses += "/backoffice/users/nobody" to "/backoffice/users/nobody"
         addresses += "/backoffice/deliveries/<the delivery of cards>" to "/backoffice/deliveries/$delivery"
         addresses += "/backoffice/deliveries/nothing" to "/backoffice/deliveries/nothing"

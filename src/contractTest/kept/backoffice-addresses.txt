@@ -154,6 +154,14 @@ GET /backoffice/users/<theo>/delete
     nobody: 303 -> /backoffice/sign-in
     a signed-in administrator: 200 text/html;charset=UTF-8
     an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/users/<theo>/move
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/users/<theo>/move?to=<mira>
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
 GET /backoffice/users/nobody
     nobody: 303 -> /backoffice/sign-in
     a signed-in administrator: 404 text/html;charset=UTF-8
