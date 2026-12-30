@@ -1,0 +1,24 @@
+GET /api/v1/changes/fingerprints?method=vision2-crop1
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.K3EcWscj.3.",
+  "more": false,
+  "cards": [
+    {
+      "card": "en/moss1-001",
+      "fingerprints": [
+        "<fingerprint of Pebblit>"
+      ]
+    },
+    {
+      "card": "ja/koke1-001",
+      "fingerprints": [
+        "<fingerprint of the Japanese Pebblit>"
+      ]
+    }
+  ]
+}

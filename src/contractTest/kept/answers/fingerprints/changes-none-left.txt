@@ -1,0 +1,16 @@
+GET /api/v1/changes/fingerprints?method=vision2-crop1&cursor=<epoch>.K3EcWscj.2.
+
+200
+cache-control: no-store
+content-type: application/json;charset=UTF-8
+
+{
+  "cursor": "<epoch>.K3EcWscj.3.",
+  "more": false,
+  "cards": [
+    {
+      "card": "en/moss1-002",
+      "fingerprints": []
+    }
+  ]
+}

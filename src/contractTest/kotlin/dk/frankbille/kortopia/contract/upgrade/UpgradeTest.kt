@@ -7,6 +7,7 @@ import dk.frankbille.kortopia.contract.server.ServerProgram
 import dk.frankbille.kortopia.contract.server.TestServer
 import dk.frankbille.kortopia.contract.stored.StoredRows
 import dk.frankbille.kortopia.contract.world.Drawings
+import dk.frankbille.kortopia.contract.world.Fingerprints
 import dk.frankbille.kortopia.contract.world.ManyCards
 import dk.frankbille.kortopia.contract.world.MossHollow
 import dk.frankbille.kortopia.contract.world.PretendPortfolio
@@ -78,7 +79,11 @@ class UpgradeTest {
         fun `starting changes nothing in the database`() {
             assertThat(rowsAfterTheStart.keys).containsAll(rowsBefore.keys)
             for ((table, rows) in rowsBefore) {
-                assertThat(rowsAfterTheStart[table]).describedAs(table).isEqualTo(rows)
+                // A later version has a feed of its own for the fingerprints, where nothing has happened.
+                val expected = if (table == "feed") rows + mapOf("name" to "fingerprints", "rev" to 0L) else rows
+                assertThat(rowsAfterTheStart[table]?.sortedBy { it.toString() })
+                    .describedAs(table)
+                    .isEqualTo(expected.sortedBy { it.toString() })
             }
         }
 
@@ -363,6 +368,18 @@ class UpgradeTest {
 
             assertThat(world.anna.get("/images/ja/koke1-001/large").body).isEqualTo(new)
             assertThat(pictureFiles().keys).noneMatch { it.endsWith(old) }
+        }
+
+        @Test
+        fun `fingerprints of a card from before the update are taken in and given out`() {
+            val line = Fingerprints.line("en/moss1-001", Fingerprints.PEBBLIT)
+
+            world.deliverer.deliver(Fingerprints.DELIVERY, listOf(line)).expect(200)
+            val card = world.anna.get(Fingerprints.CHANGES).expect(200).json.get("cards").values().single()
+
+            assertThat(card.get("card").asString()).isEqualTo("en/moss1-001")
+            assertThat(card.get("fingerprints").values().map { it.asString() })
+                .containsExactly(Fingerprints.data(Fingerprints.PEBBLIT))
         }
 
         @Test

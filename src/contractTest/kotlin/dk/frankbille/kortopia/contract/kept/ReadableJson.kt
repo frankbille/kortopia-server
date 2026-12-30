@@ -6,7 +6,8 @@ package dk.frankbille.kortopia.contract.kept
  */
 object ReadableJson {
 
-    private val PART = Regex(""""(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s"{}\[\],:]+|\s+""")
+    /** A text is matched without going back, which for a long one, such as a fingerprint, would fill the stack. */
+    private val PART = Regex(""""(?:[^"\\]++|\\.)*+"|[{}\[\],:]|[^\s"{}\[\],:]+|\s+""")
 
     fun of(json: String): String {
         val result = StringBuilder()

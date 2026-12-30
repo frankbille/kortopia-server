@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.contract.stored
 
+import dk.frankbille.kortopia.contract.http.Client
 import dk.frankbille.kortopia.contract.kept.KeptFile
 import dk.frankbille.kortopia.contract.provider.BackofficeSignIn
 import dk.frankbille.kortopia.contract.provider.PretendPerson
@@ -7,6 +8,7 @@ import dk.frankbille.kortopia.contract.provider.PretendProvider
 import dk.frankbille.kortopia.contract.provider.ProviderSignIn
 import dk.frankbille.kortopia.contract.server.TestServer
 import dk.frankbille.kortopia.contract.world.Drawings
+import dk.frankbille.kortopia.contract.world.Fingerprints
 import dk.frankbille.kortopia.contract.world.MossHollow
 import dk.frankbille.kortopia.contract.world.PretendPortfolio
 import org.junit.jupiter.api.AfterAll
@@ -72,6 +74,14 @@ class StoredRowsTest {
             19_885,
             """{"DKK":7.46,"EUR":1,"USD":1.08}""",
         )
+        deliverFingerprints(deliverer)
+    }
+
+    /** One card has had its fingerprint taken away again. */
+    private fun deliverFingerprints(deliverer: Client) {
+        Fingerprints.pictures().forEach { (checksum, name) -> readable.callPicture(checksum, name) }
+        Fingerprints.deliver(deliverer)
+        deliverer.deliver(Fingerprints.DELIVERY, listOf(Fingerprints.removed("ja/koke1-001"))).expect(200)
     }
 
     private fun haveUsers() {

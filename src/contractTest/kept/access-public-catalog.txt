@@ -27,6 +27,7 @@ GET /api/v1/cards/{language}/{card}/prices         | 200                    | 20
 GET /api/v1/cards/{language}/{card}/prices/history | 200                    | 200                    | 200                    | 200                    | 200
 GET /api/v1/rates                                  | 404 no_rates           | 404 no_rates           | 404 no_rates           | 404 no_rates           | 404 no_rates
 GET /api/v1/rates/history                          | 200                    | 200                    | 200                    | 200                    | 200
+GET /api/v1/changes/fingerprints                   | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid            | 400 invalid
 GET /api/v1/images/{language}/{card}/{size}        | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
 POST /api/v1/portfolio/sync                        | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
 GET /api/v1/portfolio/values                       | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
@@ -38,6 +39,8 @@ GET /api/v1/ingest/cards                           | 401 not_signed_in      | 40
 POST /api/v1/ingest/prices                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
 POST /api/v1/ingest/images                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
 GET /api/v1/ingest/images                          | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
+POST /api/v1/ingest/fingerprints                   | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
+GET /api/v1/ingest/fingerprints                    | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
 GET /api/v1/admin/users                            | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 200                    | 403 not_allowed
 POST /api/v1/admin/users                           | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 400 invalid            | 403 not_allowed
 PATCH /api/v1/admin/users/{user}                   | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 404 not_found          | 403 not_allowed
