@@ -87,6 +87,8 @@ their last change in `rev`. A cursor is a place in that order, and "what changed
 - The same id can be in several portfolios, but **at most one of them has it without `removed_at`**, as far as moves go. Moving back writes over the mark.
 - Both users' copies get their user's next number, so all devices hear of it as of any other change. No cursor expires.
 - Both are marked to have all their days worked out again.
+- **A move must not depend on what the database last counted.** A user's rows may be newer than that, and then it took more than ten minutes to match copies with what they were. `matchWithoutComparingAll` turns that way of doing it off for the transaction, and `ManyCopies` in the
+  test fails without it.
 
 **Prices**: `price_point` has all days. `price_series` has the latest, and only gets a new `rev` when an amount changes, not because it is another day.
 
@@ -251,6 +253,7 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 | `scripts/smoke.py http://localhost:8080` | Goes through a running server from outside |
 | `scripts/measure.py ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data |
 | `scripts/measure_fingerprints.py ghcr.io/frankbille/kortopia-server:try` | The same with 40,000 fingerprints, and with the memory limit on |
+| `scripts/measure_move.py ghcr.io/frankbille/kortopia-server:try` | Moves the largest portfolio there can be to another user, back and there again |
 
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
 written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`). **No test uses the internet**: fetching exchange rates is turned off for all of them in `src/test/resources/config`, and those that are about it have a source of their own (`FakeBank`).

@@ -236,6 +236,34 @@ The ordinary sync of an app meanwhile: cards, prices, the portfolio and a set, e
 - **When all are made again, the table takes about twice as much room for a while.** PostgreSQL uses it again later. The same goes for keeping two methods side by side.
 - `scripts/measure.py` gives each card with a picture a fingerprint too, so 29,000. The overview takes 68 ms instead of 56, all languages 127 instead of 118 and a language 101 instead of 85. A set takes 10 as before. What the app asks for takes as long as before.
 
+## Moving a portfolio
+
+30 December 2026, with `scripts/measure_move.py`: the largest portfolio there can be, 190,000 copies and 10,000 removed ones, with 50,000 rows of what they were before, moved to another user, back, and there again.
+The server had 2 processors and **512 MB as a hard limit**. The database was kept from counting its rows again after a move, which is the worst case.
+
+| What | There | Back | There again |
+|---|---|---|---|
+| The page that asks | 433 ms | 455 ms | 322 ms |
+| The move | 7.1 s | 8.3 s | 7.3 s |
+| A sync by the user who had the cards, sent just after the move began | 7.7 s | 8.6 s | 8.3 s |
+| Until all days of value are right for both, after the answer | 0.4 s | 1.4 s | 0.1 s |
+
+Another user's sync, with something new to send or not, each request by itself:
+
+| | Median | 95 of 100 are faster than | The slowest |
+|---|---|---|---|
+| No move going on, nothing new | 5 ms | 7 ms | 145 ms |
+| No move going on, one new card | 9 ms | 13 ms | 166 ms |
+| During the moves, nothing new | 3 ms | 5 ms | 113 ms |
+| During the moves, one new card | 8 ms | 19 ms | 138 ms |
+| While the days are worked out, both kinds | 4 and 8 ms | 207 and 213 ms | 219 ms |
+
+- **Only the two users of the move wait for it.** What they send meanwhile is neither refused nor lost.
+- The new user's device got all 190,000 copies in 400 requests, 7.9 seconds of work and 14.8 MB.
+- The server was never stopped for its memory. The database does the work, so a large portfolio takes no more room in the server than a small one.
+- **At first the move back sometimes never ended**: it was stopped after ten minutes. The database didn't know yet that the user had so many rows, and compared each with each other. See `matchWithoutComparingAll`.
+- Not measured: a delivery during a move.
+
 ## Asking the provider while the app is in use
 
 29 December 2026: `GET /me` from one program, one after the other, with the image, PostgreSQL and a Pocket ID on the same Mac.

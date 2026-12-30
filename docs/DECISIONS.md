@@ -270,6 +270,7 @@ An administrator can move a whole portfolio to a user who has no cards, in the b
 - **Moved copies don't count towards the 200,000 that a portfolio can have**, or somebody whose large portfolio was moved couldn't add a card again.
 - **One writes the name of the user who is to have the cards**, not of the one who has them: that is what was chosen, and somebody else would see them if it was wrong.
 - **An administrator can move a portfolio to their own user.** They could already get in as anybody with a new password. It is in the list of what administrators did, with both names.
+- **The version before this one can be started again on the same database**, and the devices go on syncing. It knows the mark only as a copy that is removed. So if the first user undoes an old trade while it runs, that card comes back to them, and both have it.
 - **After a backup from before a move is put back**, the first user has the cards again on the server, and the other has them on the phone. See the README.
 
 Turned down: **passing the user on with an `UPDATE` of the rows** (the first user's phones would hear of nothing, and send the cards again after `cursor_expired`), and **expiring the cursors of both** (then their devices send all they have, which is what has to be stopped).
