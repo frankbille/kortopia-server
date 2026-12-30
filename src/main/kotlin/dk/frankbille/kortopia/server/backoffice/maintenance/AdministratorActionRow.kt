@@ -33,6 +33,7 @@ private fun describe(type: AdministratorActionType?): String =
         AdministratorActionType.MADE_ADMINISTRATOR -> "Made the user an administrator"
         AdministratorActionType.NO_LONGER_ADMINISTRATOR -> "Made the user no longer an administrator"
         AdministratorActionType.PROVIDERS_FORGOTTEN -> "Forgot who the user is at the providers"
+        AdministratorActionType.PORTFOLIO_MOVED -> "Moved the portfolio"
         AdministratorActionType.KEY_MADE -> "Made the sync key"
         AdministratorActionType.KEY_WITHDRAWN -> "Withdrew the sync key"
         AdministratorActionType.FETCH_AGAIN -> "Made all apps fetch everything again"

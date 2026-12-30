@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Move the cards of ' + ${page.from.name}, ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.USERS}">Users</a><a th:href="${to.user(page.from.id)}" th:text="${page.from.name}">theo</a></nav>
+  <h1 th:text="'Move the cards of ' + ${page.from.name}">Move the cards of theo</h1>
+  <p class="notice" th:if="${page.from.copies == 0}" th:text="${page.from.name} + ' has no cards, so there is nothing to move.'">theo has no cards, so there is nothing to move.</p>
+  <th:block th:if="${page.from.copies > 0}">
+    <p>Who is to have <strong th:text="${page.from.copies == 1 ? 'the card' : 'all ' + format.count(page.from.copies, 'card')}">all 412 cards</strong>? Nothing is moved yet: you see what will happen first.</p>
+    <div class="table" tabindex="0">
+      <table>
+        <thead><tr><th>Name</th><th>Last active</th><th class="number">Cards</th><th></th></tr></thead>
+        <tbody>
+          <tr th:each="person : ${page.people}">
+            <td class="title"><span th:text="${person.name}">mira</span> <strong class="gone" th:if="${person.disabled}">Turned off</strong></td>
+            <td><span th:if="${person.activeAt != null}" th:text="${format.ago(person.activeAt, page.now)}">3 hours ago</span><span class="more" th:if="${person.activeAt == null}">Not known</span></td>
+            <td class="number" th:text="${format.number(person.copies)}">0</td>
+            <td class="number" th:if="${person.id == page.from.id}">Has them now</td>
+            <td class="number" th:if="${person.id != page.from.id and person.copies > 0}">Has cards already</td>
+            <td class="number" th:if="${person.id != page.from.id and person.copies == 0}"><a class="button" th:href="${to.movePortfolio(page.from.id, person.id)}" th:attr="aria-label='Choose ' + ${person.name}">Choose</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
+    <p class="note">Only somebody without cards can be chosen: two portfolios are never put together, and it is always all of the cards.</p>
+  </th:block>
+</main>
+</body>
+</html>

@@ -74,6 +74,10 @@
       <p th:unless="${page.about.themselves}">On all devices, and here in the backoffice. They can sign in again at once, and their cards are kept.</p>
       <p th:if="${page.about.themselves}">On all devices, and in the backoffice everywhere but here. Your cards are kept.</p>
     </form>
+    <div th:if="${page.about.portfolio.copies > 0}">
+      <a class="button" th:href="${to.user(page.about.person.id, 'move')}">Move the cards…</a>
+      <p>All of them, to a user who has none. You are asked first.</p>
+    </div>
     <form method="post" th:if="${page.about.person.disabled}" th:action="@{${to.user(page.about.person.id, 'turn-on')}}">
       <button type="submit">Turn on</button>
       <p>They can sign in again, and have the cards they had.</p>

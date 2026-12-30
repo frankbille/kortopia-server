@@ -11,6 +11,7 @@ import dk.frankbille.kortopia.server.portfolio.copy.checkCondition
 import dk.frankbille.kortopia.server.portfolio.copy.checkTime
 import dk.frankbille.kortopia.server.portfolio.copy.checkUuid
 import dk.frankbille.kortopia.server.portfolio.copy.checkVersion
+import dk.frankbille.kortopia.server.portfolio.copy.findUuid
 
 /**
  * The copies a request is about, as they become while its changes are taken in.
@@ -38,10 +39,11 @@ class CopiesInRequest(
         private set
 
     /**
-     * Copies that were added again although they are removed. The phone is told in this very answer: the removal may be
-     * older than its cursor, as when it sends its copies again after `cursor_expired`, and it would keep them for ever.
+     * Copies that were added again although they are removed, or that the phone still has something to say about although
+     * another user has them now. The phone is told in this very answer: the removal may be older than its cursor, as when it
+     * sends its copies again after `cursor_expired`, and it would keep them for ever.
      */
-    private val addedButRemovedIds = mutableListOf<String>()
+    private val sentButRemovedIds = mutableListOf<String>()
 
     private var count = storedCount
 
@@ -49,6 +51,12 @@ class CopiesInRequest(
 
     /** Throws what is wrong with the change, and then nothing is changed. */
     fun apply(input: PortfolioChangeInput) {
+        val movedId = findUuid(input.copy)?.takeIf { states[it]?.isMovedAway == true }
+        if (movedId != null) {
+            // Another user has it now, so nothing from here changes it, and nothing brings it back.
+            sentButRemovedIds += movedId
+            return
+        }
         when (input.type) {
             "add" -> addCopy(input)
             "change" -> changeCopy(input)
@@ -58,8 +66,8 @@ class CopiesInRequest(
         }
     }
 
-    /** Those that were added again, and weren't restored by a later change. */
-    fun findAddedButStillRemoved(): List<String> = addedButRemovedIds.filter { states.getValue(it).removedAt != null }
+    /** Those of them that weren't restored by a later change. */
+    fun findSentButStillRemoved(): List<String> = sentButRemovedIds.filter { states.getValue(it).removedAt != null }
 
     private fun addCopy(input: PortfolioChangeInput) {
         val id = checkUuid(input.copy, "copy")
@@ -75,7 +83,7 @@ class CopiesInRequest(
         // It is there, whatever has happened to it since.
         if (existing != null) {
             if (existing.removedAt != null) {
-                addedButRemovedIds += id
+                sentButRemovedIds += id
             }
             return
         }

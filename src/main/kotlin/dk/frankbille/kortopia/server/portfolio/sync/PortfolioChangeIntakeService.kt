@@ -44,7 +44,14 @@ class PortfolioChangeIntakeService(
         val copies =
             CopiesInRequest(
                 storedStates = storedStates,
-                storedCount = if (inputs.any { it.type == "add" }) portfolioCopyRepository.countByUserId(userId) else 0,
+                storedCount =
+                    if (inputs.any { it.type == "add" }) {
+                        portfolioCopyRepository.countWithRemoved(
+                            userId,
+                        )
+                    } else {
+                        0
+                    },
                 receivedAt = now,
                 storedChangeTimes = findChangeTimes(userId, inputs),
             )
@@ -66,7 +73,7 @@ class PortfolioChangeIntakeService(
 
         save(userId, copies, storedStates, change)
         portfolioChangeService.saveReceived(userId, acceptedIds, now)
-        return TakenChanges(refused, copies.findAddedButStillRemoved())
+        return TakenChanges(refused, copies.findSentButStillRemoved())
     }
 
     private fun save(

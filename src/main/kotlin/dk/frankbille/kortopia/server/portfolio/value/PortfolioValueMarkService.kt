@@ -17,7 +17,10 @@ class PortfolioValueMarkService(
     private val portfolioValueWorkRepository: PortfolioValueWorkRepository,
 ) {
 
-    /** The user's portfolio is another one from [day] on. */
+    /**
+     * The user's portfolio is another one from [day] on. Who marks several users does it in the order of their ids, and as
+     * the last thing in the transaction: whoever marks them all has to wait for it.
+     */
     @Transactional(propagation = MANDATORY)
     fun markPortfolio(
         userId: String,
@@ -26,14 +29,20 @@ class PortfolioValueMarkService(
 
     /** There is a new day with prices, and the ones from [day] on have to be worked out for everybody. */
     @Transactional(propagation = MANDATORY)
-    fun markNewDay(day: Int) = portfolioValueWorkRepository.markAll(day)
+    fun markNewDay(day: Int) {
+        portfolioValueWorkRepository.lockAllInOrder()
+        portfolioValueWorkRepository.markAll(day)
+    }
 
     /** These cards have another price from [day] on. */
     @Transactional(propagation = MANDATORY)
     fun markCards(
         cardIds: Collection<String>,
         day: Int,
-    ) = cardIds
-        .chunked(CARDS_AT_A_TIME)
-        .forEach { portfolioValueWorkRepository.markOwners(it.toTypedArray(), day) }
+    ) {
+        portfolioValueWorkRepository.lockAllInOrder()
+        cardIds
+            .chunked(CARDS_AT_A_TIME)
+            .forEach { portfolioValueWorkRepository.markOwners(it.toTypedArray(), day) }
+    }
 }

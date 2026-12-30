@@ -12,7 +12,7 @@ private const val COPIES_AT_A_TIME = 1000
 
 /**
  * Writes many copies at once, which JPA is slow at: an import can have 50,000. **Every statement is limited to one user's
- * copies.** A [Change] is only asked for its number when there is a row to write.
+ * copies**, but for [copyToUser]. A [Change] is only asked for its number when there is a row to write.
  */
 @Repository
 class PortfolioCopyBatchRepository(
@@ -48,6 +48,33 @@ class PortfolioCopyBatchRepository(
             WHERE user_id = :userId AND id = :id
             """,
             rows.toTypedArray(),
+        )
+    }
+
+    /**
+     * Gives another user all that the user has or had, but for what was moved from them before. One that the other user has a
+     * row for is written over: it was moved from them, or they have removed it. The database does it all, whatever the size.
+     */
+    fun copyToUser(
+        fromUserId: String,
+        toUserId: String,
+        change: Change,
+    ) {
+        jdbcTemplate.update(
+            """
+            INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, added_at, removed_at, rev)
+            SELECT :toUserId, id, card_id, card, version, condition, added_at, removed_at, :revision
+            FROM portfolio_copy
+            WHERE user_id = :fromUserId AND removed_at IS DISTINCT FROM $MOVED_AWAY
+            ON CONFLICT (user_id, id) DO UPDATE SET
+                card_id = excluded.card_id, card = excluded.card, version = excluded.version,
+                condition = excluded.condition, added_at = excluded.added_at, removed_at = excluded.removed_at,
+                rev = excluded.rev
+            """,
+            MapSqlParameterSource()
+                .addValue("fromUserId", fromUserId)
+                .addValue("toUserId", toUserId)
+                .addValue("revision", change.revision),
         )
     }
 

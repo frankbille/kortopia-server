@@ -26,6 +26,12 @@ object PageAddresses {
         action: String = "",
     ): String = buildInside(USERS, userId, action)
 
+    /** Where it is asked whether to move the portfolio of a user to another. */
+    fun movePortfolio(
+        fromUserId: String,
+        toUserId: String,
+    ): String = page(user(fromUserId, "move"), QueryParameter("to", toUserId))
+
     fun key(
         syncKeyId: String,
         action: String,

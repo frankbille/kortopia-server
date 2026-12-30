@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Move the cards of ' + ${page.from.name} + ' to ' + ${page.to.name}, ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.USERS}">Users</a><a th:href="${to.user(page.from.id)}" th:text="${page.from.name}">theo</a><a th:href="${to.user(page.from.id, 'move')}">Move the cards</a></nav>
+  <h1 th:text="'Move the cards of ' + ${page.from.name} + ' to ' + ${page.to.name} + '?'">Move the cards of theo to mira?</h1>
+  <div class="move">
+    <section>
+      <h2>From <span th:text="${page.from.name}">theo</span></h2>
+      <dl class="list">
+        <div><dt>Cards now</dt><dd th:text="${format.number(page.from.copies)}">412</dd></div>
+        <div th:if="${page.reasonNotToMove == null}"><dt>Afterwards</dt><dd>None</dd></div>
+        <div><dt>Last active</dt><dd th:text="${page.from.activeAt == null ? 'Not known' : format.time(page.from.activeAt)}">15 June 2030, 14:00</dd></div>
+      </dl>
+    </section>
+    <p class="way" aria-hidden="true">→</p>
+    <section>
+      <h2>To <span th:text="${page.to.name}">mira</span></h2>
+      <dl class="list">
+        <div><dt>Cards now</dt><dd th:text="${page.to.copies == 0 ? 'None' : format.number(page.to.copies)}">None</dd></div>
+        <div th:if="${page.reasonNotToMove == null}"><dt>Afterwards</dt><dd th:text="${format.number(page.from.copies)}">412</dd></div>
+        <div><dt>Last active</dt><dd th:text="${page.to.activeAt == null ? 'Not known' : format.time(page.to.activeAt)}">14 June 2030, 10:00</dd></div>
+      </dl>
+    </section>
+  </div>
+  <p class="notice" th:if="${page.to.disabled}" th:text="${page.to.name} + ' is turned off, and can\'t see any cards until they are turned on again.'">mira is turned off.</p>
+  <p class="notice" th:if="${page.reasonNotToMove != null}" th:text="'This can\'t be done. ' + ${page.reasonNotToMove} + '.'">This can't be done.</p>
+  <th:block th:if="${page.reasonNotToMove == null}">
+    <div class="notice">
+      <h2><span class="icon" aria-hidden="true">!</span> <span th:text="'The cards disappear from the devices of ' + ${page.from.name}">The cards disappear from the devices of theo</span></h2>
+      <ul>
+        <li>It happens the next time each device syncs. <span th:if="${page.from.devices > 0}" th:text="${page.from.name} + ' is signed in on ' + ${format.count(page.from.devices, 'device')} + '.'">theo is signed in on 2 devices.</span></li>
+        <li th:text="'What ' + ${page.from.name} + ' has changed or removed on a device that hasn\'t synced since is lost, for the cards that are moved. Let their devices sync first.'">What theo has changed is lost.</li>
+        <li th:text="'New cards on such a device stay with ' + ${page.from.name} + '.'">New cards on such a device stay with theo.</li>
+      </ul>
+    </div>
+
+    <h2>What is moved</h2>
+    <ul class="links">
+      <li>Every card, with its version, its condition and the day it was added.</li>
+      <li>What the cards were before, the cards that were removed, and the value of each day. <span th:text="'The value over time of ' + ${page.from.name} + ' begins again from nothing.'">The value over time of theo begins again from nothing.</span></li>
+      <li th:text="'If ' + ${page.to.name} + ' once had cards and removed them, those no longer count in the value over time.'">If mira once had cards, those no longer count.</li>
+      <li th:text="${page.from.name} + ' keeps their account, and stays signed in.'">theo keeps their account, and stays signed in.</li>
+    </ul>
+    <p th:text="'It can be undone by moving the cards back, for as long as ' + ${page.from.name} + ' has no new ones.'">It can be undone by moving the cards back.</p>
+
+    <form class="asked" method="post" th:action="@{${to.user(page.from.id, 'move')}}">
+      <input type="hidden" name="to" th:value="${page.to.id}">
+      <p class="gone" role="alert" id="wrong" th:if="${page.wrongName}">That isn't the name of the user who is to have the cards. Nothing was moved.</p>
+      <label for="name">To move, write the name of the user who is to have the cards: <strong th:text="${page.to.name}">mira</strong></label>
+      <input type="text" id="name" name="name" required maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false" th:attr="aria-describedby=${page.wrongName} ? 'wrong'">
+      <p class="buttons"><button type="submit" class="bad">Move all the cards</button> <a class="button" th:href="${to.user(page.from.id)}">Don't move</a></p>
+    </form>
+  </th:block>
+</main>
+</body>
+</html>

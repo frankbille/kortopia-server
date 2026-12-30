@@ -13,8 +13,28 @@ interface PortfolioCopyRepository : Repository<PortfolioCopy, PortfolioCopyId> {
     /** How many copies the user has now. */
     fun countByUserIdAndRemovedAtIsNull(userId: String): Long
 
-    /** Removed ones count too: they are kept, and must not be a way to fill the disk. */
-    fun countByUserId(userId: String): Long
+    /** The same for several users. Without those that have none. */
+    @Query(
+        """
+        SELECT new dk.frankbille.kortopia.server.portfolio.copy.CopyCount(portfolioCopy.userId, COUNT(*))
+        FROM PortfolioCopy portfolioCopy
+        WHERE anyOf(portfolioCopy.userId, :userIds) AND portfolioCopy.removedAt IS NULL
+        GROUP BY portfolioCopy.userId
+        """,
+    )
+    fun countCopies(userIds: Array<String>): List<CopyCount>
+
+    /**
+     * Removed ones count too: they are kept, and must not be a way to fill the disk. Those that were moved to another user
+     * don't, or somebody whose large portfolio was moved could never add a card again.
+     */
+    @Query(
+        """
+        SELECT COUNT(*) FROM PortfolioCopy portfolioCopy
+        WHERE portfolioCopy.userId = :userId AND portfolioCopy.removedAt IS DISTINCT FROM $MOVED_AWAY
+        """,
+    )
+    fun countWithRemoved(userId: String): Long
 
     /** How many different cards the user has now. */
     @Query(
