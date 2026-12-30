@@ -197,6 +197,45 @@ What it means:
 - 6,400 pictures became one row in the list.
 - Both servers ran on the machine at the same time here, so compare these numbers with each other and not with those at the top.
 
+## Fingerprints for the scanner
+
+30 December 2026, with `scripts/measure_fingerprints.py`: 40,000 cards in three languages with one fingerprint each, 124 MB of random numbers. The server had 2 processors and **512 MB as a hard limit**. The memory is what the program itself used, at most.
+
+| What | Time | Sent, compressed | Memory |
+|---|---|---|---|
+| Deliver all, 2,000 at a time | 7.3 s | 121.6 MB | 448 MB |
+| The same again | 2.2 s | 121.6 MB |  |
+| The list of what the server has | 135 ms | 0.2 MB |  |
+| A phone's first download: all | 2.2 s | 121.5 MB | 430 MB |
+| A phone's first download: English, 22,000 cards | 1.3 s | 66.8 MB |  |
+| Daily sync: when nothing changed | 4 ms | 0.1 KB |  |
+| Five phones' first download at the same time | 5.1 s | 608 MB | 440 MB |
+| New ones for all cards | 7.9 s | 121.6 MB |  |
+| Five phones, new ones for all cards and five deliveries of prices at the same time | 12.5 s |  | 474 MB |
+
+The ordinary sync of an app meanwhile: cards, prices, the portfolio and a set, each request by itself.
+
+| | Median | 95 of 100 are faster than | The slowest |
+|---|---|---|---|
+| Nothing else going on | 3 ms | 6 ms | 129 ms |
+| While five phones download all | 25 ms | 47 ms | 73 ms |
+| While new ones are delivered | 3 ms | 5 ms | 134 ms |
+
+| | With 40,000 | Without |
+|---|---|---|
+| In the database | 178 MB more |  |
+| A backup of this database, which has no history of prices | 132.0 MB, 9.2 s | 1.3 MB, 0.3 s |
+| The start | 5.8 to 6.1 s | the version before, with the same database: 5.5 to 6.2 s |
+| The migration, at the update | 6 ms |  |
+
+- **For a phone it is the network that takes time**, not the server: 67 MB is about 11 seconds at 50 Mbit/s. That is worked out and not measured.
+- **The server was never stopped for its memory**, and an answer with 500 cards is made a card at a time.
+- **While phones download all they can, a delivery hardly moves.** The first 2,000 took 6.7 seconds beside five phones, and 0.35 after them. No lock is involved: compressing keeps both processors busy, and the delivery stands in the queue again after each question to
+  the database. Real phones wait for the network in between.
+- With Tomcat's compression, five phones took 16.7 seconds instead of about 5, and an ordinary request 119 ms (median) meanwhile. That is why there is a `PackedJsonWriter`. The other forms are in [DECISIONS.md](DECISIONS.md#fingerprints).
+- **When all are made again, the table takes about twice as much room for a while.** PostgreSQL uses it again later. The same goes for keeping two methods side by side.
+- `scripts/measure.py` gives each card with a picture a fingerprint too, so 29,000. The overview takes 68 ms instead of 56, all languages 127 instead of 118 and a language 101 instead of 85. A set takes 10 as before. What the app asks for takes as long as before.
+
 ## Asking the provider while the app is in use
 
 29 December 2026: `GET /me` from one program, one after the other, with the image, PostgreSQL and a Pocket ID on the same Mac.

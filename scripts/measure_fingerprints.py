@@ -6,7 +6,7 @@
 About a minute, and half a minute more with an older image. Starts containers of its own (kortopia-prints...) and removes them with their data afterwards. Nothing in the data is real: the
 fingerprints are random numbers of the right kind, which can be compressed as little as real ones.
 """
-import base64, collections, concurrent.futures, gzip, json, os, random, secrets, statistics, struct, subprocess, sys, threading, time, urllib.request, zlib
+import base64, collections, concurrent.futures, gzip, json, random, secrets, statistics, struct, subprocess, sys, threading, time, urllib.request
 
 IMAGE = sys.argv[1] if len(sys.argv) > 1 else "ghcr.io/frankbille/kortopia-server:latest"
 OLDER = sys.argv[2] if len(sys.argv) > 2 else None
@@ -85,14 +85,15 @@ def number_lines():
     return lambda n: base64.b64encode(made[n % 300][:-8] + n.to_bytes(8, "little")).decode()
 
 
-def first_fetch(key, language=None):
-    """As a phone does it: asks until there is no more. Cards, seconds, bytes and the cursor."""
-    cards = seconds = size = 0
-    cursor, there = "", f"&language={language}" if language else ""
+def fetch(key, language=None, cursor="", cards=None):
+    """As a phone does it: asks until there is no more. What it has of each card (only a number that tells them apart), seconds, bytes and the cursor."""
+    seconds = size = 0
+    cards, there = {} if cards is None else cards, f"&language={language}" if language else ""
     while True:
         data, took, wire = call("GET", f"/changes/fingerprints?method={METHOD}{there}&cursor={cursor}", None, key)
         page = json.loads(data)
-        cards, seconds, size, cursor = cards + len(page["cards"]), seconds + took, size + wire, page["cursor"]
+        cards.update((card["card"], hash(tuple(card["fingerprints"]))) for card in page["cards"])
+        seconds, size, cursor = seconds + took, size + wire, page["cursor"]
         if not page["more"]: return cards, seconds, size, cursor
 
 
@@ -165,26 +166,34 @@ try:
     say("The same again", *deliver(before))
     data, seconds, size = call("GET", path, None, sync)
     say("The list of what the server has", seconds, size, f"{len(data.splitlines()):,} lines")
-    with Memory() as memory: count, seconds, size, newest = first_fetch(admin)
-    say("One phone fetches all", seconds, size, f"{count:,} cards. {memory}")
-    count, seconds, size, _ = first_fetch(admin, "en")
-    say("One phone fetches English", seconds, size, f"{count:,} cards")
+    with Memory() as memory: fetched, seconds, size, newest = fetch(admin)
+    say("One phone fetches all", seconds, size, f"{len(fetched):,} cards. {memory}")
+    fetched, seconds, size, _ = fetch(admin, "en")
+    say("One phone fetches English", seconds, size, f"{len(fetched):,} cards")
     say("Nothing new", *call("GET", f"/changes/fingerprints?method={METHOD}&cursor={newest}", None, admin)[1:])
     def five():
+        with concurrent.futures.ThreadPoolExecutor(5) as phones: return list(phones.map(lambda _: fetch(admin), range(5)))
+    with Memory() as memory:
         begin = time.perf_counter()
-        with concurrent.futures.ThreadPoolExecutor(5) as phones: assert all(count == len(cards) for count, *_ in phones.map(lambda _: first_fetch(admin), range(5)))
-        return time.perf_counter() - begin
-    with Memory() as memory: say("Five phones fetch all at the same time", five(), None, str(memory))
+        phones = five()
+        seconds = time.perf_counter() - begin
+    assert all(len(phone[0]) == len(cards) for phone in phones)
+    say("Five phones fetch all at the same time", seconds, None, str(memory))
     with_five, _ = daily_while(admin, cursors, five)
     with_delivery, (seconds, size, note) = daily_while(admin, cursors, lambda: deliver(after))
     say("New ones for all cards", seconds, size, note)
     def everything():
         with concurrent.futures.ThreadPoolExecutor(3) as others:
-            for one in [others.submit(five), others.submit(deliver, before), others.submit(lambda: [call("POST", day, prices, sync) for _ in range(5)])]: one.result()
+            work = [others.submit(five), others.submit(deliver, before), others.submit(lambda: [call("POST", day, prices, sync) for _ in range(5)])]
+            return [one.result() for one in work][0]
     with Memory() as memory:
         begin = time.perf_counter()
-        everything()
-    say("Five phones, new ones for all cards and five deliveries of prices, all at the same time", time.perf_counter() - begin, None, str(memory))
+        phones = everything()
+        seconds = time.perf_counter() - begin
+    say("Five phones, new ones for all cards and five deliveries of prices, all at the same time", seconds, None, str(memory))
+    # Cards that change meanwhile can come twice, or be missing until the phone asks again. Then it must have exactly what was delivered last.
+    last = {card: hash((make(n),)) for n, card in enumerate(cards)}
+    with concurrent.futures.ThreadPoolExecutor(5) as others: assert all(cards_now == last for cards_now, *_ in others.map(lambda phone: fetch(admin, None, phone[3], phone[0]), phones))
     print(f"\nThe ordinary sync of an app (cards, prices, portfolio and a set, each request):\n- alone: {alone}\n- while five phones fetch all: {with_five}\n- while new ones are delivered: {with_delivery}\n")
     psql("VACUUM FULL card_fingerprint")
     print(f"In the database: {int(psql('SELECT pg_total_relation_size($$card_fingerprint$$)')) / 1e6:.0f} MB of {int(psql('SELECT pg_database_size(current_database())')) / 1e6:.0f}")
