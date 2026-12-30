@@ -30,6 +30,7 @@ class Sorting(
                 SortKey.PRINTED -> compareBySortKey { findShare(it.counts.found, it.counts.printed) }
                 SortKey.PICTURES -> compareBySortKey { findShare(it.counts.pictures, it.counts.cards) }
                 SortKey.PRICES -> compareBySortKey { findShare(it.counts.prices, it.counts.cards) }
+                SortKey.FINGERPRINTS -> compareBySortKey { findShare(it.counts.fingerprints, it.counts.cards) }
             }
         return all.sortedWith(
             first

@@ -11,4 +11,6 @@ data class SetCardCounts(
     val plainNumbers: Long,
     /** The numbers up to the printed size that a card has. */
     val found: Long,
+    /** Cards with one of the newest method. */
+    val fingerprints: Long,
 )

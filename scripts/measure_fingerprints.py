@@ -3,7 +3,7 @@
 
     scripts/measure_fingerprints.py [image] [an older image, to compare the start with]
 
-About a minute. Starts containers of its own (kortopia-prints...) and removes them with their data afterwards. Nothing in the data is real: the
+About a minute, and half a minute more with an older image. Starts containers of its own (kortopia-prints...) and removes them with their data afterwards. Nothing in the data is real: the
 fingerprints are random numbers of the right kind, which can be compressed as little as real ones.
 """
 import base64, collections, concurrent.futures, gzip, json, os, random, secrets, statistics, struct, subprocess, sys, threading, time, urllib.request, zlib
@@ -193,7 +193,7 @@ try:
         print(f"A backup {what}: {size / 1e6:.1f} MB, {seconds:.1f} s")
     oom = sh("docker", "inspect", "-f", "{{.State.OOMKilled}} {{.RestartCount}}", APP).strip()
     print(f"Killed for its memory, and started again: {oom}")
-    for image in filter(None, (IMAGE, OLDER) * 3):
+    for image in (IMAGE, OLDER) * 3 if OLDER else (IMAGE,):
         print(f"Start with all this in the database, {image}: {start(image):.1f} s")
 finally:
     clean()

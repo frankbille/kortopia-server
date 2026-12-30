@@ -14,4 +14,5 @@ enum class SortKey(
     PRINTED("Of the printed", true, false),
     PICTURES("With a picture", true, false),
     PRICES("With a price", true, false),
+    FINGERPRINTS("With a fingerprint", true, false),
 }

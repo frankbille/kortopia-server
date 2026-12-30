@@ -163,7 +163,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **What the pages about users show is put together in `UserPageService`** (`backoffice.user`). It counts portfolios through `portfolio.copy` and `portfolio.change`, which only read. `PortfolioNumbers` decides what may be said about a portfolio. A page never shows its exact value, or anything about a single card. Why is in [DECISIONS.md](DECISIONS.md#pages-about-users-keys-and-deliveries).
 - **A page changes something only through the service that the API uses too**, and then sends the browser on (`Notice`), so that loading the page again doesn't do it again. What can't be undone has a page of its own that asks first.
   The service calls `requireAdministrator` first and `recordAction` when it is done, and something new has a name in `AdministratorActionType`.
-- **`DeliveryRecordService` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures are added to the row of the request before, so an import is one row. It must never make a delivery fail.
+- **`DeliveryRecordService` writes a saved delivery in its own transaction**, and one where nothing was saved afterwards. Pictures and fingerprints are added to the row of the request before, so an import is one row. It must never make a delivery fail.
 - A file for a spreadsheet is made with `Csv`, a line at a time. It makes text that looks like a formula harmless.
 
 ## Exchange rates

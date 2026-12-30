@@ -473,7 +473,8 @@ paths:
 
         `404 not_found`: this server has no fingerprints made by that method, because it is older or newer than the app. Keep those that were fetched before.
 
-        `410 cursor_expired`: begin again without a cursor. Keep the old ones until all have come, and then forget those of cards that didn't.
+        `410 cursor_expired`: the server has been put back to an earlier time, or the method or the languages aren't the same as last time. Begin again without a cursor, and let what comes
+        take the place of what the app has for the same card. Keep the rest: a server that was put back may lack some until the next delivery.
       parameters:
         - { $ref: "#/components/parameters/FingerprintMethod" }
         - { $ref: "#/components/parameters/Cursor" }

@@ -9,11 +9,12 @@
   <h1 th:text="${page.series == null ? format.language(page.language) : (page.series.isEmpty() ? 'Without a series' : page.series)}">English</h1>
   <p th:replace="~{backoffice/parts :: preparing(${page.isPreparing})}"></p>
   <form th:replace="~{backoffice/parts :: search(null, ${page.language}, null)}"></form>
-  <dl class="tiles four">
+  <dl class="tiles five">
     <div><dt>Sets</dt><dd th:text="${format.number(page.total.sets)}">0</dd></div>
     <div><dt>Cards</dt><dd th:text="${format.number(page.total.cards)}">0</dd></div>
     <div><dt>With a picture</dt><dd th:text="${format.number(page.total.pictures)}">0</dd><dd class="more" th:text="${format.share(page.total.pictures, page.total.cards)}">96%</dd></div>
     <div><dt>With a price</dt><dd th:text="${format.number(page.total.prices)}">0</dd><dd class="more" th:text="${format.share(page.total.prices, page.total.cards)}">96%</dd></div>
+    <div><dt>With a fingerprint</dt><dd th:text="${format.number(page.total.fingerprints)}">0</dd><dd class="more" th:text="${format.share(page.total.fingerprints, page.total.cards)}">96%</dd></div>
   </dl>
   <th:block th:if="${page.groups != null}">
     <h2>Series</h2>

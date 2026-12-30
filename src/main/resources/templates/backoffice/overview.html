@@ -16,7 +16,11 @@
   <dl class="tiles">
     <div><dt>Sets</dt><dd th:text="${format.number(page.sets)}">0</dd></div>
     <div><dt>Cards</dt><dd th:text="${format.number(page.cards)}">0</dd></div>
-    <div><dt>Cards with a picture</dt><dd th:text="${format.number(page.pictures)}">0</dd></div>
+    <div>
+      <dt>Cards with a picture</dt>
+      <dd th:text="${format.number(page.pictures)}">0</dd>
+      <dd class="more" th:if="${page.fingerprints > 0}" th:text="${format.number(page.fingerprints)} + ' with a fingerprint'">1 with a fingerprint</dd>
+    </div>
     <div><dt>Prices now</dt><dd th:text="${format.number(page.prices)}">0</dd></div>
     <div><dt>Prices over all days</dt><dd th:text="${page.history.text}">0</dd></div>
     <div>
