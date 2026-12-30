@@ -10,6 +10,8 @@ data class OverviewPage(
     val cards: Long,
     /** Cards that have one. */
     val pictures: Long,
+    /** Cards that have one of the newest method. */
+    val fingerprints: Long,
     val pictureBytes: Long,
     val prices: Long,
     val history: RowCount,

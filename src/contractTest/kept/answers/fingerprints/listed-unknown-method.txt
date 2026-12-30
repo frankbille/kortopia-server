@@ -1,0 +1,11 @@
+GET /api/v1/ingest/fingerprints?method=vision9-crop9
+
+404
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 404,
+  "code": "not_found",
+  "detail": "This server has no fingerprints made by that method"
+}

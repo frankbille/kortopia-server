@@ -8,7 +8,7 @@
 - Ignore fields you don't know in answers. There will be more of them. The server refuses fields it doesn't know in what you send.
 - An error has a `code` that programs can use, and a `detail` for people.
 
-## Delivering cards, prices and pictures
+## Delivering cards, prices, pictures and fingerprints
 
 One JSON object on each line, compressed with gzip. Send everything, as often as you like: only what differs is written, and only that reaches the phones.
 
@@ -34,7 +34,7 @@ gzip -c prices | curl "https://cards.example.org/api/v1/ingest/prices?source=car
 curl https://cards.example.org/api/v1/ingest/images -H "$S" -F 'large:en/moss1-001=@pebblit.webp' -F 'large:en/moss1-002=@fernling.png'
 ```
 
-The order is sets, cards, and then prices and pictures. One card is a delivery with one line.
+The order is sets, cards, and then prices, pictures and fingerprints. One card is a delivery with one line.
 
 **The answer** says what happened:
 
@@ -52,6 +52,36 @@ The order is sets, cards, and then prices and pictures. One card is a delivery w
 - **Each delivery is remembered** for a year, also when nothing was saved, and is under **Deliveries** in the backoffice with the first 100 refused lines. So don't put anything secret in an id.
 - **Pictures**: `GET /ingest/images` lists what the server has, with SHA-256 checksums. Send what is missing or different, up to 200 files and 64 MB at a time. If you have
   a small one too, send it as `small:<card>`. Otherwise the server makes it from the large one.
+
+### Fingerprints
+
+What the scanner in the app compares its picture with. They are made on a Mac, with the same code as in the app.
+
+```sh
+F='https://cards.example.org/api/v1/ingest/fingerprints?method=vision2-crop1'
+
+curl "$F" -H "$S"                       # {"card": "en/moss1-001", "pictures": ["3f9a...", "77c1..."]}
+
+cat > fingerprints <<EOF
+{"card": "en/moss1-001", "fingerprints": [{"picture": "3f9a...", "data": "<base64>"}, {"picture": "77c1...", "data": "<base64>"}]}
+{"card": "en/moss1-002", "removed": true}
+EOF
+gzip -c fingerprints | curl "$F" -H "$S" -H "$N" -H 'Content-Encoding: gzip' --data-binary @-
+```
+
+- **`method` says how they were made**, and the server has a fixed list. `vision2-crop1` is revision 2 of Apple's `VNGenerateImageFeaturePrintRequest` with `CardGeometry.version` 1 of the app's `CardScanner`: `vision<revision>-crop<version>`.
+  Any change to how they are made is a new version, also to how the picture is scaled before.
+- **`data` is the fingerprint of one picture, as base64**: 768 numbers for the artwork, then 768 for the whole card. Each half is a vector with the length 1, in half precision (16 bits, the lowest byte first). That is 3,072 bytes, the same as a
+  row in the app's `.prints` files. Another size is refused. The server knows nothing else about them.
+- **`picture` is the SHA-256 of the file it was made from**, in small hexadecimal digits. The server only gives it back in the list. It doesn't have to be a picture that the server has.
+- **What to send**: get the list, and send the cards that aren't in it, or whose pictures aren't the ones you have now. That is also how to go on after a stop, and what fills in what a restored backup lacks. Nothing has to be remembered between runs.
+- **A line has everything the card has**, up to 10, and takes the place of what was there. Send `removed` when a card is to have none any more, such as when its picture turned out to be of another card. As with cards, removing more than 100 takes
+  `allowRemovals`.
+- **A new picture doesn't touch the old fingerprint.** The app goes on using that until you send the new one, so send it in the same run.
+- **Send about 2,000 cards at a time**, compressed: that is 6 MB. All of a request is saved, or nothing. The most is 65 MB in a request.
+- `unknown_card` is the answer for a card that the server doesn't have, or that is removed. A removed card keeps its fingerprints and stays in the list. There is no need to remove them: the app doesn't use them, and they are there if the card comes back.
+- **When the method changes**, the server has to know the new one first: until then the answer is `404 not_found`, and nothing is saved. The list for the new one is empty at first, so everything is made and sent again by itself. Leave the old ones alone, as
+  apps that are out use them.
 
 ## The app
 
@@ -94,6 +124,28 @@ Prices and the value of each day stay in the currency they came in. To show an a
 ### Pictures
 
 A card has `"images": {"small": "3f9a...", "large": "77c1..."}`. Fetch `/images/en/moss1-001/small?v=3f9a...` and keep it for as long as the card has that value.
+
+### Fingerprints for the scanner
+
+```
+GET /changes/fingerprints?method=vision2-crop1&language=en               -> {"cursor": "abc", "more": true, "cards": [
+  {"card": "en/moss1-001", "fingerprints": ["<base64>"]}, {"card": "en/moss1-002", "fingerprints": ["<base64>", "<base64>"]}]}
+GET /changes/fingerprints?method=vision2-crop1&language=en&cursor=abc    -> {"cursor": "def", "more": false, "cards": [{"card": "en/moss1-002", "fingerprints": []}]}
+```
+
+It works as `/changes/cards`: save what came together with the cursor, and go on from there, also after a stop. An answer has 500 cards unless `limit` says something else, and is about 1.5 MB. All of 40,000 cards is about 120 MB, and
+the 21,400 English ones 65 MB.
+
+- **What came for a card takes the place of all it had.** An empty list means that it has none any more. A card can have several, one for each picture of it.
+- **Each is 3,072 bytes**: 768 numbers for the artwork and then 768 for the whole card, in half precision with the lowest byte first. That is a row as `Prints` in `CardScanner` reads it, so it can be put into a file as it is.
+- **Ask for one language at a time, and keep a cursor for each.** A cursor is only good for the same method and languages, so with a list of languages, adding one means fetching all of them again.
+- **Use only those of cards that the app has** from `/changes/cards`, and look the cards up when the scanner is made ready. A fingerprint can come before its card, and those of a removed card still come. All else the scanner needs is on the card:
+  `name`, `number`, `printed`, `versions`, `illustrator`, `reprinted` and `stamped`. On which side the number is follows from the set's `releaseDate`, as today.
+- **`method` is the one that this version of the app makes itself**, `vision<visionRevision>-crop<CardGeometry.version>`. Never compare fingerprints of two methods: that gives wrong cards. So save the method with them. An app that has another method than the
+  saved ones begins without a cursor and doesn't use the old ones, and can't recognise a picture until the new ones have come. Release it only when the server has them, and tell the user that something is being fetched.
+- `404 not_found`: the server doesn't have this method. It is older than the app, or no longer keeps what this old version of the app needs. **Keep what was fetched, and go on scanning with it.** Ask again another day.
+- `410 cursor_expired`: begin again without a cursor. Replace what comes, card by card, and **keep the rest**: a server that has been put back to an earlier time can lack some until the next delivery.
+- An app that is out goes on as before when the way of making them changes. It gets nothing new, so cards that come out later can't be recognised by picture until the app is updated.
 
 ### The portfolio
 

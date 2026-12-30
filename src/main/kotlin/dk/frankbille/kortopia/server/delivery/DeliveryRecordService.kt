@@ -1,6 +1,5 @@
 package dk.frankbille.kortopia.server.delivery
 
-import dk.frankbille.kortopia.server.delivery.DeliveryKind.IMAGES
 import dk.frankbille.kortopia.server.exceptions.ErrorCode.FAILED
 import dk.frankbille.kortopia.server.exceptions.ErrorCode.TOO_LARGE
 import dk.frankbille.kortopia.server.exceptions.ErrorCodeException
@@ -41,7 +40,7 @@ private val LONG_WORD = Regex("[\\w+/=-]{24,}")
  * One that is saved is written in its own transaction, so that it costs no other, and is there exactly when what it
  * brought is. One where nothing is saved is written afterwards.
  *
- * Pictures come one or a few in each request, and an import has tens of thousands. So a request with pictures is added to
+ * Pictures and fingerprints come some at a time, and an import has tens of thousands. So a request with them is added to
  * the record of the one before it, if that was by the same key with the same outcome at most [PAUSE_BETWEEN_REQUESTS]
  * ago, and the record isn't older than [LONGEST_RECORD].
  */
@@ -119,7 +118,7 @@ class DeliveryRecordService(
         result: DeliveryResult,
         note: String? = null,
     ) {
-        val lastRecordId = if (delivery.kind == IMAGES) addToLastRecord(delivery, outcome, result) else null
+        val lastRecordId = if (delivery.kind.isInParts) addToLastRecord(delivery, outcome, result) else null
         val refusedBefore = lastRecordId?.let { deliveryRecordRepository.findRefused(it) - result.refusedCount } ?: 0
         val recordId = lastRecordId ?: addRecord(delivery, outcome, result, note)
         val refusedLines = result.refusedLines.take(MOST_REFUSED - refusedBefore.coerceAtMost(MOST_REFUSED))

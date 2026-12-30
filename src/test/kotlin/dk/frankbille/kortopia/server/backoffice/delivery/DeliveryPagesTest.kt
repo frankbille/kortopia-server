@@ -4,8 +4,11 @@ import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.backoffice.Backoffice
 import dk.frankbille.kortopia.server.backoffice.Page
+import dk.frankbille.kortopia.server.fingerprint.FingerprintMethod
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.fingerprintLine
+import dk.frankbille.kortopia.server.fixture.fingerprints
 import dk.frankbille.kortopia.server.fixture.gzip
 import dk.frankbille.kortopia.server.fixture.images
 import dk.frankbille.kortopia.server.fixture.picture
@@ -363,6 +366,38 @@ class DeliveryPagesTest {
             assertThat(rows.sumOf { it[1] + it[2] }).isEqualTo(9)
             assertThat(rows.sumOf { it[3] }).isEqualTo(8)
             assertThat(count("delivery_refused")).isEqualTo(8)
+        }
+    }
+
+    @Nested
+    inner class Fingerprints {
+
+        @Test
+        fun `fingerprints that follow each other are one line`() {
+            catalog()
+            sync.fingerprints(fingerprintLine("en/moss1-1", 1))
+            later()
+            sync.fingerprints(fingerprintLine("en/moss1-2", 1))
+
+            val row = listed().first()
+            assertThat(row[1]).isEqualTo("Fingerprints 2 requests in a row by test")
+            assertThat(row[2]).isEqualTo("2")
+            assertThat(pages().first().text).contains("Fingerprints", "Requests 2")
+            assertThat(list().text).contains("Pictures and fingerprints are sent a few at a time")
+        }
+
+        @Test
+        fun `a refused fingerprint has the number of its line`() {
+            catalog()
+            val method = "/ingest/fingerprints?method=${FingerprintMethod.NEWEST.id}"
+            repeat(
+                2,
+            ) { assertThat(sync.deliver(method, listOf(fingerprintLine("en/none-1", 1))).status).isEqualTo(422) }
+
+            val page = pages().first()
+
+            assertThat(page.rows.first().first()).isEqualTo("Line")
+            assertThat(page.text).contains("The number is the line's place in its own request.")
         }
     }
 

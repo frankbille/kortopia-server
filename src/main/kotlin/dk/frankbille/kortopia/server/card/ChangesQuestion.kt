@@ -6,7 +6,7 @@ import dk.frankbille.kortopia.server.feed.FeedName
 private const val ORDINARY_LIMIT = 5000
 private const val HIGHEST_LIMIT = 10_000
 
-/** What `/changes/cards` and `/changes/prices` are asked. */
+/** What `/changes/cards` and the others like it are asked. */
 data class ChangesQuestion(
     val cursor: String?,
     /** Empty means all. */
@@ -18,22 +18,25 @@ data class ChangesQuestion(
 
     companion object {
 
+        /** @param part when the feed has parts that are asked for one at a time: which of them */
         fun of(
             feedName: FeedName,
             cursor: String?,
             languages: List<String>?,
             limit: Int?,
+            highestLimit: Int = HIGHEST_LIMIT,
+            part: String? = null,
         ): ChangesQuestion {
             val sortedLanguages = sortLanguages(languages)
             val rowsAsked = limit ?: ORDINARY_LIMIT
-            if (rowsAsked !in 1..HIGHEST_LIMIT) {
-                throw InvalidInputException("limit must be from 1 to 10000")
+            if (rowsAsked !in 1..highestLimit) {
+                throw InvalidInputException("limit must be from 1 to $highestLimit")
             }
             return ChangesQuestion(
                 cursor = cursor,
                 languages = sortedLanguages,
                 limit = rowsAsked,
-                scope = "${feedName.id}:${sortedLanguages.joinToString(",")}",
+                scope = "${listOfNotNull(feedName.id, part).joinToString("/")}:${sortedLanguages.joinToString(",")}",
             )
         }
     }

@@ -43,6 +43,7 @@ data class DeliveryRow(
             "sets" -> "Sets"
             "cards" -> "Cards"
             "prices" -> "Prices"
+            "fingerprints" -> "Fingerprints"
             else -> "Pictures"
         }
 

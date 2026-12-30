@@ -7,15 +7,17 @@
   <form th:replace="~{backoffice/parts :: search(null, null, ${page.languages})}"></form>
   <p th:if="${page.groups.isEmpty()}">There are no sets yet.</p>
   <th:block th:unless="${page.groups.isEmpty()}">
-    <dl class="tiles four">
+    <dl class="tiles five">
       <div><dt>Sets</dt><dd th:text="${format.number(page.total.sets)}">0</dd></div>
       <div><dt>Cards</dt><dd th:text="${format.number(page.total.cards)}">0</dd></div>
       <div><dt>With a picture</dt><dd th:text="${format.number(page.total.pictures)}">0</dd><dd class="more" th:text="${format.share(page.total.pictures, page.total.cards)}">96%</dd></div>
       <div><dt>With a price</dt><dd th:text="${format.number(page.total.prices)}">0</dd><dd class="more" th:text="${format.share(page.total.prices, page.total.cards)}">96%</dd></div>
+      <div><dt>With a fingerprint</dt><dd th:text="${format.number(page.total.fingerprints)}">0</dd><dd class="more" th:text="${format.share(page.total.fingerprints, page.total.cards)}">96%</dd></div>
     </dl>
     <h2>Languages</h2>
     <div th:replace="~{backoffice/parts :: groups(${page.groups}, ${page.sorting}, 'Language', 'Newest set', true)}"></div>
     <p class="note">“Of the printed” is how many of the numbers up to the printed size of a set there is a card for, such as the 102 in 4/102. Cards with a higher number aren't in it, nor are sets where the size isn't known or the numbers aren't plain ones.</p>
+    <p class="note">A fingerprint is what the scanner in the app recognises a card by. It is made from the picture.</p>
   </th:block>
 </main>
 </body>

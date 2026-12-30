@@ -5,7 +5,7 @@
 
 Only for a server to try out: it leaves a set named "Smoke test", and removes the user and the key it made.
 """
-import gzip, json, os, struct, sys, time, urllib.error, urllib.request, uuid, zlib
+import base64, gzip, hashlib, json, os, struct, sys, time, urllib.error, urllib.request, uuid, zlib
 
 BASE = sys.argv[1].rstrip("/")
 DAY = time.strftime("%Y-%m-%d", time.gmtime())
@@ -112,6 +112,14 @@ small, headers = call("GET", "/images/en/smoke-001/small", key=phone)
 assert small[:2] == b"\xff\xd8" and headers["Content-Type"] == "image/jpeg"
 call("GET", "/images/en/smoke-001/small", status=200 if info["publicCatalog"] else 401)
 step("a picture, and the small one the server made")
+
+fingerprint, checksum, method = os.urandom(3072), hashlib.sha256(image).hexdigest(), "?method=vision2-crop1"
+deliver("/ingest/fingerprints" + method, [{"card": "en/smoke-001", "fingerprints": [{"picture": checksum, "data": base64.b64encode(fingerprint).decode()}]}], sync["key"])
+listed = call("GET", "/ingest/fingerprints" + method, key=sync["key"])[0]
+assert {"card": "en/smoke-001", "pictures": [checksum]} in map(json.loads, listed.splitlines()), listed[:300]
+fetched = {c["card"]: c["fingerprints"] for c in call("GET", "/changes/fingerprints" + method, key=phone)[0]["cards"]}
+assert [base64.b64decode(f) for f in fetched["en/smoke-001"]] == [fingerprint]
+step("a fingerprint for the scanner, listed and fetched as it was sent")
 
 
 # Two days ago: the server's days are Central European, so a copy from "now" can belong to the day after DAY, which has no prices yet.

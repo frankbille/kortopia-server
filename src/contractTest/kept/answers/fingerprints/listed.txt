@@ -1,0 +1,8 @@
+GET /api/v1/ingest/fingerprints?method=vision2-crop1
+
+200
+cache-control: no-store
+content-type: application/x-ndjson;charset=UTF-8
+
+{"card":"en/moss1-001","pictures":["<picture of Pebblit>"]}
+{"card":"ja/koke1-001","pictures":["<picture of the Japanese Pebblit>"]}

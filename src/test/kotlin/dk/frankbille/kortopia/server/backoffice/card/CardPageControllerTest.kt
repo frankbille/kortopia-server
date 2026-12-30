@@ -8,11 +8,14 @@ import dk.frankbille.kortopia.server.backoffice.row
 import dk.frankbille.kortopia.server.backoffice.setIds
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.fingerprintLine
+import dk.frankbille.kortopia.server.fixture.fingerprints
 import dk.frankbille.kortopia.server.fixture.images
 import dk.frankbille.kortopia.server.fixture.picture
 import dk.frankbille.kortopia.server.fixture.price
 import dk.frankbille.kortopia.server.fixture.prices
 import dk.frankbille.kortopia.server.fixture.removed
+import dk.frankbille.kortopia.server.fixture.removedFingerprints
 import dk.frankbille.kortopia.server.fixture.saved
 import dk.frankbille.kortopia.server.fixture.set
 import dk.frankbille.kortopia.server.fixture.sets
@@ -133,6 +136,41 @@ class CardPageControllerTest {
                 }
             }
             assertThat(browser.get("/backoffice/cards/en").status).isEqualTo(404)
+        }
+
+        @Test
+        fun `cards with a fingerprint of the newest method are counted, in each language, series, set and in total`() {
+            library()
+            sync.cards(card("en/moss2-3"))
+            sync.fingerprints(
+                fingerprintLine("en/moss1-001", 1),
+                fingerprintLine("en/moss1-002", 1),
+                fingerprintLine("en/moss1-004", 1),
+                fingerprintLine("en/moss2-1", 1),
+                fingerprintLine("en/moss2-3", 1),
+                fingerprintLine("ja/koke1-001", 1),
+            )
+            sync.fingerprints(removedFingerprints("en/moss1-004"))
+            sync.cards(removed("en/moss2-3"))
+            server.jdbcTemplate.update(
+                "INSERT INTO card_fingerprint (method, card_id, language, amount, pictures, content, rev) " +
+                    "VALUES ('another', 'en/moss1-005', 'en', 1, '[]', decode('00', 'hex'), 1)",
+            )
+            val browser = browser()
+
+            val all = browser.page("/cards")
+            assertThat(all.text).contains("With a fingerprint 4 57%")
+            assertThat(all.text).contains("A fingerprint is what the scanner in the app recognises a card by.")
+            assertThat(all.rows.first().last()).isEqualTo("With a fingerprint")
+            assertThat(all.row("English")[6]).contains("50%", "3")
+            assertThat(all.row("Japanese")[6]).contains("100%", "1")
+            val english = browser.page("/cards/en")
+            assertThat(english.text).contains("With a fingerprint 3 50%")
+            assertThat(english.row("Old Moss")[6]).contains("50%", "3")
+            assertThat(english.row("Moss Hollow")[6]).contains("50%", "2")
+            assertThat(english.row("Moss Return")[6]).contains("50%", "1")
+            assertThat(english.row("Fern Valley")[6]).isEqualTo("–")
+            assertThat(browser.page("/cards/en/set/moss1").text).contains("With a fingerprint 2 50%")
         }
 
         @Test
@@ -268,8 +306,8 @@ class CardPageControllerTest {
     inner class SortingAndPaging {
 
         /**
-         * A has half of its printed size and all pictures, B three quarters and all prices, C no known size, D
-         * no cards and no day.
+         * A has half of its printed size and all pictures, B three quarters and all prices, C no known size and all
+         * fingerprints, D no cards and no day.
          */
         private fun shelf() {
             val series = "series" to "Big"
@@ -279,6 +317,7 @@ class CardPageControllerTest {
             numbered("en/d", 2, more = arrayOf("name" to "Dune", series))
             sync.images("large:en/a-0" to picture(30, 42), "large:en/b-0" to picture(30, 42))
             sync.prices("2030-06-14", price("en/b-0", 1), price("en/b-1", 1), price("en/b-2", 1), price("en/c-0", 1))
+            sync.fingerprints(fingerprintLine("en/b-0", 1), fingerprintLine("en/c-0", 1), fingerprintLine("en/c-1", 1))
         }
 
         @Test
@@ -299,6 +338,8 @@ class CardPageControllerTest {
                 "-pictures" to "abcd",
                 "prices" to "acbd",
                 "-prices" to "bcad",
+                "fingerprints" to "abcd",
+                "-fingerprints" to "cbad",
                 "nonsense" to "bcad",
                 "-" to "bcad",
             )) {
@@ -317,7 +358,7 @@ class CardPageControllerTest {
                 "nonsense" to ("descending" to "released"),
             )) {
                 val page = browser.page("/cards/en?series=Big&sort=$sort")
-                assertThat(page.links.filter { "sort=" in it }).hasSize(6).allMatch { "series=Big" in it }
+                assertThat(page.links.filter { "sort=" in it }).hasSize(7).allMatch { "series=Big" in it }
                 val here =
                     Regex("<th[^>]*aria-sort=\"(\\w+)\"[^>]*>\\s*<a href=\"([^\"]*)\"").findAll(page.html).single()
                 assertThat(here.groupValues[1]).isEqualTo(expected.first)

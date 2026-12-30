@@ -2,6 +2,7 @@ package dk.frankbille.kortopia.contract.together
 
 import dk.frankbille.kortopia.contract.http.Client
 import dk.frankbille.kortopia.contract.server.TestServer
+import dk.frankbille.kortopia.contract.world.Fingerprints
 import dk.frankbille.kortopia.contract.world.ManyCards
 import dk.frankbille.kortopia.contract.world.MossHollow
 import dk.frankbille.kortopia.contract.world.PretendPortfolio
@@ -29,6 +30,7 @@ class PhonesMissNothingTest {
         deliverer.deliver("/ingest/sets", listOf(ManyCards.set)).expect(200)
         deliverer.deliver("/ingest/cards", (0 until CARDS).map { card(it, "at first") }).expect(200)
         anna.post("/portfolio/import", PretendPortfolio.import).expect(200)
+        deliverer.deliver(Fingerprints.DELIVERY, FINGERPRINTED.map { fingerprint(it, 1) }).expect(200)
         server.waitUntilWorkedOut()
     }
 
@@ -53,6 +55,7 @@ class PhonesMissNothingTest {
             writer(::deliverManyCards),
             writer(::deliverFewCards),
             writer(::deliverPrices),
+            writer(::deliverFingerprints),
             writer(::changePortfolioOnTheTablet),
             writer(::changePortfolioOnTheComputer),
             *phones.map { phone ->
@@ -68,6 +71,7 @@ class PhonesMissNothingTest {
         val everything = Phone(anna).also { it.syncAll() }.contents()
         assertThat(everything.getValue("cards")).hasSize(MossHollow.cards.size + CARDS * 19 / 20)
         assertThat(everything.getValue("copies")).hasSize(3 + ROUNDS)
+        assertThat(everything.getValue("fingerprints")).hasSize(FINGERPRINTED.size * 9 / 10)
         for (phone in phones) {
             phone.syncAll()
             for ((what, contents) in phone.contents()) {
@@ -103,6 +107,19 @@ class PhonesMissNothingTest {
             slow = { deliverer.deliver(MossHollow.pricesAddress("2024-06-20"), prices(777)).expect(200) },
             quick = { deliverer.deliver(otherSource, prices(888)).expect(200) },
             sync = Phone::syncPrices,
+        )
+    }
+
+    @Test
+    fun `fingerprints of a slow delivery`() {
+        val slow = listOf(5, 7, 9).map { fingerprint(it, 100) }
+        val quick = listOf(fingerprint(11, 101))
+
+        checkThatNothingIsMissed(
+            lock = "SELECT 1 FROM card_fingerprint WHERE card_id = 'en/many1-007' FOR UPDATE",
+            slow = { deliverer.deliver(Fingerprints.DELIVERY, slow).expect(200) },
+            quick = { deliverer.deliver(Fingerprints.DELIVERY, quick).expect(200) },
+            sync = Phone::syncFingerprints,
         )
     }
 
@@ -167,6 +184,24 @@ class PhonesMissNothingTest {
         deliverer.deliver(MossHollow.pricesAddress("2024-07-%02d".format(round)), prices(1000 + round)).expect(200)
     }
 
+    /** Each round changes them all, and takes some away that come back the next time. */
+    private fun deliverFingerprints(round: Int) {
+        val lines = FINGERPRINTED.mapIndexed { index, number ->
+            if (index % 10 == round % 10) {
+                Fingerprints.removed("en/many1-%03d".format(number))
+            } else {
+                fingerprint(number, round)
+            }
+        }
+        deliverer.deliver(Fingerprints.DELIVERY, lines).expect(200)
+    }
+
+    private fun fingerprint(
+        number: Int,
+        round: Int,
+    ): Map<String, Any> =
+        Fingerprints.line("en/many1-%03d".format(number), 1000 * round + number)
+
     private fun prices(market: Int): List<Map<String, Any>> =
         listOf(
             MossHollow.price("en/moss1-001", market = market),
@@ -209,7 +244,10 @@ class PhonesMissNothingTest {
 
         const val CARDS = 200
         const val ROUNDS = 12
-        const val WRITERS = 5
+        const val WRITERS = 6
+
+        /** Cards that are never removed, as those with odd numbers aren't. */
+        val FINGERPRINTED = (1..79 step 2).toList()
 
         /** Milliseconds, for a small delivery that doesn't have to wait for anything. */
         const val QUICK_ENOUGH = 1_500L

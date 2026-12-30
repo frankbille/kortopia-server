@@ -207,6 +207,32 @@ table card
     rev: 2
     updated_at: <now>
 
+table card_fingerprint
+  a row
+    method: vision2-crop1
+    card_id: en/moss1-001
+    language: en
+    amount: 1
+    pictures: ["<the picture of Pebblit>"]
+    content: <3072 bytes with SHA-256 407a686b9319c9d4b879d9a1378cce9a9bca2df352cd9815f2206a79108ae933>
+    rev: 1
+  a row
+    method: vision2-crop1
+    card_id: en/moss1-002
+    language: en
+    amount: 2
+    pictures: ["<the picture of Fernling>","<the picture of Fernling in reverse>"]
+    content: <6144 bytes with SHA-256 98152c76f0fb2eb0659ea9a61538f24f2ba56ce9a15895d225b6bd48ed73eb29>
+    rev: 1
+  a row
+    method: vision2-crop1
+    card_id: ja/koke1-001
+    language: ja
+    amount: 0
+    pictures: []
+    content: <0 bytes with SHA-256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855>
+    rev: 2
+
 table card_image
   a row
     card_id: en/moss1-001
@@ -358,6 +384,22 @@ table delivery
     unchanged: 0
     removed: 0
     refused: 1
+  a row
+    id: <an id>
+    kind: fingerprints
+    about: -
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 2
+    outcome: saved
+    note: -
+    added: 3
+    changed: 0
+    unchanged: 0
+    removed: 1
+    refused: 0
   a row
     id: <an id>
     kind: images
@@ -513,6 +555,9 @@ table feed
     name: cards
     rev: 5
   a row
+    name: fingerprints
+    rev: 2
+  a row
     name: prices
     rev: 5
 
@@ -537,6 +582,9 @@ table identity_past
 table last_delivery
   a row
     kind: cards
+    at: <now>
+  a row
+    kind: fingerprints
     at: <now>
   a row
     kind: images

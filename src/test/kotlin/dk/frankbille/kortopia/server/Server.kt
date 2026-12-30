@@ -81,6 +81,7 @@ class Server(
                 "price_series",
                 "price_source",
                 "card_image",
+                "card_fingerprint",
                 "card",
                 "card_set",
                 "app_user",

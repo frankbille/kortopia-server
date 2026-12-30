@@ -11,7 +11,7 @@ The year isn't quite whole: two days are missing, one came only in part, and a f
 works out totals of prices for each day is measured with its pages about them; from a version before, that is left out.
 
 After the API has been measured, about 22,000 cards in Japanese and Traditional Chinese come in, some prices and cards go away, and pictures are
-put straight into the database (only their names: there are no files). The pages of the backoffice are measured with all of that.
+put straight into the database (only their names: there are no files), each with a fingerprint. The pages of the backoffice are measured with all of that.
 """
 import base64, collections, concurrent.futures, gzip, hashlib, json, os, random, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.request, uuid
 
@@ -145,6 +145,9 @@ def add_pictures():
     statements = [f"UPDATE card SET small_image = md5(id) || md5(id || 's'), large_image = md5(id || 'l') || md5(id) WHERE {chosen}"]
     statements += [f"INSERT INTO card_image SELECT id, '{size}', {size}_image, 'image/jpeg', {rest}, 0 FROM card WHERE {size}_image IS NOT NULL"
                    for size, rest in (("small", "20000, 245, 337, TRUE"), ("large", "100000, 600, 825, FALSE"))]
+    # A fingerprint for each picture. The pages only count them, so it doesn't matter that they are all alike.
+    if has_table("card_fingerprint"):
+        statements += ["""INSERT INTO card_fingerprint SELECT 'vision2-crop1', id, language, 1, '["' || large_image || '"]', decode(repeat('00', 3072), 'hex'), 1 FROM card WHERE large_image IS NOT NULL""", "VACUUM ANALYZE card_fingerprint"]
     psql(*statements, "VACUUM ANALYZE card, card_index, card_image, card_set, price_series")
 
 

@@ -11,6 +11,7 @@ in the same pull request.
 | App to server | Our own small sync over plain HTTP and JSON, described in OpenAPI | The speed comes from a local copy and "what changed since", not from a query language |
 | Database | PostgreSQL 18, and no other | Better bulk updates than MySQL. A second one costs in every query |
 | Images | A folder on a volume | Simple, and easy to back up. The code has one small place to change for S3 later |
+| Fingerprints | In the database, and sent as JSON like the rest | Always in step with their place in the feed, and gzip takes away what text adds |
 | Old prices | One row per card, version, source and day | About 1 GB a year, and 2 GB with all languages and two sources. Simple beats clever |
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
 | Price for a condition | A fixed share of the usual price for each step | Nobody gives prices by condition away, and this is close for most cards |
@@ -356,6 +357,53 @@ Turned down: **an address of its own** for the shares (one more request each tim
 - **Two sizes**: `small` for lists and `large` for the card screen. The sync may send both, as TCGdex has both. If it only sends the large one, the server makes the
   small one, as a JPEG. Java can't write WebP by itself, and the libraries that can bring native code.
 - Pictures are cached for good by the phone, because the address changes when the picture does.
+
+## Fingerprints
+
+What the scanner compares its picture with, for frankbille/kortopia-server#2. Looked at on 30 December 2026: `CardData` in the app has 21,441 for 21,439 cards. Each is 3,072 bytes, 2 x 768 numbers in half precision, and all are 65.9 MB. What else the scanner
+needs is on the card already. With the pictures there are for Japanese and Chinese cards there would be about 31,400, and with 11,000 more 42,400: about 130 MB.
+
+**Sent as JSON, as everything else.** Text makes them a third larger, but gzip takes exactly that away again. 40,000 cards for one phone:
+
+| Form | Sent | Work for one processor |
+|---|---|---|
+| The bytes as they are, in a form of our own | 124.1 MB | 0.03 s |
+| The same with gzip | 113.4 MB | 3.3 s |
+| JSON with base64 | 165.6 MB | 0.07 s |
+| JSON with base64 and ordinary gzip | 121.6 MB | 5.7 s |
+| **JSON with base64, and gzip that doesn't look for repeats** (chosen) | 121.4 MB | 1.3 s |
+
+- A form of our own would save 7% at most, and need code on both sides that nothing else uses and the contract can't describe. Real ones compress no better than made-up ones.
+- Ordinary gzip looks for text that comes again, and there is none. With five phones at once that kept the processors so busy that a request of an ordinary sync took 119 ms instead of 3. The chosen way is gzip too, so a phone notices nothing.
+
+**In the database, not as files.**
+
+| | In the database (chosen) | Files beside the pictures |
+|---|---|---|
+| Saved together with the place in the feed | Yes, in one transaction | Needs what pictures need: a lock, and care for files without a row and rows without a file |
+| 40,000 for a phone | 80 questions | 40,000 files to open |
+| After a restore | The list says exactly what is there | Files may be missing, and have to be looked for |
+| In the daily backup | About 130 MB more | Not at all |
+
+- The price is the backup. They can always be made again, so they can be left out of one made by hand (see the README), and the next delivery then sends all of them. We haven't found a way to leave a table out of Coolify's own.
+- The bytes are stored beside the row, and not compressed: PostgreSQL would try, and gain nothing.
+
+**The way they are made is called a method, and the server has a fixed list**, as with the conditions. Methods are side by side.
+
+- **An app that is out goes on getting its own**, also when it is installed again, for as long as the server keeps them. It gets none for new cards, as the program that delivers only makes the newest kind. An app asks for one method, and a cursor is only good for that
+  one, so it can't get a mix.
+- **An old method goes away with a change here**, when no app needs it: the line in the list, and a migration that deletes the rows. Phones that ask anyway get a 404 and keep what they have, rather than hear that everything is removed.
+- **A new one needs a new version of the server first.** It is one line, and seldom needed. In return a typing error can't begin a collection that nobody asks for, and the size can be checked.
+- Turned down: **replacing them card by card** (a phone that begins again halfway would get only some of its own kind), **any name, with the size in the delivery** (needs a table for the sizes, and an address for deleting), and **deleting old ones after some time**
+  (nobody would know why the scanner stopped).
+
+**What belongs to what**
+
+- **All the fingerprints of a card are one line, one row and one change.** So a card with two pictures can't be half updated.
+- **The old one stays when the picture is replaced**, until the new one comes. It is nearly always another picture of the same card, and the two arrive in the same run. If the old picture was of another card, the program that delivers can send `removed`.
+- **They don't follow a card that is removed.** The app has to look up the card anyway, and doesn't find it. Otherwise a card that comes back would have to be announced here as well.
+- **The server doesn't compare the checksum with its own pictures.** One may be made from a picture that the server doesn't have.
+- **Phones fetch everything again after a restore**, as with cards and prices. It is 120 MB, and hardly ever happens.
 
 ## Users and sign-in
 

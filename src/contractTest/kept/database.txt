@@ -69,6 +69,19 @@ table card
   index card_pkey: CREATE UNIQUE INDEX card_pkey ON public.card USING btree (id)
   index card_rev: CREATE INDEX card_rev ON public.card USING btree (rev, id)
 
+table card_fingerprint
+    method          text not null
+    card_id         text not null
+    language        text not null
+    amount          integer not null
+    pictures        text not null
+    content         bytea not null
+    rev             bigint not null
+  constraint card_fingerprint_card_id_fkey: FOREIGN KEY (card_id) REFERENCES card(id)
+  constraint card_fingerprint_pkey: PRIMARY KEY (method, card_id)
+  index card_fingerprint_pkey: CREATE UNIQUE INDEX card_fingerprint_pkey ON public.card_fingerprint USING btree (method, card_id)
+  index card_fingerprint_rev: CREATE INDEX card_fingerprint_rev ON public.card_fingerprint USING btree (method, rev, card_id)
+
 table card_image
     card_id         text not null
     size            text not null
@@ -410,3 +423,4 @@ migrations, with Flyway's checksum of each
   V8__users_keys_and_deliveries.sql -1128574524 done
   V9__condition_scale.sql 1435341231 done
   V10__price_for_a_condition.sql 909902354 done
+  V11__fingerprints.sql -144805353 done

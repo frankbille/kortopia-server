@@ -18,6 +18,7 @@ private val READING =
     listOf(
         "/changes/cards",
         "/changes/prices",
+        "/changes/fingerprints?method=vision2-crop1",
         "/sets",
         "/sets/en/mh",
         "/cards/en/mh-1",
@@ -29,9 +30,16 @@ private val READING =
         "/rates/history",
     )
 private val LOOKUPS = listOf("/cards/lookup", "/prices/lookup")
-private val LISTS = listOf("/ingest/sets", "/ingest/cards", "/ingest/images")
+private val LISTS =
+    listOf("/ingest/sets", "/ingest/cards", "/ingest/images", "/ingest/fingerprints?method=vision2-crop1")
 private val DELIVERIES =
-    listOf("/ingest/sets", "/ingest/cards", "/ingest/prices?source=a&currency=EUR&day=2030-06-15", "/ingest/images")
+    listOf(
+        "/ingest/sets",
+        "/ingest/cards",
+        "/ingest/prices?source=a&currency=EUR&day=2030-06-15",
+        "/ingest/images",
+        "/ingest/fingerprints?method=vision2-crop1",
+    )
 
 private fun fill(server: Server) {
     val sync = server.sync()
