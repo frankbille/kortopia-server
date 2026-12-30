@@ -1,0 +1,21 @@
+GET /api/v1/me
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "id": "<an id>",
+  "username": "jorun",
+  "email": "jorun@example.org",
+  "administrator": false,
+  "hasPassword": false,
+  "identities": [
+    {
+      "id": "<an id>",
+      "provider": "main",
+      "email": "jorun@example.org"
+    }
+  ],
+  "picture": "https://id.example.org/jorun.png"
+}

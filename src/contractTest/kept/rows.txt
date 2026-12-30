@@ -572,6 +572,7 @@ table identity
     created_at: <now>
     confirmed_at: <now>
     refreshes: true
+    picture: -
 
 table identity_past
   a row
@@ -615,6 +616,7 @@ table oidc_attempt
     backoffice: false
     in_users_group: -
     refresh_token: -
+    picture: -
   a row
     state_hash: <SHA-256 of Dina's state>
     provider: main
@@ -633,6 +635,7 @@ table oidc_attempt
     backoffice: false
     in_users_group: true
     refresh_token: <96 characters>
+    picture: -
 
 table portfolio_change
   a row

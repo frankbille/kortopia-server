@@ -478,6 +478,17 @@ needs is on the card already. With the pictures there are for Japanese and Chine
 - **The group for administrators doesn't make anybody an administrator of the API.** That is still said on the user.
 - **When the provider says nothing about groups, nobody gets in**, but nobody who is in already is thrown out: it is more likely a wrong setting than an answer. An empty list is an answer.
 
+### The user's picture
+
+- **The server passes on the address (`picture`), and neither fetches nor keeps the picture.** So nobody can make it fetch from an address of their choice, and there is nothing to store or clean up. The price: the phone asks the provider itself, which
+  then sees its IP address, as it does when somebody signs in.
+- **The ID token counts first, then the userinfo address.** Pocket ID says it in both, but the standard only promises the second, so the server asks there when the token has no picture it can use.
+- **"There is none" and "can't say now" are two things.** Only an answer about the right person, from all the places the provider has, makes a picture go away. Trouble with only the picture never stops a sign-in, and doesn't touch what the groups say.
+- **At Pocket ID the address never changes**, not even when the picture does (looked up in its source, 2.0 to 3.5). It is open to everybody who has it, and comes without an `ETag`. So the app has to load it again now and then.
+- **With several providers, the first one added that has a picture.** The newest answer would make it jump back and forth.
+- **Only the user gets the address.** It has their id at the provider in it. It isn't in the backoffice, in the administrators' answers or in the log, but it is in the database and so in the backups, beside their email.
+- **An image from before this can be started on the same database.** It leaves the two columns alone, so an address can be old after going forward again, until the provider is heard from.
+
 ### The backoffice
 
 - **Only with a provider, at the same address as the app comes back to.** The attempt remembers what it was for, each kind has its own cookie, and one for the backoffice never gets a code the app could use.
