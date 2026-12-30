@@ -104,6 +104,7 @@ class StoredRowsTest {
         val mira = server.newUser("mira")
         val id = mira.get("/me").text("id")
         readable.call(id, "Mira's id")
+        haveGradedCopies(mira)
         val person = PretendPerson("person-mira", "mira", groups = listOf("moss-friends"))
         val code = ProviderSignIn(provider, person).codeFor(server.anonymous())
         val request = mapOf(
@@ -113,7 +114,6 @@ class StoredRowsTest {
         )
         mira.post("/me/identities", request).expect(200)
         server.administrator().delete("/admin/users/$id/identities").expect(204)
-        haveGradedCopies(mira)
     }
 
     /** One with everything, that was another grade before, and one without the number. */

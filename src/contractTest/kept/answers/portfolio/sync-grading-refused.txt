@@ -1,0 +1,114 @@
+POST /api/v1/portfolio/sync
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Ulla's portfolio>.2.",
+  "more": false,
+  "refused": [
+    {
+      "id": "00000000-0000-1000-9000-000000000100",
+      "code": "invalid",
+      "detail": "grading.company is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000101",
+      "code": "invalid",
+      "detail": "grading.company is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000102",
+      "code": "invalid",
+      "detail": "grading.company must be empty or one of psa, cgc, bgs, tag, ace, ap"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000103",
+      "code": "invalid",
+      "detail": "grading.company must be empty or one of psa, cgc, bgs, tag, ace, ap"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000104",
+      "code": "invalid",
+      "detail": "grading.grade is missing"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000105",
+      "code": "invalid",
+      "detail": "grading.grade isn't one that PSA gives"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000106",
+      "code": "invalid",
+      "detail": "grading.number can't be right for PSA"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000107",
+      "code": "invalid",
+      "detail": "grading.number can't be right for PSA"
+    },
+    {
+      "id": "00000000-0000-1000-9000-000000000108",
+      "code": "invalid",
+      "detail": "grading has nothing else when the company is empty"
+    }
+  ],
+  "copies": [
+    {
+      "id": "00000000-0000-1000-8000-000000000001",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "",
+      "grading": {
+        "company": "psa",
+        "grade": "9",
+        "number": "00000001"
+      },
+      "addedAt": 1717200000000
+    },
+    {
+      "id": "00000000-0000-1000-8000-000000000002",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "",
+      "grading": {
+        "company": "psa",
+        "grade": "9",
+        "number": "00000001"
+      },
+      "addedAt": 1717200000000
+    }
+  ],
+  "removed": [],
+  "conditionShares": {
+    "mint": 100,
+    "near-mint": 100,
+    "excellent": 90,
+    "good": 75,
+    "light-played": 55,
+    "played": 40,
+    "poor": 30
+  },
+  "gradingCompanies": (as in grading-companies.txt)
+}

@@ -246,7 +246,11 @@ table portfolio_copy
     added_at        bigint not null
     removed_at      bigint
     rev             bigint not null
+    grading_company text
+    grading_grade   text
+    grading_number  text
   constraint portfolio_copy_condition_check: CHECK ((condition = ANY (ARRAY[''::text, 'mint'::text, 'near-mint'::text, 'excellent'::text, 'good'::text, 'light-played'::text, 'played'::text, 'poor'::text])))
+  constraint portfolio_copy_grading_check: CHECK ((((grading_company IS NULL) = (grading_grade IS NULL)) AND ((grading_number IS NULL) OR (grading_company IS NOT NULL))))
   constraint portfolio_copy_pkey: PRIMARY KEY (user_id, id)
   constraint portfolio_copy_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
   index portfolio_copy_card: CREATE INDEX portfolio_copy_card ON public.portfolio_copy USING btree (card_id)
@@ -259,7 +263,10 @@ table portfolio_copy_past
     until_at        bigint not null
     version         text not null
     condition       text not null
+    grading_company text
+    grading_grade   text
   constraint portfolio_copy_past_condition_check: CHECK ((condition = ANY (ARRAY[''::text, 'mint'::text, 'near-mint'::text, 'excellent'::text, 'good'::text, 'light-played'::text, 'played'::text, 'poor'::text])))
+  constraint portfolio_copy_past_grading_check: CHECK (((grading_company IS NULL) = (grading_grade IS NULL)))
   constraint portfolio_copy_past_pkey: PRIMARY KEY (user_id, copy_id, until_at)
   constraint portfolio_copy_past_user_id_copy_id_fkey: FOREIGN KEY (user_id, copy_id) REFERENCES portfolio_copy(user_id, id) ON DELETE CASCADE
   index portfolio_copy_past_pkey: CREATE UNIQUE INDEX portfolio_copy_past_pkey ON public.portfolio_copy_past USING btree (user_id, copy_id, until_at)
@@ -427,3 +434,4 @@ migrations, with Flyway's checksum of each
   V10__price_for_a_condition.sql 909902354 done
   V11__fingerprints.sql -144805353 done
   V12__profile_picture.sql 1151222580 done
+  V13__grading.sql 1892879954 done
