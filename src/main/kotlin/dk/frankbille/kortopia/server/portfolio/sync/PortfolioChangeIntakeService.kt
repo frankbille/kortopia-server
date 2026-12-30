@@ -103,7 +103,7 @@ class PortfolioChangeIntakeService(
         } else {
             portfolioCopyRepository
                 .findStates(userId, copyIds.toTypedArray())
-                .associate { it.id to CopyState(it.version, it.condition, it.removedAt) }
+                .associate { it.id to CopyState(it.version, it.condition, it.grading, it.removedAt) }
         }
 
     /** For the copies that are changed in this request. */

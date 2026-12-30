@@ -110,6 +110,8 @@ What it means:
 
 - The slowest single answer meanwhile took 0.4 seconds, right after the start. After a start without anything to work out it was 0.15.
 - The shares make an answer to `/portfolio/sync` without anything new 203 bytes instead of 91, compressed.
+- The companies and grades (31 December 2026) make it 926 bytes instead of 203. It still fits in one packet.
+- The migration for gradings took 38 ms with 200,000 copies and as many rows of what they were.
 
 ## The backoffice
 

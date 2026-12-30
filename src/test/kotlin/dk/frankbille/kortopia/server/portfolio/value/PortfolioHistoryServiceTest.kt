@@ -5,6 +5,7 @@ import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.fixture.price
 import dk.frankbille.kortopia.server.fixture.prices
 import dk.frankbille.kortopia.server.portfolio.Day
+import dk.frankbille.kortopia.server.portfolio.NOT_GRADED
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.altered
@@ -16,6 +17,7 @@ import dk.frankbille.kortopia.server.portfolio.does
 import dk.frankbille.kortopia.server.portfolio.entry
 import dk.frankbille.kortopia.server.portfolio.first
 import dk.frankbille.kortopia.server.portfolio.gone
+import dk.frankbille.kortopia.server.portfolio.graded
 import dk.frankbille.kortopia.server.portfolio.have
 import dk.frankbille.kortopia.server.portfolio.june
 import dk.frankbille.kortopia.server.portfolio.newId
@@ -623,6 +625,88 @@ class PortfolioHistoryServiceTest {
     }
 
     @Nested
+    inner class Gradings {
+
+        private fun past() =
+            server.jdbcTemplate.query(
+                "SELECT condition, grading_company, grading_grade FROM portfolio_copy_past ORDER BY until_at",
+            ) { rs, _ ->
+                listOf(rs.getString(1), rs.getString(2), rs.getString(3))
+            }
+
+        @Test
+        fun `a graded copy is worth the whole price, whatever its condition, and without a market the low`() {
+            deliver(14, one(1000))
+            deliver(15, one(null, low = 80))
+
+            phone.does(have(at(14), condition = "poor", grading = graded()))
+
+            assertThat(days())
+                .containsExactlyInAnyOrderEntriesOf(mapOf(14 to first(1000), 15 to Day(80, fromPrices = -920)))
+        }
+
+        @Test
+        fun `a grading that is set later counts from that day, and the days before keep the condition's share`() {
+            sync.daily(12, 13, 14, 15)
+            val add = have(at(12), condition = "poor")
+            phone.does(add)
+
+            phone.does(altered(add.copyId, at(14), grading = graded()))
+
+            assertThat(past()).containsExactly(listOf("poor", null, null))
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(12 to first(30), 13 to Day(30), 14 to Day(100, fromCards = 70), 15 to Day(100)),
+            )
+        }
+
+        @Test
+        fun `a grading that is taken away gives the condition's share again from that day`() {
+            sync.daily(12, 13, 14, 15)
+            val add = have(at(12), condition = "poor", grading = graded())
+            phone.does(add)
+
+            phone.does(altered(add.copyId, at(14), grading = NOT_GRADED))
+
+            assertThat(past()).containsExactly(listOf("poor", "psa", "9"))
+            assertThat(days()).containsExactlyInAnyOrderEntriesOf(
+                mapOf(12 to first(100), 13 to Day(100), 14 to Day(30, fromCards = -70), 15 to Day(30)),
+            )
+        }
+
+        @Test
+        fun `a change of the condition or the grade of a graded copy changes no day`() {
+            sync.daily(12, 13, 14)
+            val add = have(at(12), condition = "mint", grading = graded())
+            phone.does(add)
+            val cursor = news().cursor
+
+            phone.does(altered(add.copyId, at(13), condition = "poor"))
+            phone.does(altered(add.copyId, at(14), grading = graded("cgc", "1")))
+
+            assertThat(past()).containsExactly(listOf("mint", "psa", "9"), listOf("poor", "psa", "9"))
+            val news = news(cursor)
+            assertThat(news.days).isEmpty()
+            assertThat(news.cursor).isEqualTo(cursor)
+        }
+
+        @Test
+        fun `a change of only the number is not remembered and tells nothing about the days`() {
+            sync.daily(12, 13, 14)
+            val add = have(at(12), grading = graded())
+            phone.does(add)
+            val cursor = news().cursor
+
+            phone.does(altered(add.copyId, at(13), grading = graded(number = "00000001")))
+            phone.does(altered(add.copyId, at(14), grading = graded(number = "00000002")))
+
+            assertThat(past()).isEmpty()
+            val news = news(cursor)
+            assertThat(news.days).isEmpty()
+            assertThat(news.cursor).isEqualTo(cursor)
+        }
+    }
+
+    @Nested
     inner class AgainstACalculationOfItsOwn {
 
         private fun phone(
@@ -664,7 +748,9 @@ class PortfolioHistoryServiceTest {
                     .filter { copy -> day(copy.addedAt) <= on && copy.removedAt.let { it == null || day(it) > on } }
                     .groupingBy { copy ->
                         val was = copy.before.firstOrNull { day(it.first) > on }?.second ?: copy.state
-                        Held(copy.card to was.version, shares.getValue(was.condition))
+                        // A grade says how good the card is, so the condition doesn't count then.
+                        val share = if (was.grading == null) shares.getValue(was.condition) else 100
+                        Held(copy.card to was.version, share)
                     }.eachCount()
 
             fun amount(
@@ -739,7 +825,10 @@ class PortfolioHistoryServiceTest {
             var cursor: String? = null
             val kept = HashMap<String, Day>()
 
-            fun anyState() = State(listOf("normal", "reverse").random(random), shares.keys.random(random))
+            val gradings = listOf(null, null, graded(), graded("tag", "10"))
+
+            fun anyState() =
+                State(listOf("normal", "reverse").random(random), shares.keys.random(random), gradings.random(random))
 
             fun moment() = now - random.nextLong(-86_400_000L, 22 * 86_400_000L)
 
@@ -790,8 +879,8 @@ class PortfolioHistoryServiceTest {
                         val at = moment()
                         val added = Copy(newId(), random.nextInt(1, 3), minOf(at, now), anyState())
                         model.copies += added
-                        val (version, condition) = added.state
-                        anna.does(have(at, added.card, version, added.id, condition))
+                        val (version, condition, grading) = added.state
+                        anna.does(have(at, added.card, version, added.id, condition, grading))
                     }
 
                     kind < 6 -> {
@@ -813,7 +902,8 @@ class PortfolioHistoryServiceTest {
                             copy.before += from to copy.state
                             copy.state = state
                         }
-                        anna.does(altered(copy.id, at, state.version, state.condition))
+                        val grading = state.grading ?: NOT_GRADED
+                        anna.does(altered(copy.id, at, state.version, state.condition, grading))
                     }
                 }
             }
@@ -908,6 +998,7 @@ class PortfolioHistoryServiceTest {
     private data class State(
         val version: String,
         val condition: String,
+        val grading: Map<String, Any>?,
     )
 
     /** What the price depends on: the card and version, and the share. */

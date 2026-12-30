@@ -148,6 +148,20 @@ else:
 assert call("GET", "/portfolio/values?cursor=" + values["cursor"], key=phone)[0]["days"] == []
 step("the value of the portfolio today, with a worn card, and nothing more with the cursor")
 
+# The worn card is graded, on a new app. An app that doesn't know about it then changes the condition.
+company = next(c for c in theirs["gradingCompanies"] if c["code"] == "psa")
+grading = {"company": "psa", "grade": company["grades"][0]["code"], "number": company["numberExample"]}
+worn = from_tablet[1]["copy"]
+def change(**fields): return call("POST", "/portfolio/sync", {"changes": [{"id": str(uuid.uuid4()), "type": "change", "copy": worn, **fields}]}, phone)[0]
+def saved(answer): return next(c for c in answer["copies"] if c["id"] == worn)
+assert saved(change(grading=grading))["grading"] == grading
+kept = saved(change(condition="poor"))
+assert (kept["condition"], kept["grading"]) == ("poor", grading), kept
+assert [r["code"] for r in change(grading={"company": "psa", "grade": "9.5"})["refused"]] == ["invalid"]
+ungraded = saved(change(grading={"company": ""}))
+assert "grading" not in ungraded and ungraded["condition"] == "poor", ungraded
+step("a graded card, that an older app changed without losing the grading, and that isn't graded any more")
+
 call("DELETE", "/admin/users/" + user["id"], key=admin, status=204)
 call("GET", "/me", key=phone, status=401)
 call("DELETE", "/admin/sync-keys/" + sync["id"], key=admin, status=204)

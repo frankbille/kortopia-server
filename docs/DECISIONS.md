@@ -15,6 +15,7 @@ in the same pull request.
 | Old prices | One row per card, version, source and day | About 1 GB a year, and 2 GB with all languages and two sources. Simple beats clever |
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
 | Price for a condition | A fixed share of the usual price for each step | Nobody gives prices by condition away, and this is close for most cards |
+| Graded copies | One field with company, grade and number, and the list of companies in every answer to a sync | A new company needs no new app, and an old app can't lose a grading |
 | Exchange rates | The server fetches the European Central Bank's, once a day | Free and without a key, and a server has them without another program |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
 | Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
@@ -284,9 +285,66 @@ Turned down: **passing the user on with an `UPDATE` of the rows** (the first use
 - **The database refuses it too**, so that no later mistake in the server can save one.
 - **Text from before the list**: a code in capitals, or with spaces or `_` instead of `-`, became that code, and anything else became not set. `NM` wasn't guessed at, because short forms don't mean the same on all scales: `LP` in America
   is about Cardmarket's `excellent`. What it was is kept in `portfolio_condition_replaced`, both for the copies and for what they were before, and the phones hear of the copies that changed.
-- **Graded cards** aren't a step on this scale. They need more than a code, such as who graded the card, so they would be a field of their own.
+- **Graded cards** aren't a step on this scale. They have a field of their own: see [below](#graded-copies).
 
 Turned down: **an address that gives out the list**. An app needs a name and an explanation for each step, in its own languages, so a step it only gets the code of is no use to it.
+
+## Graded copies
+
+Looked up on 31 December 2026. A company judges a card, gives it a grade and seals it in a plastic case, a slab. How it is built is in [ARCHITECTURE.md](ARCHITECTURE.md#the-grading-of-a-copy).
+
+**The companies.** PSA, CGC, BGS (Beckett), TAG, ACE and AP, in that order.
+
+- PSA is the largest by far, and CGC the second. [Those](https://www.cllct.com/sports-collectibles/sports-cards/major-authenticators-graded-more-than-26-million-cards-in-2025) [who](https://pregradecards.com/blog/pokemon-card-grading-company-comparison-2026) write about the market agree on that, but not on the shares.
+- BGS and TAG are the other two in [a Swedish guide](https://aquitaz.se/en/blogs/nyheter/graderingsguide-pokemonkort-psa-cgc-bgs-tillbehor) for collectors.
+- ACE is British, and AP is German with [a site in Danish](https://www.apgrading.dk/) and more than 150,000 graded cards. We found no numbers for Denmark alone.
+
+**What each of them gives**
+
+| | Grades | More than one 10 | Without a grade | Number on the label | Read at |
+|---|---|---|---|---|---|
+| PSA | 1 to 10. Half ones from 1.5 to 8.5, and **no 9.5** | No | Authentic, Authentic Altered | 8 and 9 digits were seen, some with a zero in front. No rule is given | [1](https://www.rorzcards.com/the-psa-grading-scale-explained-everything-you-need-to-know/), [2](https://gamingotaku.com/psa-grading-explained/), [3](https://blakecrosley.com/blog/reading-a-graded-card-label) |
+| CGC | 1 to 10, with all half ones from 1.5 to 9.5 | Pristine 10, Gem Mint 10, and Perfect 10 on old ones | Authentic, Authentic Altered | 10 digits [on most](https://boards.cgccomics.com/topic/91248-faq-%E2%80%93-what-is-a-certification-number/), 13 on the picture where one looks it up. No rule is given | [the scale](https://www.cgccards.com/card-grading/grading-scale/), [old grades](https://www.cgccards.com/about/help-center-faqs/about-cgc-cards/cgc-cards-merger/) |
+| BGS | 1 to 10 in half steps | Black Label 10 and Pristine 10. Gem Mint is 9.5 | Authentic, Authentic Altered | Only digits. Nobody says how many | [1](https://theballersbank.com/blogs/news/beckett-grading-scale-explained), [2](https://www.fivecardguys.com/the-new-bgs-beckett-grading-scale/), [3](https://allvintagecards.com/authentic-card-grading/) |
+| TAG | 1 to 10. Half ones to 8.5, and [no 9.5](https://help.taggrading.com/en/articles/6747645-why-is-there-no-9-5-on-the-tag-grading-scale) | Pristine 10 and Gem Mint 10 | [Authentic](https://help.taggrading.com/en/articles/8470881-does-tag-offer-authentic-only-encapsulation-without-grading). Altered cards get no slab | ["Typically 1 letter followed by 7 numbers"](https://taggrading.com/pages/tagd) | [the scale](https://taggrading.com/pages/scale) |
+| ACE | 1 to 10, **only whole ones** | No | [Authentic](https://acegrading.com/submission-types). Altered cards get no slab | Digits: 5, with a zero in front, and 6 were seen. No rule is given | [the scale](https://acegrading.com/grading-scale) |
+| AP | 1 to 10 in half steps | Perfect 10 and Gem Mint 10 | Authentic | [5 to 7 digits](https://check.apgrading.de/), as its own form says | [the standard](https://www.apgrading.net/card-grading-standard/) |
+
+- **PSA's and Beckett's sites refuse to be read by a program**, so their scales come from others who write about them, and who agree with each other but for Beckett's lowest half grades: "1 to 10 in half points" is all that is said there.
+- **A number belongs to one slab** at all of them, and each has a page to look it up on. No company checks that the slab in one's hand is the one with that number, and PSA warns of fakes with real numbers.
+- **What is in the bar codes and QR codes** isn't written anywhere. What the companies say about where they lead is in [API.md](API.md#graded-copies).
+
+**The page of a number.** Only those that somebody has seen work, not signed in, are in the list. All were tried with invented numbers, mostly only zeros. AP's was also tried with the number that its own page gives as an example.
+
+| | What came |
+|---|---|
+| PSA, CGC, BGS, ACE | The owner opened them by hand. PSA has a page for the number, and says that it is deactivated on purpose. CGC and ACE looked it up and said that there is none. Beckett showed a card, and drops the zeros in front. Only `item_type=BGS` was tried, not Beckett's other labels |
+| TAG | `tagd.co` is the address that TAG [says one can share](https://taggrading.com/pages/dig). It leads on to `my.taggrading.com`, which said that the card wasn't found |
+| AP | "No certificate" for the invented number, and the certificate for the example |
+
+**Why like this**
+
+- **One field, and not three.** A grade says nothing without its company, and a number belongs to that very slab. If they were changed one by one, two devices could together make a PSA 9 with the number of a CGC slab. So the whole grading is one thing, and the last to arrive wins. If one device adds the number while another
+  corrects the grade, one of the two has to be done again.
+- **Left out means "not touched", and an empty company means "not graded".** An app from before gradings leaves it out, so nothing gets lost. `null` can't be the one that takes it away: many programs leave out what is `null`, and then the two would look the same. `{}` is refused, as it is most likely a mistake.
+- **The list comes with `/portfolio/sync`**, as the shares for the conditions do. A copy with a company that is new to the app then always comes with the name of it, in one transaction. The other list, of conditions, isn't given out because an app has to explain each step in its own language. A grade needs none: it is shown as it is printed.
+- **A grade's code is text**: `9`, `8.5`, `pristine-10`, `authentic`. A number couldn't hold two kinds of 10, or none at all. A company and a grade together are exactly one thing, so a price can be saved for it later.
+- **The same words can be another grade.** `10` is always the one that the company calls Gem Mint, but Beckett's Gem Mint is `9.5`, and Beckett has no `10` without more words.
+- **CGC's old labels**: a card that says Gem Mint 9.5 is a Gem Mint 10 today, and CGC shows it so when it is looked up. It is chosen as `10`. The `9.5` in the list is Mint+, which is another and lower grade, and the title says so. Perfect 10 isn't given any more, but CGC says that it keeps its status, so it has a code of its own.
+- **We are generous with the number.** A real one that is refused can't be added at all, and a wrong one that is taken does little harm. So the shortest and longest are further out than what was seen, but for AP, where it is known. The pattern only becomes wider, or a number that is saved would suddenly be wrong.
+- **The same number twice is taken**: refusing it would stop somebody who corrects two mixed up slabs, one at a time. The app warns.
+- **A graded copy counts with the whole ordinary price**, also when that is far off. **It counts so from the day it was graded, and the days before stay**, as with a condition: that is what the user saw then. The same when a grading is taken away.
+- **The number isn't in what is remembered of a copy** (`portfolio_copy_past`), as no price depends on it, and there is then one place less that says who owns which slab.
+- **The database doesn't have the list**, other than for the conditions. A code from a newer version must be possible to read after going back to an older one, and adding a company then takes no migration.
+
+Turned down:
+
+- **PCA and CCC**, the largest in France. PCA's site refuses to be read, and those who write about it don't agree on what its grades are called. CCC has [three kinds of 10](https://cccgrading.com/en/grading-scale), and one of them is written "9.5 / 10", which doesn't say what is on the label. A code can't be taken back, and either can be added
+  when somebody in Denmark has one. **SGC** is about sports cards.
+- **"Another company", with free text**: every price and every drawn slab would have to guess what was meant.
+- **PSA's and ACE's marks for a single fault**, such as OC for a picture that isn't in the middle. They come beside the grade. That would be one more field in the grading, and can be added.
+- **CGC's Authentic ART**, for cards that somebody has painted on.
+- **An address of its own for the list**: one more request each time, or a list that is older than the copies.
 
 ## The value of each day
 

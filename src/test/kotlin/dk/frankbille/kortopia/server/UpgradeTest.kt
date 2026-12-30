@@ -231,7 +231,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys)
                 .containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
@@ -308,7 +308,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
@@ -353,7 +353,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
 
             val totals =
@@ -455,7 +455,9 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
+            assertThat(
+                readMigrations(jdbc),
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
             val activity =
@@ -516,7 +518,9 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc)).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12")
+            assertThat(
+                readMigrations(jdbc),
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
             assertThat(readConditions(jdbc)).containsExactly(
                 tuple(FIRST, "near-mint", 3L),
                 tuple(SECOND, "", 3L),
@@ -592,7 +596,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc).last()).isEqualTo("12")
+            assertThat(readMigrations(jdbc).last()).isEqualTo("13")
             // Only the days, and that they were worked out.
             val written = setOf("portfolio_value", "portfolio_value_work")
             assertThat(readEverything(jdbc) - written).isEqualTo(before - written)
@@ -608,6 +612,53 @@ class UpgradeTest {
             )
             val bos = cursors.write("values id-bo", Position.after(1))
             assertThat(readValues(server.signedIn("bo"), "?cursor=$bos")).isEmpty()
+        }
+    }
+
+    @Test
+    fun `copies from before gradings are not graded, and no day is worked out again`() {
+        lateinit var before: Map<String, List<String>>
+        val server =
+            Server(
+                prepare = { database ->
+                    fillVersionTwo(database)
+                    Flyway
+                        .configure()
+                        .dataSource(database)
+                        .target("12")
+                        .load()
+                        .migrate()
+                    val jdbc = JdbcTemplate(database)
+                    // As after the version before has worked out what earlier migrations marked.
+                    jdbc.update("UPDATE portfolio_value_work SET from_day = NULL")
+                    before = readEverything(jdbc)
+                },
+            )
+        server.use {
+            server.settled()
+            val jdbc = server.jdbcTemplate
+            assertThat(readMigrations(jdbc).last()).isEqualTo("13")
+            assertThat(readEverything(jdbc)).isEqualTo(before)
+
+            fun count(sql: String) = jdbc.queryForObject(sql, Int::class.java)
+
+            assertThat(count("SELECT COUNT(*) FROM portfolio_copy")).isEqualTo(4)
+            assertThat(count("SELECT COUNT(*) FROM portfolio_copy_past")).isEqualTo(1)
+            assertThat(
+                count(
+                    "SELECT COUNT(*) FROM portfolio_copy " +
+                        "WHERE COALESCE(grading_company, grading_grade, grading_number) IS NOT NULL",
+                ),
+            ).isZero()
+            assertThat(
+                count(
+                    "SELECT COUNT(*) FROM portfolio_copy_past " +
+                        "WHERE COALESCE(grading_company, grading_grade) IS NOT NULL",
+                ),
+            ).isZero()
+            val anna = Phone(server.signedIn("anna"))
+            anna.sync()
+            assertThat(anna.copies.values).hasSize(2).allSatisfy { assertThat(it.grading).isNull() }
         }
     }
 
@@ -737,7 +788,7 @@ class UpgradeTest {
             "portfolio_copy" to "user_id, id",
             "price_point" to "series_id, day",
             "app_user" to "id",
-        ).mapValues { (table, order) -> jdbc.queryForList("SELECT * FROM $table ORDER BY $order") }
+        ).mapValues { (table, order) -> jdbc.queryForList("SELECT * FROM $table ORDER BY $order").map { it - ADDED } }
 
     private fun describeMoss(number: Int) =
         mapOf(
@@ -844,6 +895,9 @@ class UpgradeTest {
                 "next_token_key",
                 "ask_at",
                 "picture",
+                "grading_company",
+                "grading_grade",
+                "grading_number",
             )
         const val FIRST = "00000000-0000-4000-8000-000000000001"
         const val SECOND = "00000000-0000-4000-8000-000000000002"

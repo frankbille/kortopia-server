@@ -56,6 +56,7 @@ class Phone(
                     copy.get("card").get("id").asString(),
                     copy.get("version").asString(),
                     copy.get("condition").asString(),
+                    copy.get("grading")?.properties()?.associate { it.key to it.value.asString() },
                 )
         }
         for (id in answer["removed"]) copies.remove(id.asString())

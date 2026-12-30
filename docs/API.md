@@ -172,6 +172,8 @@ POST /portfolio/sync
 A change with anything else is refused with `invalid`, and the others in the request are saved. The copy is then as it was on the server, so fetch it again if the app shows something else. Steps can be added later: show a code you don't
 know as its text, and keep it.
 
+**A copy that is graded** has a `grading` too. That is a section of its own, [below](#graded-copies).
+
 **What a copy is worth** depends on its condition. Every answer to `/portfolio/sync` has how much of the usual price each step is worth, in percent:
 
 ```
@@ -180,8 +182,9 @@ know as its text, and keep it.
 
 Work it out in the app exactly like this, so that it agrees with the server to the cent:
 
-1. The copy has a condition with a share, and the price has `market`: `(market * share + 99) / 100` with whole numbers, where the division drops what is left over. That is the share **rounded up** to a whole hundredth.
-2. Anything else is the price as it is, `market` or else `low`. That goes for a condition that isn't set, **a step that has no share**, and a price that only has `low`: that is what the cheapest copy costs already.
+1. The copy isn't graded, it has a condition with a share, and the price has `market`: `(market * share + 99) / 100` with whole numbers, where the division drops what is left over. That is the share **rounded up** to a whole hundredth.
+2. Anything else is the price as it is, `market` or else `low`. That goes for **a graded copy, whatever its condition**, a condition that isn't set, **a step that has no share**, and a price that only has `low`: that is what the
+   cheapest copy costs already.
 
 Round each copy by itself, and add up afterwards. A version with `market` 1250 and `low` 400, with the shares above:
 
@@ -206,6 +209,81 @@ A trade goes in one request, so that all of it is saved or nothing. A quantity i
 **The portfolio from before there was a server** goes to `POST /portfolio/import`: the app's entries, with `id`, `card`, `version`, `quantity` and `addedAt`. Two devices can both do it, and what they have is added together. If the same
 cards were entered on both, they are there twice afterwards: the server can't know. Sending the same entry again adds nothing. Then sync without a cursor.
 
+### Graded copies
+
+A company has judged the card, given it a grade and sealed it in a plastic case, also called a slab. The copy then has a `grading`, and any other copy doesn't have the field:
+
+```
+{"id": "<uuid>", "card": {...}, "version": "normal", "condition": "good", "addedAt": 1907755200000,
+ "grading": {"company": "psa", "grade": "9", "number": "00000000"}}
+```
+
+**The companies and grades come in every answer to `/portfolio/sync`**, beside `conditionShares`. So a new company needs no new version of the app:
+
+```
+"gradingCompanies": [
+  {"code": "psa", "name": "PSA", "numberPattern": "^[0-9]{5,10}$", "numberExample": "00000000", "page": "https://www.psacard.com/cert/{number}", "grades": [
+    {"code": "10", "name": "10", "title": "Gem Mint"}, {"code": "9", "name": "9", "title": "Mint"}, {"code": "8.5", "name": "8.5"}, ...,
+    {"code": "authentic", "name": "Authentic"}, {"code": "authentic-altered", "name": "Authentic Altered"}]},
+  {"code": "tag", "name": "TAG", "numberPattern": "^[A-Z0-9]{6,12}$", "numberExample": "A0000000", "page": "https://tagd.co/{number}", "grades": [
+    {"code": "pristine-10", "name": "Pristine 10"}, {"code": "10", "name": "10", "title": "Gem Mint"}, ...]}, ...]
+```
+
+- **Save them in the same transaction as the cursor, in place of the ones from before.** They are what the app uses without a connection. Show both lists in the order they come.
+- **Show a grading as the name of the company and the name of the grade**: "PSA 9", "CGC Pristine 10", "PSA Authentic". `title` is the company's own words, such as "Gem Mint". It helps when choosing, and on a drawn label. It isn't always there. None of it is
+  translated: it is what is printed on the label.
+- **A grade is always a company and a grade together.** `10` is the best grade at PSA, and the second best at some of the others. Never compare or sort codes as numbers: use the order of the list.
+- **A code that isn't in the list**: show the code itself as the name, such as "moss 11", treat the copy as graded, and keep it. The server does the same: it keeps what is saved, gives it out, and counts it as graded. But it refuses the code in a new change.
+
+**Changing it.** `grading` goes in an `add`, or in a `change`, alone or with the condition and the version:
+
+```
+{"id": "<uuid>", "type": "change", "copy": "<uuid>", "grading": {"company": "psa", "grade": "9", "number": "00000000"}, "at": 1907755250000}
+{"id": "<uuid>", "type": "change", "copy": "<uuid>", "grading": {"company": ""}, "at": 1907755250000}
+```
+
+| What is sent | What it means |
+|---|---|
+| No `grading`, or `null` | Nothing is said about it, and it stays as it is. This is what an app from before gradings does |
+| A company and a grade | The copy has this grading now, **all of it**. Send the number again when only the grade is changed: without it, the number is gone |
+| `{"company": ""}` | The copy isn't graded any more. Nothing else may be in it |
+
+- **Its condition is kept meanwhile**, and counts again when the grading is taken away. Nobody has to send it again.
+- **Two devices, the same copy**: if one changes the condition and the other the grading, both are kept. If both change the grading, the last to arrive wins with all of it. The number of one never ends up beside the grade of the other.
+- **Refused by itself with `invalid`**, while the others in the request are saved: a company that isn't in the list, a grade that the company doesn't give, a number that doesn't match, and `{}`. The copy is then as it was on the server, as with a condition.
+- **If an `add` is refused, the server doesn't have the copy at all.** If it had a grading, send it again without it and with a new id for the change, so that at least the card is safe. That can only happen after the server has been put back to an older version.
+
+**When to send it.** Only when the last answer had `gradingCompanies`. An older server refuses the *whole* request with 400 because of a field that it doesn't know. If the field goes missing one day, keep the changes that have a `grading` in the queue, and send the
+others. Keep the saved list, and what copies are graded with, too.
+
+**The first time an app sees `gradingCompanies`**, when it has none saved: send what is in the queue, and then **fetch the portfolio once more without a cursor**, as after a `410`. Before it was updated, the app has gone past copies that were graded on another
+device, without seeing it, and they don't come again by themselves.
+
+**The number on the label**
+
+- It is text: keep the zeros in front. Before it is checked, take out spaces and make letters capital. It has to match all of `numberPattern`. Check it in the app, so that nothing is refused later. The pattern may become wider, never narrower.
+- `numberExample` is invented, and can stand in an empty field. If it has only digits, so do all numbers of that company, and a keyboard with digits is enough.
+- It can be left out, and be added later. A change of only the number changes no value.
+- The same number twice is taken. The app can warn about it: compare company and number, as two companies can have the same number.
+- **`page`** is where the user can look the number up. Put the number in place of `{number}`, and open it only when the user asks for it. It needs no account. Without a `page`, the number can't be tapped. More can come later, with no new version of the app.
+- It says which slab somebody owns. Never log it, and send it nowhere else.
+
+**The code on the label.** What is in it isn't written anywhere by the companies, so nothing here can be promised. Try it on real slabs. This is what they say:
+
+| Company | Code | Where it leads |
+|---|---|---|
+| PSA | Bar code, and a QR code on the back | The bar code is read by PSA's own app to check the slab. The QR code opens the page of the number, on `psacard.com` |
+| CGC | Bar code, and a QR code on the back | The page of the card, on `cgccards.com` |
+| BGS | Bar code | "A bar coded serial number" |
+| TAG | QR code | The report of the card, at `tagd.co` or `my.taggrading.com/card/` and the number |
+| ACE | A code to scan | A page on `acegrading.com` |
+| AP | QR code | The certificate, on `check.apgrading.de` |
+
+So take what was read as text, and only ever take a number out of it. If all of it matches the `numberPattern` of the company that is chosen, that is the number. If it is an address, the host (also with `www.` in front) says which company it is, and the number is the
+part of the path, or the value in the query, that matches the pattern of that company. Anything else isn't from a grading company. A bare number says nothing about the company, as many fit more than one. Never open the address: use `page`.
+
+**What it is worth** is the price as it is, `market` or else `low`, without a share for the condition. That is the price of a card that isn't graded, and the app should say so. There are no prices for graded cards yet.
+
 ### The value of each day
 
 ```
@@ -218,7 +296,8 @@ GET /portfolio/values?cursor=abc    -> only the days that are new, or have becom
 It works as `/changes/prices`. Save each day by `source`, `currency` and `day`; one that comes again replaces the old one. On `410`, begin without a cursor and forget the old days.
 
 - A day is the portfolio as it was when the day ended, with that day's prices. Today's changes along with the portfolio.
-- Each copy counts with the share for the condition it had on that day, as above. A new condition counts from the day it was set, and what it does to the value is in `fromCards`. When a share changes, all days are worked out again with the
+- Each copy counts with the share for the condition it had on that day, as above, or with the whole price if it was graded on that day. A new condition or grading counts from the day it was set, and so does one that is taken away. What it does
+  to the value is in `fromCards`. When a share changes, all days are worked out again with the
   new one, and those that became others come.
 - `unpriced` copies aren't in `value`. `olderPrice` copies are, with the last price from before, because there was none that day.
 - **`fromPrices` is what the same cards went up or down, and `fromCards` is the rest**: cards that were added, removed or changed, and those that got their first price or lost it. Together they are the change since the day before. For a

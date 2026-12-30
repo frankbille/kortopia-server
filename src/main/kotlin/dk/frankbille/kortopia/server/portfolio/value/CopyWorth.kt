@@ -17,5 +17,13 @@ fun calculateWorth(
     share: Int,
 ): Int? = market?.let { Math.ceilDiv(it.toLong() * share, WHOLE_PRICE).toInt() } ?: low
 
-/** In percent. A copy whose condition isn't set has the price as it is. Copies with the same share are the same to the price. */
-fun findShare(condition: CardCondition?): Int = condition?.share ?: WHOLE_PRICE
+/**
+ * In percent. A graded copy has the price as it is, whatever its condition: the grade says how good it is. So has one whose
+ * condition isn't set. Copies with the same share are the same to the price.
+ *
+ * @param gradingCompany null for a copy that isn't graded
+ */
+fun findShare(
+    condition: CardCondition?,
+    gradingCompany: String?,
+): Int = condition?.share?.takeIf { gradingCompany == null } ?: WHOLE_PRICE

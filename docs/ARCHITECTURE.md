@@ -19,6 +19,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `card.index` | What is inside a card's JSON and has to be searched or counted |
 | `price.statistics` | The totals of prices for each day |
 | `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, the conditions they can have, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
+| `portfolio.grading` | The companies that grade cards, with their grades, and the check of a grading that is sent. `GradingCompany` is the list |
 | `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
 | `portfolio.value` | What each portfolio was worth on each day |
 | `portfolio.move` | Gives a whole portfolio to another user, for an administrator |
@@ -130,7 +131,7 @@ and how they are delivered and fetched in [API.md](API.md#fingerprints).
 ## The price for a condition
 
 A copy with a condition is worth a share of the usual price. **The shares are in one place: `CardCondition`**, beside each step. `calculateWorth` in `CopyWorth.kt` has the rest of the rule: the share is of `market`, each copy is
-rounded up to a whole hundredth by itself, and a price with only `low`, or a copy whose condition isn't set, is as it is. Where the shares come from, and how far off they are, is in [DECISIONS.md](DECISIONS.md#the-price-for-a-condition).
+rounded up to a whole hundredth by itself, and a price with only `low`, a copy whose condition isn't set, or one that is graded, is as it is. Where the shares come from, and how far off they are, is in [DECISIONS.md](DECISIONS.md#the-price-for-a-condition).
 
 - **Only what is worked out from a price follows the condition**: the value of each day, and what the backoffice says a portfolio is worth about. The price itself is saved, sent and shown as it was delivered.
 - **The app gets the shares in every answer from `/portfolio/sync`** (`conditionShares`), and works out prices with them offline. So a change here needs no new version of the app.
@@ -151,6 +152,23 @@ API and the database. Both `portfolio_copy` and `portfolio_copy_past` have a che
   A code that is there is never changed or removed: it is on phones.
 - **The server has the step before an app sends it.** Until then the change is refused, and the app goes back to what the server has.
 - **Once a new step is in use, one can't go back to an image that doesn't know it**: it stops with an error when it reads such a copy, instead of saying that it isn't set and maybe saving that.
+
+## The grading of a copy
+
+**`GradingCompany` (`portfolio.grading`) has the companies, their grades, what a number looks like and the page where it can be looked up.** The app gets all of it in every answer from `/portfolio/sync` (`gradingCompanies`), and has no list of its own. What was found about
+each company, and why it is like this, is in [DECISIONS.md](DECISIONS.md#graded-copies), and what an app does with it in [API.md](API.md#graded-copies).
+
+- **A grading is one thing**, `Grading`: company, grade and number. It is always replaced as a whole. In `portfolio_copy` it is three columns, all empty for a copy that isn't graded.
+- **A `change` without `grading` leaves it alone, and one with an empty company takes it away.** That is how an app that doesn't know about gradings can't lose one.
+- **What is saved is text, and only what is sent is held against the list.** So a code that this version doesn't know, as after going back to an older image, is kept, given out, and counts as graded. The database only refuses half a grading.
+- **`portfolio_copy_past` has the company and the grade, but not the number.** A change of only the number is a change that phones hear of, but not one that is remembered or that marks any days.
+- **The number is never written anywhere but in its column and to its owner.** `toString` of what holds it leaves it out, no message has it, and the driver doesn't put values in its errors (`logServerErrorDetail`). The backoffice doesn't read it.
+- **To add a company or a grade**: put it in `GradingCompany`, in its place, and look at the companies' own pages first. No migration, and no change to the contract. `kept/grading-companies.txt` and `PortfolioSyncControllerTest` have the list too, so that a code can't change by mistake.
+- **To add a page**: somebody has to have seen it work, without an account. It goes in `page`, with `{number}` where the number goes.
+- **A code is never changed, removed or used again.** It is on phones and in the database. Names, titles, pages and the order can be changed freely. A pattern may only become wider.
+- **One can go back to an image from before this**, as it ignores the later migration and leaves the columns alone. It then refuses changes with a grading, takes the share for the condition from graded copies too, and doesn't remember the grading of a copy it changes. **Don't move a
+  portfolio with that image**: the other user would get the cards without their gradings. After going forward again, the days that it worked out can be wrong: run
+  `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;` by hand and start the server again. What can't be put right is a graded copy that was changed meanwhile: it counts as not graded in the days before that change.
 
 ## The totals of prices for each day
 
@@ -212,6 +230,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 
 - **Japanese and Chinese cards**: the language is in every id and row, and sets and cards have `names` for other languages. Nothing is known about any source; references are only stored.
 - **Real prices for each condition** would be a new column in `price_series`, used instead of the share where there is one.
+- **Prices for graded cards** would be for a card, a version, a company and a grade. `HeldCopy` and `PastCopy` have what is needed to find them, and `findShare` is where a graded copy gets the ordinary price until then.
 - **Trade mode**: a trade is one request to `/portfolio/sync`.
 - **More sources of prices**: `source` and `currency` are part of what a price is for.
 - **Other ways to sign in**: add to `signin`; a session is the same however it began.

@@ -8,6 +8,7 @@ data class PortfolioCopyResponse(
     val card: SavedCard,
     val version: String,
     val condition: String,
+    val grading: GradingResponse?,
     val addedAt: Long,
 ) {
 
@@ -16,6 +17,7 @@ data class PortfolioCopyResponse(
         card = copy.card,
         version = copy.version,
         condition = copy.condition.toText(),
+        grading = copy.grading?.let(::GradingResponse),
         addedAt = copy.addedAt,
     )
 }

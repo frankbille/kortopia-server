@@ -1,5 +1,7 @@
 package dk.frankbille.kortopia.server.portfolio.sync
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
 import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.Contract
@@ -7,6 +9,7 @@ import dk.frankbille.kortopia.server.Server
 import dk.frankbille.kortopia.server.fixture.price
 import dk.frankbille.kortopia.server.portfolio.AT
 import dk.frankbille.kortopia.server.portfolio.Local
+import dk.frankbille.kortopia.server.portfolio.NOT_GRADED
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.alter
@@ -18,6 +21,7 @@ import dk.frankbille.kortopia.server.portfolio.does
 import dk.frankbille.kortopia.server.portfolio.entry
 import dk.frankbille.kortopia.server.portfolio.first
 import dk.frankbille.kortopia.server.portfolio.gone
+import dk.frankbille.kortopia.server.portfolio.graded
 import dk.frankbille.kortopia.server.portfolio.have
 import dk.frankbille.kortopia.server.portfolio.name
 import dk.frankbille.kortopia.server.portfolio.newId
@@ -30,6 +34,10 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.slf4j.LoggerFactory
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import tools.jackson.databind.JsonNode
 import java.net.URI
 import java.net.http.HttpRequest
@@ -54,6 +62,22 @@ class PortfolioSyncControllerTest {
     ) = Phone(server.signedIn(user, device))
 
     private fun codes(refused: List<JsonNode>) = refused.map { it.get("code").asString() }
+
+    /** Sent directly, without being held against the contract. */
+    private fun post(
+        client: Client,
+        path: String,
+        body: String,
+    ): Int {
+        val request =
+            HttpRequest
+                .newBuilder(URI("http://localhost:${server.port}/api/v1$path"))
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(60))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+        if (client.key != null) request.header("Authorization", "Bearer ${client.key}")
+        return Server.http.send(request.build(), BodyHandlers.ofString()).statusCode()
+    }
 
     @Nested
     inner class TwoPhones {
@@ -328,6 +352,342 @@ class PortfolioSyncControllerTest {
     }
 
     @Nested
+    @ExtendWith(OutputCaptureExtension::class)
+    inner class Gradings {
+
+        private val slab = graded(number = "00000001")
+
+        private fun Phone.gradingOf(copy: String) = fresh().getValue(copy).grading
+
+        private fun companies(phone: Phone) = phone.send()["gradingCompanies"].toList()
+
+        private fun JsonNode.text(field: String) = get(field).asString()
+
+        @Test
+        fun `every grade of every company can be saved, on a new copy and on one that is there`() {
+            val one = phone()
+            val gradings =
+                companies(one).flatMap { company ->
+                    company.get("grades").toList().flatMap { grade ->
+                        val code = company.text("code")
+                        listOf(
+                            graded(code, grade.text("code")),
+                            graded(code, grade.text("code"), company.text("numberExample")),
+                        )
+                    }
+                }
+            val added = gradings.map { add(grading = it) }
+            val changed = gradings.map { add() }
+
+            assertThat(one.syncAll(added + changed)).isEmpty()
+            assertThat(one.syncAll(changed.zip(gradings) { copy, to -> alter(copy.copyId, grading = to) })).isEmpty()
+
+            for (copies in listOf(added, changed)) {
+                assertThat(copies.map { one.copies.getValue(it.copyId).grading }).isEqualTo(gradings)
+            }
+            assertThat(one.fresh()).isEqualTo(one.copies)
+        }
+
+        @Test
+        fun `every answer has the companies with their grades, also when nothing is new`() {
+            val one = phone()
+            one.sync(add(grading = slab))
+
+            val answer = one.send()
+
+            assertThat(answer["copies"].toList()).isEmpty()
+            val companies = answer["gradingCompanies"].toList()
+            assertThat(companies.map { it.text("code") }).containsExactly("psa", "cgc", "bgs", "tag", "ace", "ap")
+            for (company in companies) {
+                val code = company.text("code")
+                val grades = company.get("grades").toList()
+                assertThat(grades.map { it.text("code") }).describedAs(code).doesNotHaveDuplicates()
+                assertThat(grades.map { it.text("name") }).describedAs(code).doesNotHaveDuplicates()
+                company.get("page")?.let {
+                    assertThat(it.asString()).startsWith("https://").containsOnlyOnce("{number}")
+                }
+                val pattern = company.text("numberPattern")
+                val example = company.text("numberExample")
+                assertThat(pattern).describedAs(code).startsWith("^").endsWith("$")
+                assertThat(example).describedAs(code).matches(pattern)
+                if (example.none { it.isLetter() }) {
+                    assertThat(pattern.none { it.isLetter() }).describedAs(pattern).isTrue()
+                }
+            }
+        }
+
+        /** The codes are saved on phones: they must never be changed or removed. New ones can be added. */
+        @Test
+        fun `the codes of the grades are the ones that phones have saved`() {
+            val halves =
+                listOf("8.5", "8", "7.5", "7", "6.5", "6", "5.5", "5", "4.5", "4", "3.5", "3", "2.5", "2", "1.5", "1")
+            val authentic = listOf("authentic", "authentic-altered")
+
+            val codes =
+                companies(phone()).associate { company ->
+                    company.text("code") to company.get("grades").toList().map { it.text("code") }
+                }
+
+            assertThat(codes).isEqualTo(
+                mapOf(
+                    "psa" to listOf("10", "9") + halves + authentic,
+                    "cgc" to listOf("pristine-10", "perfect-10", "10", "9.5", "9") + halves + authentic,
+                    "bgs" to listOf("black-label-10", "pristine-10", "9.5", "9") + halves + authentic,
+                    "tag" to listOf("pristine-10", "10", "9") + halves + "authentic",
+                    "ace" to listOf("10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "authentic"),
+                    "ap" to listOf("perfect-10", "10", "9.5", "9") + halves + "authentic",
+                ),
+            )
+        }
+
+        @Test
+        fun `an app that doesn't know of gradings changes the copy, and the grading stays`() {
+            val one = phone()
+            val copy = add(grading = slab)
+            val id = copy.copyId
+            one.sync(copy)
+
+            one.sync(alter(id, condition = "played"), alter(id, version = "reverse"))
+            assertThat(one.fresh().getValue(id)).isEqualTo(Local("en/moss-1", "reverse", "played", slab.asText()))
+
+            one.sync(remove(id))
+            one.sync(restore(id))
+            assertThat(one.sync(add(id))).isEmpty()
+
+            assertThat(one.fresh().getValue(id)).isEqualTo(Local("en/moss-1", "reverse", "played", slab.asText()))
+        }
+
+        @Test
+        fun `a grading is taken away with an empty company, and the condition is still there`() {
+            val one = phone()
+            val copy = add(condition = "good", grading = slab)
+            one.sync(copy)
+
+            assertThat(one.sync(alter(copy.copyId, grading = NOT_GRADED))).isEmpty()
+
+            assertThat(one.fresh().getValue(copy.copyId)).isEqualTo(Local("en/moss-1", "normal", "good"))
+            val cursor = one.cursor
+            assertThat(one.sync(alter(copy.copyId, grading = NOT_GRADED))).isEmpty()
+            one.cursor = cursor
+            val answer = one.send()
+            assertThat(answer["copies"].toList()).isEmpty()
+            assertThat(answer["cursor"].asString()).isEqualTo(cursor)
+        }
+
+        @Test
+        fun `a condition from one device and a grading from another are both kept, whichever comes first`() {
+            val one = phone("one")
+            val two = phone("two")
+            val first = add()
+            val second = add()
+            one.sync(first, second)
+            two.sync()
+
+            one.sync(alter(first.copyId, condition = "played"))
+            two.sync(alter(first.copyId, grading = slab))
+            two.sync(alter(second.copyId, grading = slab))
+            one.sync(alter(second.copyId, condition = "played"))
+
+            val both = Local("en/moss-1", "normal", "played", slab.asText())
+            assertThat(one.fresh()).isEqualTo(mapOf(first.copyId to both, second.copyId to both))
+        }
+
+        @Test
+        fun `of two gradings the last to arrive wins as a whole, also its number`() {
+            val one = phone("one")
+            val two = phone("two")
+            val copy = add()
+            one.sync(copy)
+            two.sync()
+
+            one.sync(alter(copy.copyId, grading = slab))
+            two.sync(alter(copy.copyId, grading = graded("cgc", "9.5")))
+
+            assertThat(one.gradingOf(copy.copyId)).isEqualTo(mapOf("company" to "cgc", "grade" to "9.5"))
+        }
+
+        @Test
+        fun `a grading that can't be right is refused by itself, and the copy stays as it was`() {
+            val one = phone()
+            val copy = add(condition = "good", grading = slab)
+            val other = add()
+            one.sync(copy, other)
+            val wrong =
+                listOf(
+                    graded("moss"),
+                    graded("PSA"),
+                    emptyMap(),
+                    mapOf("grade" to "9"),
+                    mapOf("company" to "psa"),
+                    graded(grade = "9.5"),
+                    graded(grade = "10.0"),
+                    graded("ace", "8.5"),
+                    graded("cgc", "black-label-10"),
+                    graded(grade = ""),
+                    graded(number = "0001"),
+                    graded(number = "00000000001"),
+                    graded(number = "A0000001"),
+                    graded("tag", "9", "a0000001"),
+                    graded(number = " 00000001"),
+                    graded(number = "0000 0001"),
+                    graded(number = ""),
+                    graded(number = "\u0660\u0660\u0660\u0660\u0660\u0660\u0660\u0661"),
+                    graded(number = "00000001\n"),
+                    mapOf("company" to "", "grade" to "9"),
+                    mapOf("company" to "", "number" to "00000001"),
+                )
+            val changes = wrong.map { alter(copy.copyId, version = "reverse", grading = it) }
+            val refused = changes + wrong.map { add(grading = it) }
+            val good = listOf(alter(other.copyId, grading = graded("tag", "9", "A0000001")), add(grading = slab))
+
+            val answer = one.syncAll(good.take(1) + refused + good.drop(1), wrong = true)
+
+            assertThat(codes(answer)).hasSize(refused.size).containsOnly("invalid")
+            assertThat(answer.map { it.get("id").asString() }).isEqualTo(refused.map { it["id"] })
+            for ((refusal, grading) in answer.zip(wrong + wrong)) {
+                val number = grading["number"] as String?
+                if (!number.isNullOrEmpty()) assertThat(refusal.text("detail")).doesNotContain(number.trim())
+            }
+            assertThat(one.fresh()).isEqualTo(
+                mapOf(
+                    copy.copyId to Local("en/moss-1", "normal", "good", slab.asText()),
+                    other.copyId to Local("en/moss-1", "normal", "", graded("tag", "9", "A0000001").asText()),
+                    good.last().copyId to Local("en/moss-1", "normal", "", slab.asText()),
+                ),
+            )
+        }
+
+        @Test
+        fun `two copies can have the same number`() {
+            val one = phone()
+
+            assertThat(one.sync(add(grading = slab), add(grading = slab))).isEmpty()
+
+            assertThat(one.fresh().values.map { it.grading }).containsExactly(slab.asText(), slab.asText())
+        }
+
+        @Test
+        fun `one card can be there as it is and in slabs with different gradings`() {
+            val one = phone()
+            val plain = add()
+            val nine = add(grading = slab)
+            val ten = add(grading = graded("tag", "10"))
+
+            one.sync(plain, nine, ten)
+
+            assertThat(one.fresh().mapValues { it.value.grading }).isEqualTo(
+                mapOf(plain.copyId to null, nine.copyId to slab.asText(), ten.copyId to graded("tag", "10").asText()),
+            )
+        }
+
+        @Test
+        fun `a grading that this version doesn't know is given out as it is, and can be replaced`() {
+            val one = phone()
+            val copy = add()
+            one.sync(copy)
+            server.jdbcTemplate.update(
+                "UPDATE portfolio_copy SET grading_company = 'moss', grading_grade = 'leaf-11', " +
+                    "grading_number = 'X-1'",
+            )
+            val unknown = mapOf("company" to "moss", "grade" to "leaf-11", "number" to "X-1")
+            assertThat(one.gradingOf(copy.copyId)).isEqualTo(unknown)
+
+            assertThat(one.sync(alter(copy.copyId, condition = "played"))).isEmpty()
+            assertThat(one.gradingOf(copy.copyId)).isEqualTo(unknown)
+
+            assertThat(one.sync(alter(copy.copyId, grading = NOT_GRADED))).isEmpty()
+            assertThat(one.gradingOf(copy.copyId)).isNull()
+            assertThat(one.sync(alter(copy.copyId, grading = slab))).isEmpty()
+            assertThat(one.gradingOf(copy.copyId)).isEqualTo(slab.asText())
+        }
+
+        @Test
+        fun `the database takes no half of a grading`() {
+            val one = phone()
+            val copy = add()
+            one.sync(copy)
+            one.sync(alter(copy.copyId, condition = "good"))
+
+            for (half in listOf("grading_company = 'psa'", "grading_grade = '9'", "grading_number = '00000001'")) {
+                assertThatThrownBy { server.jdbcTemplate.update("UPDATE portfolio_copy SET $half") }
+                    .describedAs(half)
+                    .hasMessageContaining("portfolio_copy_grading_check")
+            }
+            assertThatThrownBy {
+                server.jdbcTemplate.update("UPDATE portfolio_copy_past SET grading_company = 'psa'")
+            }.hasMessageContaining("portfolio_copy_past_grading_check")
+        }
+
+        @Test
+        fun `a grading of the wrong kind makes the whole request unreadable, as a condition does`() {
+            val one = phone()
+            val good = add()
+            val wrong =
+                listOf(
+                    add() + ("condition" to mapOf("code" to "mint")),
+                    add() + ("grading" to "psa"),
+                    add() + ("grading" to graded() + ("colour" to "green")),
+                )
+
+            for (change in wrong) {
+                val answer = one.send(listOf(good, change), wrong = true)
+                assertThat(answer.status).describedAs("$change").isEqualTo(400)
+            }
+
+            assertThat(one.fresh()).isEmpty()
+        }
+
+        @Test
+        fun `no number gets into the log`(output: CapturedOutput) {
+            val logger = LoggerFactory.getLogger("dk.frankbille.kortopia") as Logger
+            val level = logger.level
+            logger.level = Level.DEBUG
+            try {
+                val one = phone()
+                val copy = add(grading = graded(number = "00000001"))
+                one.sync(copy)
+                one.sync(alter(copy.copyId, grading = graded("tag", "9", "A0000001")))
+                one.syncAll(listOf(add(grading = graded(number = "A0000002"))), wrong = true)
+                // Text where an object belongs, a field too many, and an object where the number belongs.
+                for (grading in listOf(
+                    "00000003",
+                    graded(number = "00000004") + ("colour" to "green"),
+                    graded() + ("number" to mapOf("of" to "00000005")),
+                )) {
+                    val answer = one.send(listOf(add() + ("grading" to grading)), wrong = true)
+                    assertThat(answer.status).isEqualTo(400)
+                    assertThat(answer.text).doesNotContain("0000000")
+                }
+                // The database refuses to write, both a new copy and a change.
+                server.jdbcTemplate.execute(
+                    "ALTER TABLE portfolio_copy ADD CONSTRAINT test_failure " +
+                        "CHECK (grading_number IS DISTINCT FROM '00000006') NOT VALID",
+                )
+                try {
+                    val failing = graded(number = "00000006")
+                    for (change in listOf(add(grading = failing), alter(copy.copyId, grading = failing))) {
+                        // Sent directly: the contract has no 500, and the client would say so.
+                        val body = Answer.mapper.writeValueAsString(mapOf("changes" to listOf(change)))
+                        assertThat(post(one.client, "/portfolio/sync", body)).isEqualTo(500)
+                    }
+                } finally {
+                    server.jdbcTemplate.execute("ALTER TABLE portfolio_copy DROP CONSTRAINT test_failure")
+                }
+            } finally {
+                logger.level = level
+            }
+
+            // The failures are there, so the log was heard.
+            assertThat(output.all).contains("test_failure")
+            for (number in listOf("A0000001", "A0000002") + (1..6).map { "0000000$it" }) {
+                assertThat(output.all).doesNotContain(number)
+            }
+        }
+
+        private fun Map<String, Any>.asText() = mapValues { it.value as String }
+    }
+
+    @Nested
     inner class Refusals {
 
         @Test
@@ -569,21 +929,6 @@ class PortfolioSyncControllerTest {
                     assertThat(post(client, path, body)).isEqualTo(status)
                 }
             }
-        }
-
-        private fun post(
-            client: Client,
-            path: String,
-            body: String,
-        ): Int {
-            val request =
-                HttpRequest
-                    .newBuilder(URI("http://localhost:${server.port}/api/v1$path"))
-                    .header("Content-Type", "application/json")
-                    .timeout(Duration.ofSeconds(60))
-                    .POST(HttpRequest.BodyPublishers.ofString(body))
-            if (client.key != null) request.header("Authorization", "Bearer ${client.key}")
-            return Server.http.send(request.build(), BodyHandlers.ofString()).statusCode()
         }
 
         @Test

@@ -104,6 +104,7 @@ class StoredRowsTest {
         val mira = server.newUser("mira")
         val id = mira.get("/me").text("id")
         readable.call(id, "Mira's id")
+        haveGradedCopies(mira)
         val person = PretendPerson("person-mira", "mira", groups = listOf("moss-friends"))
         val code = ProviderSignIn(provider, person).codeFor(server.anonymous())
         val request = mapOf(
@@ -113,6 +114,20 @@ class StoredRowsTest {
         )
         mira.post("/me/identities", request).expect(200)
         server.administrator().delete("/admin/users/$id/identities").expect(204)
+    }
+
+    /** One with everything, that was another grade before, and one without the number. */
+    private fun haveGradedCopies(phone: Client) {
+        val graded = mapOf("company" to "psa", "grade" to "9", "number" to "00000001")
+        val changes = listOf(
+            PretendPortfolio.add(change = 1, copy = 201, condition = "good") + ("grading" to graded),
+            PretendPortfolio.add(change = 2, copy = 202) +
+                ("grading" to mapOf("company" to "cgc", "grade" to "pristine-10")),
+            PretendPortfolio.change(change = 3, copy = 201, at = PretendPortfolio.noon(1)) +
+                ("grading" to graded + ("grade" to "8.5")),
+        )
+        phone.post("/portfolio/sync", mapOf("changes" to changes)).expect(200)
+        server.waitUntilWorkedOut()
     }
 
     private fun signInWithTheProvider() {
