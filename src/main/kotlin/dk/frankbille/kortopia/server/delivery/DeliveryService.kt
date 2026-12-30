@@ -9,9 +9,7 @@ import org.springframework.stereotype.Service
 import tools.jackson.databind.node.ObjectNode
 import java.time.Clock
 
-private const val LINES_IN_A_CHUNK = 1000
-
-/** What deliveries of sets, cards, prices and pictures share. */
+/** What deliveries of all kinds share. */
 @Service
 class DeliveryService(
     private val feedService: FeedService,
@@ -56,7 +54,7 @@ class DeliveryService(
             file.readLines { lines ->
                 save(delivery, handler.feedName, rules) { change, tally ->
                     val seenKeys = HashSet<String>()
-                    for (chunk in lines.chunked(LINES_IN_A_CHUNK)) {
+                    for (chunk in lines.chunked(handler.linesAtOnce)) {
                         tally.lineCount += chunk.size
                         val goodLines = chunk.mapNotNull { readLine(it, handler, seenKeys, tally) }
                         if (goodLines.isNotEmpty()) {

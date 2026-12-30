@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component
 
 private val JSON_WITH_CHARSET = MediaType(MediaType.APPLICATION_JSON, Charsets.UTF_8)
 
-/** The answers with what everybody gets alike: cards, prices, pictures and rates. */
+/** The answers with what everybody gets alike: cards, prices, pictures, fingerprints and rates. */
 @Component
 class CatalogResponses(
     properties: KortopiaProperties,

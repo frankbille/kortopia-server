@@ -4,6 +4,7 @@ package dk.frankbille.kortopia.server.feed
 enum class FeedName {
     CARDS,
     PRICES,
+    FINGERPRINTS,
     ;
 
     val id: String = name.lowercase()

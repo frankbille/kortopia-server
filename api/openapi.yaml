@@ -25,6 +25,7 @@ tags:
   - name: Prices
   - name: Exchange rates
   - name: Images
+  - name: Fingerprints
   - name: Portfolio
   - name: Delivery
     description: For the program that delivers cards, prices and images. Uses a sync key, which can do nothing else.
@@ -457,6 +458,35 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
 
   # Images ------------------------------------------------------------------------------------------------------------
+  /changes/fingerprints:
+    get:
+      tags: [Fingerprints]
+      operationId: getFingerprintChanges
+      summary: The scanner's fingerprints that are new or changed since last time, or all of them
+      description: |
+        Works as `/changes/cards`, for one `method`: ask only for the one that this version of the scanner itself uses. Save the `cursor` in the same transaction as what
+        it came with. All of them take about 3 KB for each card, so ask for one language at a time and keep a cursor for each. Then another language can be added
+        without fetching the first one again.
+
+        Each card comes with everything it has now, which takes the place of what it had before. An empty list means that it no longer has any. Cards that are removed
+        are in the answer too, and a card can come here before it comes in `/changes/cards`: use only fingerprints of cards that the app has.
+
+        `404 not_found`: this server has no fingerprints made by that method, because it is older or newer than the app. Keep those that were fetched before.
+
+        `410 cursor_expired`: begin again without a cursor. Keep the old ones until all have come, and then forget those of cards that didn't.
+      parameters:
+        - { $ref: "#/components/parameters/FingerprintMethod" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Languages" }
+        - { name: limit, in: query, description: "The most cards to get in one answer", schema: { type: integer, minimum: 1, maximum: 1000, default: 500 } }
+      responses:
+        "200": { description: "Changes in order", content: { application/json: { schema: { $ref: "#/components/schemas/FingerprintChanges" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+
   /images/{language}/{card}/{size}:
     get:
       tags: [Images]
@@ -645,6 +675,48 @@ paths:
       description: Compare with your own, and send only what is missing or has another checksum. A picture whose file is lost isn't in the list.
       security: [{ syncKey: [] }]
       responses: *lines
+  /ingest/fingerprints:
+    post:
+      tags: [Delivery]
+      operationId: deliverFingerprints
+      summary: What the scanner compares with. One line of JSON for each card
+      description: |
+        A line has all the fingerprints of a card, and they take the place of those it had of the same method. A card that isn't mentioned stays as it is. Up to 65 MB in a request, compressed;
+        send 2,000 cards or so at a time, so that little is lost when the connection is.
+
+        `404 not_found`: this server doesn't know the method.
+      security: [{ syncKey: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/FingerprintMethod" }
+        - { $ref: "#/components/parameters/Strict" }
+        - { $ref: "#/components/parameters/AllowRemovals" }
+      requestBody:
+        required: true
+        description: Lines as `FingerprintLine`. May be compressed, with `Content-Encoding gzip`
+        content: { application/x-ndjson: { schema: { type: string } } }
+      responses:
+        "200": { description: "Saved", content: { application/json: { schema: { $ref: "#/components/schemas/Delivery" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+        "422": { description: "Nothing was saved. `code` says why", content: { application/json: { schema: { $ref: "#/components/schemas/Delivery" } } } }
+    get:
+      tags: [Delivery]
+      operationId: listFingerprints
+      summary: The cards that have fingerprints of a method. One `FingerprintPictures` for each
+      description: |
+        Says which pictures they were made from. Compare with your own, and send only what is missing or was made from another picture. Cards that are removed are in the list too.
+      security: [{ syncKey: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/FingerprintMethod" }
+      responses:
+        "200": { description: "Lines of JSON", content: { application/x-ndjson: { schema: { type: string } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
 
   # Administration ----------------------------------------------------------------------------------------------------
   /admin/users:
@@ -781,6 +853,7 @@ components:
     Language: { name: language, in: path, required: true, schema: { $ref: "#/components/schemas/Language" } }
     Set: { name: set, in: path, required: true, description: "The part of the id after the slash", schema: { type: string } }
     Card: { name: card, in: path, required: true, description: "The part of the id after the slash", schema: { type: string } }
+    FingerprintMethod: { name: method, in: query, required: true, description: "How the fingerprints were made", schema: { $ref: "#/components/schemas/FingerprintMethod" } }
     IfNoneMatch: { name: If-None-Match, in: header, description: "The ETag from last time", schema: { type: string } }
     Strict: { name: strict, in: query, description: "Save nothing if a line is refused. Otherwise the good lines are saved, unless more than 10% are refused", schema: { type: boolean, default: false } }
     AllowRemovals: { name: allowRemovals, in: query, description: "The most that may be removed. A delivery that removes more is refused as a whole", schema: { type: integer, minimum: 0, default: 100 } }
@@ -1018,6 +1091,30 @@ components:
           type: array
           items: { $ref: "#/components/schemas/PriceSource" }
         prices: { type: array, items: { $ref: "#/components/schemas/Price" } }
+    FingerprintMethod:
+      type: string
+      description: |
+        How a fingerprint was made. Only two of the same method can be compared. There will be more of them, and old ones go away.
+
+        `vision2-crop1`: `VNGenerateImageFeaturePrintRequest` from Apple's Vision, revision 2, with `CardGeometry.version` 1 of the app's `CardScanner`. 3,072 bytes: 768 numbers for the artwork
+        and then 768 for the whole card, each part with the length 1 as a vector. The numbers have half precision (16 bits), the lowest byte first.
+      enum: [vision2-crop1]
+    FingerprintChanges:
+      type: object
+      required: [cursor, more, cards]
+      properties:
+        cursor: { type: string }
+        more: { type: boolean }
+        cards: { type: array, items: { $ref: "#/components/schemas/CardFingerprints" } }
+    CardFingerprints:
+      type: object
+      required: [card, fingerprints]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        fingerprints:
+          type: array
+          description: All that the card has now, one for each picture of it. Mostly one. Empty when it no longer has any
+          items: { type: string, contentEncoding: base64 }
     Rates:
       type: object
       required: [day, base, source, rates]
@@ -1283,6 +1380,30 @@ components:
         size: { type: string, enum: [small, large] }
         sha256: { type: string }
         derived: { type: boolean, description: "Made by the server from the large one" }
+    FingerprintLine:
+      type: object
+      description: A line for `/ingest/fingerprints`, with either `fingerprints` or `removed`
+      additionalProperties: false
+      required: [card]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        fingerprints: { type: array, minItems: 1, maxItems: 10, items: { $ref: "#/components/schemas/PictureFingerprint" } }
+        removed: { type: boolean, description: "The card is to have none" }
+    PictureFingerprint:
+      type: object
+      additionalProperties: false
+      required: [picture, data]
+      properties:
+        picture: { type: string, pattern: "^[0-9a-f]{64}$", description: "The SHA-256 of the file with the picture that it was made from. The server only keeps it for the list" }
+        data: { type: string, contentEncoding: base64, description: "The fingerprint. Its size must be that of the method" }
+    FingerprintPictures:
+      type: object
+      description: A line from `/ingest/fingerprints`
+      additionalProperties: false
+      required: [card, pictures]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        pictures: { type: array, description: "The `picture` of each of its fingerprints, in the order they were sent", items: { type: string } }
     Delivery:
       type: object
       required: [saved, added, changed, unchanged, removed, refusedCount, refused]
