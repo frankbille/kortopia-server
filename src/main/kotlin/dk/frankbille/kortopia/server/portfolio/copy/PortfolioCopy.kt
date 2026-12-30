@@ -1,6 +1,8 @@
 package dk.frankbille.kortopia.server.portfolio.copy
 
+import dk.frankbille.kortopia.server.portfolio.grading.Grading
 import jakarta.persistence.Column
+import jakarta.persistence.Embedded
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
 import jakarta.persistence.IdClass
@@ -32,6 +34,9 @@ class PortfolioCopy(
     val card: String,
     val version: String,
     val condition: CardCondition?,
+    /** Null for a copy that isn't graded. */
+    @Embedded
+    val grading: Grading?,
     val addedAt: Long,
     /** Null for a copy the user has now, and [MOVED_AWAY] for one that another user got. */
     val removedAt: Long?,

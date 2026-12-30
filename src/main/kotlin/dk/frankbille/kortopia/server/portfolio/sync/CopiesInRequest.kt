@@ -12,6 +12,7 @@ import dk.frankbille.kortopia.server.portfolio.copy.checkTime
 import dk.frankbille.kortopia.server.portfolio.copy.checkUuid
 import dk.frankbille.kortopia.server.portfolio.copy.checkVersion
 import dk.frankbille.kortopia.server.portfolio.copy.findUuid
+import dk.frankbille.kortopia.server.portfolio.grading.checkGrading
 
 /**
  * The copies a request is about, as they become while its changes are taken in.
@@ -76,6 +77,7 @@ class CopiesInRequest(
             CopyState(
                 version = checkVersion(input.version),
                 condition = input.condition?.let(::checkCondition),
+                grading = input.grading?.let(::checkGrading),
                 removedAt = null,
             )
         val addedAt = minOf(checkTime(input.at, "at"), receivedAt)
@@ -96,27 +98,41 @@ class CopiesInRequest(
 
     private fun changeCopy(input: PortfolioChangeInput) {
         val id = checkUuid(input.copy, "copy")
-        if (input.version == null && input.condition == null) {
-            throw InvalidInputException("version or condition is needed")
+        if (input.version == null && input.condition == null && input.grading == null) {
+            throw InvalidInputException("version, condition or grading is needed")
         }
         val version = input.version?.let(::checkVersion)
         val condition = input.condition?.let(::checkCondition)
+        val grading = input.grading?.let(::checkGrading)
         val before = findState(id)
         val after =
             before.copy(
                 version = version ?: before.version,
                 // Empty text was sent to say that it isn't set any more.
                 condition = if (input.condition == null) before.condition else condition,
+                // An app that doesn't know of gradings sends none, and one that takes it away says so.
+                grading = if (input.grading == null) before.grading else grading,
             )
         if (after == before) {
             return
         }
         states[id] = after
+        if (after.withoutNumber() == before.withoutNumber()) {
+            return
+        }
         // The last one to arrive wins, so it can't be from before the one that it replaces.
         val sentAt = input.at?.takeIf { it in 1..receivedAt } ?: receivedAt
         val changedAt = maxOf(sentAt, changeTimes.getValue(id))
         changeTimes[id] = changedAt
-        past += PastCopy(id, changedAt, before.version, before.condition)
+        past +=
+            PastCopy(
+                copyId = id,
+                untilAt = changedAt,
+                version = before.version,
+                condition = before.condition,
+                gradingCompany = before.grading?.company,
+                gradingGrade = before.grading?.grade,
+            )
         markChangedFrom(changedAt)
     }
 

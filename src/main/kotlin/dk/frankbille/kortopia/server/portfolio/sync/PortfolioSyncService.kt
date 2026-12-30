@@ -127,6 +127,7 @@ class PortfolioSyncService(
             card = json.readValue(copy.card, SavedCard::class.java),
             version = copy.version,
             condition = copy.condition,
+            grading = copy.grading,
             addedAt = copy.addedAt,
         )
 

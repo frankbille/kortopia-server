@@ -14,7 +14,7 @@ interface PortfolioHoldingRepository : Repository<PortfolioCopy, PortfolioCopyId
         """
         SELECT new dk.frankbille.kortopia.server.portfolio.value.HeldCopy(
             portfolioCopy.id, portfolioCopy.cardId, portfolioCopy.version, portfolioCopy.condition,
-            portfolioCopy.addedAt, portfolioCopy.removedAt
+            portfolioCopy.grading.company, portfolioCopy.addedAt, portfolioCopy.removedAt
         )
         FROM PortfolioCopy portfolioCopy
         WHERE portfolioCopy.userId = :userId
@@ -26,7 +26,7 @@ interface PortfolioHoldingRepository : Repository<PortfolioCopy, PortfolioCopyId
     @Query(
         """
         SELECT new dk.frankbille.kortopia.server.portfolio.copy.PastCopy(
-            past.id.copyId, past.id.untilAt, past.version, past.condition
+            past.id.copyId, past.id.untilAt, past.version, past.condition, past.gradingCompany, past.gradingGrade
         )
         FROM PortfolioCopyPast past
         WHERE past.id.userId = :userId
@@ -38,13 +38,15 @@ interface PortfolioHoldingRepository : Repository<PortfolioCopy, PortfolioCopyId
     @Query(
         """
         SELECT new dk.frankbille.kortopia.server.portfolio.value.HeldPrice(
-            series.source, series.currency, series.market, series.low, portfolioCopy.condition, COUNT(*)
+            series.source, series.currency, series.market, series.low, portfolioCopy.condition,
+            portfolioCopy.grading.company, COUNT(*)
         )
         FROM PortfolioCopy portfolioCopy
             JOIN PriceSeries series
                 ON series.cardId = portfolioCopy.cardId AND series.version = portfolioCopy.version
         WHERE portfolioCopy.userId = :userId AND portfolioCopy.removedAt IS NULL
-        GROUP BY series.source, series.currency, series.market, series.low, portfolioCopy.condition
+        GROUP BY series.source, series.currency, series.market, series.low, portfolioCopy.condition,
+            portfolioCopy.grading.company
         ORDER BY series.source, series.currency
         """,
     )

@@ -44,7 +44,8 @@ class PortfolioCopyBatchRepository(
         jdbcTemplate.batchUpdate(
             """
             UPDATE portfolio_copy
-            SET version = :version, condition = :condition, removed_at = :removedAt, rev = :revision
+            SET version = :version, condition = :condition, grading_company = :gradingCompany,
+                grading_grade = :gradingGrade, grading_number = :gradingNumber, removed_at = :removedAt, rev = :revision
             WHERE user_id = :userId AND id = :id
             """,
             rows.toTypedArray(),
@@ -62,13 +63,16 @@ class PortfolioCopyBatchRepository(
     ) {
         jdbcTemplate.update(
             """
-            INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, added_at, removed_at, rev)
-            SELECT :toUserId, id, card_id, card, version, condition, added_at, removed_at, :revision
+            INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, grading_company, grading_grade,
+                grading_number, added_at, removed_at, rev)
+            SELECT :toUserId, id, card_id, card, version, condition, grading_company, grading_grade,
+                grading_number, added_at, removed_at, :revision
             FROM portfolio_copy
             WHERE user_id = :fromUserId AND removed_at IS DISTINCT FROM $MOVED_AWAY
             ON CONFLICT (user_id, id) DO UPDATE SET
                 card_id = excluded.card_id, card = excluded.card, version = excluded.version,
-                condition = excluded.condition, added_at = excluded.added_at, removed_at = excluded.removed_at,
+                condition = excluded.condition, grading_company = excluded.grading_company,
+                grading_grade = excluded.grading_grade, grading_number = excluded.grading_number, added_at = excluded.added_at, removed_at = excluded.removed_at,
                 rev = excluded.rev
             """,
             MapSqlParameterSource()
@@ -91,11 +95,13 @@ class PortfolioCopyBatchRepository(
                     .addValue("untilAt", copy.untilAt)
                     .addValue("version", copy.version)
                     .addValue("condition", copy.condition.toText())
+                    .addValue("gradingCompany", copy.gradingCompany, Types.VARCHAR)
+                    .addValue("gradingGrade", copy.gradingGrade, Types.VARCHAR)
             }
         jdbcTemplate.batchUpdate(
             """
-            INSERT INTO portfolio_copy_past (user_id, copy_id, until_at, version, condition)
-            VALUES (:userId, :copyId, :untilAt, :version, :condition)
+            INSERT INTO portfolio_copy_past (user_id, copy_id, until_at, version, condition, grading_company, grading_grade)
+            VALUES (:userId, :copyId, :untilAt, :version, :condition, :gradingCompany, :gradingGrade)
             ON CONFLICT DO NOTHING
             """,
             rows.toTypedArray(),
@@ -120,16 +126,21 @@ class PortfolioCopyBatchRepository(
             }
         jdbcTemplate.batchUpdate(
             """
-            INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, added_at, removed_at, rev)
-            VALUES (:userId, :id, :cardId, :card, :version, :condition, :addedAt, :removedAt, :revision)
+            INSERT INTO portfolio_copy (user_id, id, card_id, card, version, condition, grading_company, grading_grade,
+                grading_number, added_at, removed_at, rev)
+            VALUES (:userId, :id, :cardId, :card, :version, :condition, :gradingCompany, :gradingGrade,
+                :gradingNumber, :addedAt, :removedAt, :revision)
             """,
             rows.toTypedArray(),
         )
     }
 
-    /** With the type, so that the driver needn't ask the database what kind of nothing an empty time is. */
+    /** With the types, so that the driver needn't ask the database what kind of nothing an empty value is. */
     private fun MapSqlParameterSource.addState(state: CopyState) =
         addValue("version", state.version)
             .addValue("condition", state.condition.toText())
+            .addValue("gradingCompany", state.grading?.company, Types.VARCHAR)
+            .addValue("gradingGrade", state.grading?.grade, Types.VARCHAR)
+            .addValue("gradingNumber", state.grading?.number, Types.VARCHAR)
             .addValue("removedAt", state.removedAt, Types.BIGINT)
 }

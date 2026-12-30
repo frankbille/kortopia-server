@@ -69,8 +69,11 @@ interface PortfolioMoveRepository : Repository<PortfolioCopy, PortfolioCopyId> {
     @Modifying
     @Query(
         """
-        INSERT INTO PortfolioCopyPast (id.userId, id.copyId, id.untilAt, version, condition)
-        SELECT :toUserId, past.id.copyId, past.id.untilAt, past.version, past.condition
+        INSERT INTO PortfolioCopyPast (
+            id.userId, id.copyId, id.untilAt, version, condition, gradingCompany, gradingGrade
+        )
+        SELECT :toUserId, past.id.copyId, past.id.untilAt, past.version, past.condition, past.gradingCompany,
+            past.gradingGrade
         FROM PortfolioCopyPast past
         WHERE past.id.userId = :fromUserId AND past.id.copyId IN (
             SELECT portfolioCopy.id FROM PortfolioCopy portfolioCopy WHERE $IS_TO_BE_MOVED

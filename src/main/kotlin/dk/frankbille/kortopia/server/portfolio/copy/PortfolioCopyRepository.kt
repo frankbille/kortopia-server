@@ -60,7 +60,7 @@ interface PortfolioCopyRepository : Repository<PortfolioCopy, PortfolioCopyId> {
         """
         SELECT new dk.frankbille.kortopia.server.portfolio.copy.StoredCopy(
             portfolioCopy.id, portfolioCopy.card, portfolioCopy.version, portfolioCopy.condition,
-            portfolioCopy.addedAt, portfolioCopy.removedAt, portfolioCopy.revision
+            portfolioCopy.grading, portfolioCopy.addedAt, portfolioCopy.removedAt, portfolioCopy.revision
         )
         FROM PortfolioCopy portfolioCopy
         WHERE portfolioCopy.userId = :userId
@@ -82,7 +82,8 @@ interface PortfolioCopyRepository : Repository<PortfolioCopy, PortfolioCopyId> {
     @Query(
         """
         SELECT new dk.frankbille.kortopia.server.portfolio.copy.StoredCopyState(
-            portfolioCopy.id, portfolioCopy.version, portfolioCopy.condition, portfolioCopy.removedAt
+            portfolioCopy.id, portfolioCopy.version, portfolioCopy.condition, portfolioCopy.grading,
+            portfolioCopy.removedAt
         )
         FROM PortfolioCopy portfolioCopy
         WHERE portfolioCopy.userId = :userId AND anyOf(portfolioCopy.id, :ids)
