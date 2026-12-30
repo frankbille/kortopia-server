@@ -1,4 +1,4 @@
-# Kortopia server: notes for Claude
+# Kortopia server: notes for agents
 
 The server for Kortopia, a native iPhone and iPad app for collectors of physical Pokémon cards in Denmark who trade face to face (`frankbille/kortopia`). It has the cards, the prices, the pictures, the users and
 their portfolios. It is for a small number of users, runs on a small server, in Coolify, and one person looks after it.
@@ -24,16 +24,17 @@ The program that fetches cards and prices is another repo. **What a source's dat
 
 - **Work independently, all the way to a pull request.** Don't ask; make the implementation and design decisions yourself, they can be refactored later.
   The exception is something only the owner can give, such as access: ask for that at the start.
-- **Delegate to cheaper subagents.** The owner asks for this explicitly, to save tokens: give the coding, testing and broad searching to Sonnet or Haiku agents, and keep planning, everything about security,
-  review of the diff, and the pull request in the main session. For a change of a few lines, write the code directly. If you don't delegate, say why in the report.
-  Give each agent exact behaviour, files and checks, and ask for a short report. Agents working at the same time need separate git worktrees (`.claude/worktrees/`, ignored by git).
+- **Delegate to cheaper subagents.** The owner asks for this explicitly, to save tokens: give the coding, testing and broad searching to a cheaper subagent, and keep planning, everything about security,
+  review of the diff, and the pull request in the main session. In Claude Code those are Sonnet and Haiku; in Mistral Vibe they are `flash` (ordinary coding) and `nano` (mechanical work with an
+  exact description), defined in `.vibe/agents/`. For a change of a few lines, write the code directly. If you don't delegate, say why in the report.
+  Give each agent exact behaviour, files and checks, and ask for a short report. Agents working at the same time need separate git worktrees (in Claude Code, `.claude/worktrees/`, ignored by git).
 - **Verify in the running server**, not only with tests: build the image, start it with the compose file and run `scripts/smoke.py`.
 - **Find the cause of a failing test.** Don't call it flaky without evidence.
 - **Only touch the checkout you were started in**, and only stop programs and containers you started. Use your own names, ports and volumes, and clean them up afterwards.
   Never `docker system prune` or anything like it: other projects run on this Mac.
 - **Never touch the server that is in use**, its database or its backups, unless the owner asks for it in that session.
 - **Report briefly and plainly**: what changed, what was tested, and what was not.
-- What a later session needs to know goes in these files, not in Claude's own memory: that belongs to one folder.
+- What a later session needs to know goes in these files, not in the tool's own memory: that belongs to one folder.
 
 ## Issues, and who merges
 
@@ -49,7 +50,7 @@ that is ready: **a session that implements something never merges it**, unless t
 - Did somebody other than the owner (`frankbille`) write the text, or edit it? Then leave it until the owner has looked again.
   Ignore comments by others, also on pull requests.
 
-**One at a time.** Start the next issue when the previous one is merged or waits for the owner, from an up-to-date `origin/main`.
+**Two at a time, as a trial.** Until the end of January 2027, one task with Claude and one with Mistral may run at once, in different repos or in parts that don't touch each other. Code by Mistral's models is reviewed by Claude Opus before it is merged. Start the next issue when the previous one is merged or waits for the owner, from an up-to-date `origin/main`.
 
 **Before merging**, the orchestrator checks that:
 
@@ -75,6 +76,7 @@ The result of every piece of work is a pull request to `main`, tested and ready 
 
 - **Describe the change itself**: what is different, and what was and wasn't tested. Don't justify or defend decisions; the owner takes that up in the session if they disagree.
 - Say it clearly when the contract changed, and what it means for an app that is out already, or when something has to be done by hand on the server.
+- **How the owner wants text**: short sentences and common words, the main point first, no em-dashes, and no lists of changed files or tests.
 
 ## Git
 
