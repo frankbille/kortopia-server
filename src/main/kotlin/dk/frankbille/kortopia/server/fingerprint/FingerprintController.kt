@@ -2,8 +2,9 @@ package dk.frankbille.kortopia.server.fingerprint
 
 import dk.frankbille.kortopia.server.card.ChangesQuestion
 import dk.frankbille.kortopia.server.feed.FeedName
-import dk.frankbille.kortopia.server.web.CatalogResponses
-import org.springframework.http.ResponseEntity
+import dk.frankbille.kortopia.server.web.PackedJsonWriter
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -17,7 +18,7 @@ private const val HIGHEST_LIMIT = 1000
 @RequestMapping("/api/v1")
 class FingerprintController(
     private val fingerprintService: FingerprintService,
-    private val catalogResponses: CatalogResponses,
+    private val packedJsonWriter: PackedJsonWriter,
 ) {
 
     @GetMapping("/changes/fingerprints")
@@ -26,7 +27,9 @@ class FingerprintController(
         @RequestParam cursor: String?,
         @RequestParam language: List<String>?,
         @RequestParam limit: Int?,
-    ): ResponseEntity<FingerprintChangesResponse> {
+        request: HttpServletRequest,
+        response: HttpServletResponse,
+    ) {
         val fingerprintMethod = FingerprintMethod.get(method)
         val question =
             ChangesQuestion.of(
@@ -38,6 +41,6 @@ class FingerprintController(
                 part = fingerprintMethod.id,
             )
         val changes = fingerprintService.findChanges(fingerprintMethod, question)
-        return catalogResponses.json(FingerprintChangesResponse(changes))
+        packedJsonWriter.write(request, response, FingerprintChangesResponse(changes))
     }
 }
