@@ -13,8 +13,9 @@ the European Central Bank <--- once a day --- exchange rates
 | Package (`dk.frankbille.kortopia.server`) | What is in it |
 |---|---|
 | `card`, `price`, `image` | Sets and cards, prices, and pictures: what is stored, and giving it out. `ImageStore` is the only code that touches files |
+| `fingerprint` | What the app's scanner compares with. `FingerprintMethod` is the list of ways they are made |
 | `delivery` | What all deliveries share: `DeliveryLineReader` reads the lines, `DeliveryService` checks and saves them, `DeliveryRecordService` remembers the delivery |
-| `card.delivery`, `price.delivery`, `image.delivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
+| `card.delivery`, `price.delivery`, `image.delivery`, `fingerprint.delivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
 | `card.index` | What is inside a card's JSON and has to be searched or counted |
 | `price.statistics` | The totals of prices for each day |
 | `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, the conditions they can have, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
@@ -61,7 +62,7 @@ the European Central Bank <--- once a day --- exchange rates
 
 ## How sync works
 
-**Every change gets the next number.** `feed` has the last number for cards and for prices, and each user has one for their portfolio (`app_user.portfolio_rev`). Rows have the number of
+**Every change gets the next number.** `feed` has the last number for cards, for prices and for fingerprints, and each user has one for their portfolio (`app_user.portfolio_rev`). Rows have the number of
 their last change in `rev`. A cursor is a place in that order, and "what changed" is the rows after it.
 
 - **A writer takes the row in `feed` first and keeps it until it commits.** So there is one writer at a time for each feed, and numbers become visible in order. With an ordinary sequence, change 8
@@ -79,6 +80,21 @@ their last change in `rev`. A cursor is a place in that order, and "what changed
 
 **Cards are stored as the JSON the app gets** (`body`), and answers are that text put together. It makes answers fast, comparing simple, and a new field needs no migration. What the server
 itself needs to search by has a column. The order of fields in the text must stay the same: if it changes, every card counts as changed at the next delivery.
+
+## Fingerprints for the scanner
+
+`card_fingerprint` has a row for each method and card, with all the card has: the fingerprints one after the other, and the checksums of the pictures they were made from. Why it is like this is in [DECISIONS.md](DECISIONS.md#fingerprints),
+and how they are delivered and fetched in [API.md](API.md#fingerprints).
+
+- **Two methods never meet.** Every query has `method = `, and a cursor is only good for one. Fingerprints made in two ways look alike and give wrong cards, so nothing may ever read them together.
+- **They follow neither the card nor its picture.** A card that is removed or gets another picture keeps its fingerprints until the program that delivers says something else. So nothing here has to be told when a card changes.
+- **A row stays when its card no longer has any**, with `amount` 0, so that phones hear of it.
+- **They are large**, so a delivery looks at 100 at a time (`linesAtOnce`), and an answer has 1,000 cards at most. Don't read `content` where only the number is needed: it is stored beside the row, and what isn't read costs nothing.
+- **`PackedJsonWriter` compresses the answer**, and not Tomcat, which takes four times as long for the same size.
+- **To add a method**: put it last in `FingerprintMethod` with its size, and in `FingerprintMethod` in `api/openapi.yaml` with what it means. No migration. Then the program that delivers can send them, beside the old ones, and an app that needs them can be released
+  once they are there. The backoffice counts those of the last one in the list, so it shows how far that is.
+- **To take an old one away**, when no app that uses it is left: remove it in both places, and add a migration with `DELETE FROM card_fingerprint WHERE method = '...';`. Phones that still ask get a 404 and keep what they have. Until then it takes as much room as
+  the new one.
 
 ## The value of each day
 
@@ -222,6 +238,7 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 | `docker build -t ghcr.io/frankbille/kortopia-server:try .` | The image. `KORTOPIA_VERSION=try docker compose up -d` starts it |
 | `scripts/smoke.py http://localhost:8080` | Goes through a running server from outside |
 | `scripts/measure.py ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data |
+| `scripts/measure_fingerprints.py ghcr.io/frankbille/kortopia-server:try` | The same with 40,000 fingerprints, and with the memory limit on |
 
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
 written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`). **No test uses the internet**: fetching exchange rates is turned off for all of them in `src/test/resources/config`, and those that are about it have a source of their own (`FakeBank`).

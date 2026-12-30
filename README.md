@@ -3,10 +3,10 @@
 The home of cards, prices, pictures, users and portfolios for [Kortopia](https://github.com/frankbille/kortopia), an app for collectors of physical trading cards.
 The app works offline and has its own copy of everything; the server keeps the devices in step and the portfolios safe.
 
-**This is only code.** It holds no cards, prices or pictures. Another program delivers those through the API, and they belong to others: by default
+**This is only code.** It holds no cards, prices, pictures or fingerprints for the scanner. Another program delivers those through the API, and they belong to others: by default
 they can only be read by somebody who is signed in.
 
-- [docs/API.md](docs/API.md): how to deliver cards, prices and pictures, and how the app syncs, with examples. The contract is [api/openapi.yaml](api/openapi.yaml).
+- [docs/API.md](docs/API.md): how to deliver cards, prices, pictures and fingerprints, and how the app syncs, with examples. The contract is [api/openapi.yaml](api/openapi.yaml).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, how to test it, and known pitfalls.
 - [docs/DECISIONS.md](docs/DECISIONS.md): what was chosen and why. [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md): how fast it is.
 
@@ -174,6 +174,8 @@ docker compose exec -T db pg_dump -U kortopia -Fc kortopia > kortopia.dump
 docker compose exec -T app tar -C /data -cf - images > images.tar
 ```
 
+The scanner's fingerprints make the first one about 130 MB larger. They can be made again: with `--exclude-table-data=card_fingerprint` after `-Fc` they aren't in it, and after a restore the next sync delivers all of them.
+
 Restore, into an empty server:
 
 ```sh
@@ -192,7 +194,7 @@ It is under **Maintenance** in the backoffice, or:
 curl -X POST localhost:8080/api/v1/admin/expire-cursors -H 'Authorization: Bearer kps_...'
 ```
 
-The phones then also send what they have and the backup didn't, so what was added since the backup comes back. Pictures that are missing are delivered again by the next sync.
+The phones then also send what they have and the backup didn't, so what was added since the backup comes back. Pictures and fingerprints that are missing are delivered again by the next sync.
 
 **Updating**: the database is changed by itself when a new version starts. Going back to an older version may need the backup from before, so make one first.
 A new **major** version of PostgreSQL (18 to 19) can't read the old data: make a backup, start with an empty `database` volume, and restore.
