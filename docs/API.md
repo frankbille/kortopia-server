@@ -272,11 +272,11 @@ device, without seeing it, and they don't come again by themselves.
 
 | Company | Code | Where it leads |
 |---|---|---|
-| PSA | Bar code in front, and a QR code on newer ones | The bar code is read by PSA's own app to check the slab. The QR code opens the page of the number, on `psacard.com` |
+| PSA | Bar code, and a QR code on the back | The bar code is read by PSA's own app to check the slab. The QR code opens the page of the number, on `psacard.com` |
 | CGC | Bar code, and a QR code on the back | The page of the card, on `cgccards.com` |
 | BGS | Bar code | "A bar coded serial number" |
 | TAG | QR code | The report of the card, at `tagd.co` or `my.taggrading.com/card/` and the number |
-| ACE | QR code | A page on `acegrading.com` |
+| ACE | A code to scan | A page on `acegrading.com` |
 | AP | QR code | The certificate, on `check.apgrading.de` |
 
 So take what was read as text, and only ever take a number out of it. If all of it matches the `numberPattern` of the company that is chosen, that is the number. If it is an address, the host (also with `www.` in front) says which company it is, and the number is the
