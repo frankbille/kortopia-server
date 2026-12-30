@@ -42,5 +42,6 @@ content-type: application/json
     "light-played": 55,
     "played": 40,
     "poor": 30
-  }
+  },
+  "gradingCompanies": (as in grading-companies.txt)
 }

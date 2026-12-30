@@ -1,0 +1,601 @@
+"gradingCompanies": [
+    {
+      "code": "psa",
+      "name": "PSA",
+      "numberPattern": "^[0-9]{5,10}$",
+      "numberExample": "00000000",
+      "page": "https://www.psacard.com/cert/{number}",
+      "grades": [
+        {
+          "code": "10",
+          "name": "10",
+          "title": "Gem Mint"
+        },
+        {
+          "code": "9",
+          "name": "9",
+          "title": "Mint"
+        },
+        {
+          "code": "8.5",
+          "name": "8.5"
+        },
+        {
+          "code": "8",
+          "name": "8",
+          "title": "Near Mint-Mint"
+        },
+        {
+          "code": "7.5",
+          "name": "7.5"
+        },
+        {
+          "code": "7",
+          "name": "7",
+          "title": "Near Mint"
+        },
+        {
+          "code": "6.5",
+          "name": "6.5"
+        },
+        {
+          "code": "6",
+          "name": "6",
+          "title": "Excellent-Mint"
+        },
+        {
+          "code": "5.5",
+          "name": "5.5"
+        },
+        {
+          "code": "5",
+          "name": "5",
+          "title": "Excellent"
+        },
+        {
+          "code": "4.5",
+          "name": "4.5"
+        },
+        {
+          "code": "4",
+          "name": "4",
+          "title": "Very Good-Excellent"
+        },
+        {
+          "code": "3.5",
+          "name": "3.5"
+        },
+        {
+          "code": "3",
+          "name": "3",
+          "title": "Very Good"
+        },
+        {
+          "code": "2.5",
+          "name": "2.5"
+        },
+        {
+          "code": "2",
+          "name": "2",
+          "title": "Good"
+        },
+        {
+          "code": "1.5",
+          "name": "1.5",
+          "title": "Fair"
+        },
+        {
+          "code": "1",
+          "name": "1",
+          "title": "Poor"
+        },
+        {
+          "code": "authentic",
+          "name": "Authentic"
+        },
+        {
+          "code": "authentic-altered",
+          "name": "Authentic Altered"
+        }
+      ]
+    },
+    {
+      "code": "cgc",
+      "name": "CGC",
+      "numberPattern": "^[0-9]{7,13}$",
+      "numberExample": "0000000000",
+      "page": "https://www.cgccards.com/certlookup/{number}/",
+      "grades": [
+        {
+          "code": "pristine-10",
+          "name": "Pristine 10"
+        },
+        {
+          "code": "perfect-10",
+          "name": "Perfect 10"
+        },
+        {
+          "code": "10",
+          "name": "10",
+          "title": "Gem Mint"
+        },
+        {
+          "code": "9.5",
+          "name": "9.5",
+          "title": "Mint+"
+        },
+        {
+          "code": "9",
+          "name": "9",
+          "title": "Mint"
+        },
+        {
+          "code": "8.5",
+          "name": "8.5",
+          "title": "NM/Mint+"
+        },
+        {
+          "code": "8",
+          "name": "8",
+          "title": "NM/Mint"
+        },
+        {
+          "code": "7.5",
+          "name": "7.5",
+          "title": "Near Mint+"
+        },
+        {
+          "code": "7",
+          "name": "7",
+          "title": "Near Mint"
+        },
+        {
+          "code": "6.5",
+          "name": "6.5",
+          "title": "Ex/NM+"
+        },
+        {
+          "code": "6",
+          "name": "6",
+          "title": "Ex/NM"
+        },
+        {
+          "code": "5.5",
+          "name": "5.5",
+          "title": "Excellent+"
+        },
+        {
+          "code": "5",
+          "name": "5",
+          "title": "Excellent"
+        },
+        {
+          "code": "4.5",
+          "name": "4.5",
+          "title": "VG/Ex+"
+        },
+        {
+          "code": "4",
+          "name": "4",
+          "title": "VG/Ex"
+        },
+        {
+          "code": "3.5",
+          "name": "3.5",
+          "title": "Very Good+"
+        },
+        {
+          "code": "3",
+          "name": "3",
+          "title": "Very Good"
+        },
+        {
+          "code": "2.5",
+          "name": "2.5",
+          "title": "Good+"
+        },
+        {
+          "code": "2",
+          "name": "2",
+          "title": "Good"
+        },
+        {
+          "code": "1.5",
+          "name": "1.5",
+          "title": "Fair"
+        },
+        {
+          "code": "1",
+          "name": "1",
+          "title": "Poor"
+        },
+        {
+          "code": "authentic",
+          "name": "Authentic"
+        },
+        {
+          "code": "authentic-altered",
+          "name": "Authentic Altered"
+        }
+      ]
+    },
+    {
+      "code": "bgs",
+      "name": "BGS",
+      "numberPattern": "^[0-9]{5,12}$",
+      "numberExample": "0000000000",
+      "page": "https://www.beckett.com/grading/card-lookup?item_type=BGS&item_id={number}",
+      "grades": [
+        {
+          "code": "black-label-10",
+          "name": "Black Label 10",
+          "title": "Pristine"
+        },
+        {
+          "code": "pristine-10",
+          "name": "Pristine 10"
+        },
+        {
+          "code": "9.5",
+          "name": "9.5",
+          "title": "Gem Mint"
+        },
+        {
+          "code": "9",
+          "name": "9",
+          "title": "Mint"
+        },
+        {
+          "code": "8.5",
+          "name": "8.5",
+          "title": "Near Mint-Mint+"
+        },
+        {
+          "code": "8",
+          "name": "8",
+          "title": "Near Mint-Mint"
+        },
+        {
+          "code": "7.5",
+          "name": "7.5",
+          "title": "Near Mint+"
+        },
+        {
+          "code": "7",
+          "name": "7",
+          "title": "Near Mint"
+        },
+        {
+          "code": "6.5",
+          "name": "6.5"
+        },
+        {
+          "code": "6",
+          "name": "6",
+          "title": "Excellent-Mint"
+        },
+        {
+          "code": "5.5",
+          "name": "5.5",
+          "title": "Excellent+"
+        },
+        {
+          "code": "5",
+          "name": "5",
+          "title": "Excellent"
+        },
+        {
+          "code": "4.5",
+          "name": "4.5",
+          "title": "Very Good-Excellent+"
+        },
+        {
+          "code": "4",
+          "name": "4",
+          "title": "Very Good-Excellent"
+        },
+        {
+          "code": "3.5",
+          "name": "3.5"
+        },
+        {
+          "code": "3",
+          "name": "3",
+          "title": "Very Good"
+        },
+        {
+          "code": "2.5",
+          "name": "2.5"
+        },
+        {
+          "code": "2",
+          "name": "2",
+          "title": "Good"
+        },
+        {
+          "code": "1.5",
+          "name": "1.5"
+        },
+        {
+          "code": "1",
+          "name": "1",
+          "title": "Poor"
+        },
+        {
+          "code": "authentic",
+          "name": "Authentic"
+        },
+        {
+          "code": "authentic-altered",
+          "name": "Authentic Altered"
+        }
+      ]
+    },
+    {
+      "code": "tag",
+      "name": "TAG",
+      "numberPattern": "^[A-Z0-9]{6,12}$",
+      "numberExample": "A0000000",
+      "page": "https://tagd.co/{number}",
+      "grades": [
+        {
+          "code": "pristine-10",
+          "name": "Pristine 10"
+        },
+        {
+          "code": "10",
+          "name": "10",
+          "title": "Gem Mint"
+        },
+        {
+          "code": "9",
+          "name": "9",
+          "title": "Mint"
+        },
+        {
+          "code": "8.5",
+          "name": "8.5"
+        },
+        {
+          "code": "8",
+          "name": "8"
+        },
+        {
+          "code": "7.5",
+          "name": "7.5"
+        },
+        {
+          "code": "7",
+          "name": "7"
+        },
+        {
+          "code": "6.5",
+          "name": "6.5"
+        },
+        {
+          "code": "6",
+          "name": "6"
+        },
+        {
+          "code": "5.5",
+          "name": "5.5"
+        },
+        {
+          "code": "5",
+          "name": "5"
+        },
+        {
+          "code": "4.5",
+          "name": "4.5"
+        },
+        {
+          "code": "4",
+          "name": "4"
+        },
+        {
+          "code": "3.5",
+          "name": "3.5"
+        },
+        {
+          "code": "3",
+          "name": "3"
+        },
+        {
+          "code": "2.5",
+          "name": "2.5"
+        },
+        {
+          "code": "2",
+          "name": "2"
+        },
+        {
+          "code": "1.5",
+          "name": "1.5"
+        },
+        {
+          "code": "1",
+          "name": "1",
+          "title": "Poor"
+        },
+        {
+          "code": "authentic",
+          "name": "Authentic"
+        }
+      ]
+    },
+    {
+      "code": "ace",
+      "name": "ACE",
+      "numberPattern": "^[0-9]{4,10}$",
+      "numberExample": "000000",
+      "page": "https://acegrading.com/cert/{number}",
+      "grades": [
+        {
+          "code": "10",
+          "name": "10",
+          "title": "Gem Mint"
+        },
+        {
+          "code": "9",
+          "name": "9",
+          "title": "Mint"
+        },
+        {
+          "code": "8",
+          "name": "8",
+          "title": "Near Mint - Mint"
+        },
+        {
+          "code": "7",
+          "name": "7",
+          "title": "Near Mint"
+        },
+        {
+          "code": "6",
+          "name": "6",
+          "title": "Excellent - Mint"
+        },
+        {
+          "code": "5",
+          "name": "5",
+          "title": "Excellent"
+        },
+        {
+          "code": "4",
+          "name": "4",
+          "title": "Very Good"
+        },
+        {
+          "code": "3",
+          "name": "3",
+          "title": "Good"
+        },
+        {
+          "code": "2",
+          "name": "2",
+          "title": "Fair"
+        },
+        {
+          "code": "1",
+          "name": "1",
+          "title": "Poor"
+        },
+        {
+          "code": "authentic",
+          "name": "Authentic"
+        }
+      ]
+    },
+    {
+      "code": "ap",
+      "name": "AP",
+      "numberPattern": "^[0-9]{5,7}$",
+      "numberExample": "000000",
+      "page": "https://check.apgrading.de/?id={number}",
+      "grades": [
+        {
+          "code": "perfect-10",
+          "name": "Perfect 10"
+        },
+        {
+          "code": "10",
+          "name": "10",
+          "title": "Gem Mint"
+        },
+        {
+          "code": "9.5",
+          "name": "9.5",
+          "title": "Mint+"
+        },
+        {
+          "code": "9",
+          "name": "9",
+          "title": "Mint"
+        },
+        {
+          "code": "8.5",
+          "name": "8.5",
+          "title": "NM - Mint"
+        },
+        {
+          "code": "8",
+          "name": "8",
+          "title": "NM - Mint"
+        },
+        {
+          "code": "7.5",
+          "name": "7.5",
+          "title": "NM"
+        },
+        {
+          "code": "7",
+          "name": "7",
+          "title": "NM"
+        },
+        {
+          "code": "6.5",
+          "name": "6.5",
+          "title": "EX - Mint"
+        },
+        {
+          "code": "6",
+          "name": "6",
+          "title": "EX - Mint"
+        },
+        {
+          "code": "5.5",
+          "name": "5.5",
+          "title": "EX"
+        },
+        {
+          "code": "5",
+          "name": "5",
+          "title": "EX"
+        },
+        {
+          "code": "4.5",
+          "name": "4.5",
+          "title": "VG - EX"
+        },
+        {
+          "code": "4",
+          "name": "4",
+          "title": "VG - EX"
+        },
+        {
+          "code": "3.5",
+          "name": "3.5",
+          "title": "VG"
+        },
+        {
+          "code": "3",
+          "name": "3",
+          "title": "VG"
+        },
+        {
+          "code": "2.5",
+          "name": "2.5",
+          "title": "Good"
+        },
+        {
+          "code": "2",
+          "name": "2",
+          "title": "Good"
+        },
+        {
+          "code": "1.5",
+          "name": "1.5",
+          "title": "Poor"
+        },
+        {
+          "code": "1",
+          "name": "1",
+          "title": "Poor"
+        },
+        {
+          "code": "authentic",
+          "name": "Authentic"
+        }
+      ]
+    }
+  ]

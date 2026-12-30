@@ -63,7 +63,7 @@ table app_user
     password_hash: $argon2id$v=19$m=19456,t=2,p=1$<22 characters>$<43 characters>
     administrator: false
     disabled: false
-    portfolio_rev: 0
+    portfolio_rev: 1
     created_at: <now>
   a row
     id: <the keeper's id>
@@ -678,6 +678,18 @@ table portfolio_change
     user_id: <Anna's id>
     id: 00000000-0000-1000-8000-000000000010
     received_at: <now>
+  a row
+    user_id: <Mira's id>
+    id: 00000000-0000-1000-8000-000000000001
+    received_at: <now>
+  a row
+    user_id: <Mira's id>
+    id: 00000000-0000-1000-8000-000000000002
+    received_at: <now>
+  a row
+    user_id: <Mira's id>
+    id: 00000000-0000-1000-8000-000000000003
+    received_at: <now>
 
 table portfolio_condition_replaced
 
@@ -692,6 +704,9 @@ table portfolio_copy
     added_at: 1718013600000
     removed_at: -
     rev: 2
+    grading_company: -
+    grading_grade: -
+    grading_number: -
   a row
     user_id: <Anna's id>
     id: 00000000-0000-1000-8000-000000000102
@@ -702,6 +717,9 @@ table portfolio_copy
     added_at: 1717754400000
     removed_at: -
     rev: 2
+    grading_company: -
+    grading_grade: -
+    grading_number: -
   a row
     user_id: <Anna's id>
     id: 00000000-0000-1000-8000-000000000103
@@ -712,6 +730,9 @@ table portfolio_copy
     added_at: 1718100000000
     removed_at: -
     rev: 2
+    grading_company: -
+    grading_grade: -
+    grading_number: -
   a row
     user_id: <Anna's id>
     id: 00000000-0000-1000-8000-000000000104
@@ -722,6 +743,9 @@ table portfolio_copy
     added_at: 1718013600000
     removed_at: 1718186400000
     rev: 2
+    grading_company: -
+    grading_grade: -
+    grading_number: -
   a row
     user_id: <Anna's id>
     id: 00000000-0000-1000-8000-000000000105
@@ -732,6 +756,9 @@ table portfolio_copy
     added_at: 1718186400000
     removed_at: -
     rev: 2
+    grading_company: -
+    grading_grade: -
+    grading_number: -
   a row
     user_id: <Anna's id>
     id: 146ca1ec-a101-5735-9f93-1266730ad9d9
@@ -742,6 +769,9 @@ table portfolio_copy
     added_at: 1717927200000
     removed_at: -
     rev: 1
+    grading_company: -
+    grading_grade: -
+    grading_number: -
   a row
     user_id: <Anna's id>
     id: 28ee51e6-b81e-5748-8550-d3f6eafd2984
@@ -752,6 +782,9 @@ table portfolio_copy
     added_at: 1717927200000
     removed_at: -
     rev: 1
+    grading_company: -
+    grading_grade: -
+    grading_number: -
   a row
     user_id: <Anna's id>
     id: 4b6e5906-d925-598c-97c0-57db69e9a817
@@ -762,6 +795,35 @@ table portfolio_copy
     added_at: 1717927200000
     removed_at: -
     rev: 1
+    grading_company: -
+    grading_grade: -
+    grading_number: -
+  a row
+    user_id: <Mira's id>
+    id: 00000000-0000-1000-8000-000000000201
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: good
+    added_at: 1718013600000
+    removed_at: -
+    rev: 1
+    grading_company: psa
+    grading_grade: 8.5
+    grading_number: 00000001
+  a row
+    user_id: <Mira's id>
+    id: 00000000-0000-1000-8000-000000000202
+    card_id: en/moss1-001
+    card: {"id":"en/moss1-001","name":"Pébblit","number":"001/098","setID":"moss1","setName":"Moss Hollow","image":"https://pictures.example.org/moss1/001","versions":["normal","reverse","holo-cosmos"]}
+    version: normal
+    condition: 
+    added_at: 1718013600000
+    removed_at: -
+    rev: 1
+    grading_company: cgc
+    grading_grade: pristine-10
+    grading_number: -
 
 table portfolio_copy_past
   a row
@@ -770,12 +832,24 @@ table portfolio_copy_past
     until_at: 1718100000000
     version: normal
     condition: 
+    grading_company: -
+    grading_grade: -
   a row
     user_id: <Anna's id>
     copy_id: 00000000-0000-1000-8000-000000000102
     until_at: 1718272800000
     version: reverse
     condition: near-mint
+    grading_company: -
+    grading_grade: -
+  a row
+    user_id: <Mira's id>
+    copy_id: 00000000-0000-1000-8000-000000000201
+    until_at: 1718100000000
+    version: normal
+    condition: good
+    grading_company: psa
+    grading_grade: 9
 
 table portfolio_value
   a row
@@ -850,11 +924,88 @@ table portfolio_value
     from_prices: 30005
     from_cards: -175
     rev: 2
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19884
+    value: 250
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19885
+    value: 300
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: 50
+    from_cards: 0
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19886
+    value: 300
+    copies: 2
+    unpriced: 0
+    older_price: 2
+    from_prices: 0
+    from_cards: 0
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    value: 290
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: -10
+    from_cards: 0
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: tcgplayer
+    currency: USD
+    day: 19885
+    value: 350
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: tcgplayer
+    currency: USD
+    day: 19886
+    value: 18000
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: 17650
+    from_cards: 0
+    rev: 1
 
 table portfolio_value_work
   a row
     user_id: <Anna's id>
     rev: 2
+    from_day: -
+    marks: <a number>
+  a row
+    user_id: <Mira's id>
+    rev: 1
     from_day: -
     marks: <a number>
 

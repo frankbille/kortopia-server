@@ -1,6 +1,7 @@
 package dk.frankbille.kortopia.contract.upgrade
 
 import dk.frankbille.kortopia.contract.http.Client
+import dk.frankbille.kortopia.contract.kept.KeptFile
 import dk.frankbille.kortopia.contract.provider.BackofficeSignIn
 import dk.frankbille.kortopia.contract.provider.PretendPerson
 import dk.frankbille.kortopia.contract.provider.PretendProvider
@@ -10,6 +11,7 @@ import dk.frankbille.kortopia.contract.world.Drawings
 import dk.frankbille.kortopia.contract.world.ManyCards
 import dk.frankbille.kortopia.contract.world.MossHollow
 import dk.frankbille.kortopia.contract.world.PretendPortfolio
+import java.nio.file.Files
 
 /**
  * Fills a server over HTTP, as the program that delivers, phones and browsers do, and remembers what they have in their
@@ -99,7 +101,7 @@ class WorldBefore(
             restOfPortfolio() +
             pictureAddresses().map { RememberedAnswer(anna, it) } +
             ManyCards.cards.indices.step(20).map { RememberedAnswer(anna, "/cards/en/many1-%03d".format(it)) } +
-            RememberedAnswer(anna, "/portfolio/sync", NO_CHANGES, CONDITION_SHARES) +
+            RememberedAnswer(anna, "/portfolio/sync", NO_CHANGES, NEW_IN_A_SYNC) +
             RememberedAnswer(anna, "/prices/lookup", mapOf("ids" to listOf("en/moss1-001"))) +
             listOf("/ingest/sets", "/ingest/cards", "/ingest/images").map { RememberedAnswer(deliverer, it) } +
             listOf("/admin/users", "/admin/sync-keys").map { RememberedAnswer(keeper, it) }
@@ -142,7 +144,7 @@ class WorldBefore(
     private fun restOfPortfolio(): RememberedAnswer {
         val first = anna.post("/portfolio/sync", NO_CHANGES + ("limit" to 2)).expect(200)
         val rest = NO_CHANGES + ("cursor" to first.text("cursor"))
-        return RememberedAnswer(anna, "/portfolio/sync", rest, CONDITION_SHARES)
+        return RememberedAnswer(anna, "/portfolio/sync", rest, NEW_IN_A_SYNC)
     }
 
     private fun pictureAddresses(): List<String> =
@@ -156,9 +158,17 @@ class WorldBefore(
 
         val NO_CHANGES = mapOf<String, Any>("changes" to emptyList<Any>())
 
-        /** What a later version put last in the answer of a sync. */
-        const val CONDITION_SHARES = """"conditionShares":{"mint":100,"near-mint":100,"excellent":90,"good":75,""" +
-            """"light-played":55,"played":40,"poor":30}"""
+        private const val CONDITION_SHARES =
+            """"conditionShares":{"mint":100,"near-mint":100,"excellent":90,"good":75,""" +
+                """"light-played":55,"played":40,"poor":30}"""
+
+        /** As it is kept, but on one line, as the server writes it. */
+        private val gradingCompanies =
+            Files.readAllLines(KeptFile.FOLDER.resolve("grading-companies.txt"))
+                .joinToString("") { it.trim().replaceFirst("\": ", "\":") }
+
+        /** What later versions have put last in the answer of a sync. */
+        val NEW_IN_A_SYNC = "$CONDITION_SHARES,$gradingCompanies"
 
         val GONE_SET = mapOf("id" to "en/gone1", "name" to "Gone Glade")
         val GONE_CARD = mapOf("id" to "en/gone1-001", "set" to "en/gone1", "name" to "Lost Leaf", "number" to "1")

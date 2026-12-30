@@ -13,6 +13,7 @@ import dk.frankbille.kortopia.server.fixture.sets
 import dk.frankbille.kortopia.server.portfolio.Phone
 import dk.frankbille.kortopia.server.portfolio.add
 import dk.frankbille.kortopia.server.portfolio.copyId
+import dk.frankbille.kortopia.server.portfolio.graded
 import dk.frankbille.kortopia.server.portfolio.remove
 import dk.frankbille.kortopia.server.user.User
 import org.assertj.core.api.Assertions.assertThat
@@ -54,18 +55,23 @@ class UserPageControllerTest {
         sync.prices("2030-06-14", *(japanese + english.drop(1)).map { price(it, 1234) }.toTypedArray())
     }
 
-    private fun mine(id: String) =
-        add(
-            card =
-                mapOf(
-                    "id" to id,
-                    "name" to "Pebblit",
-                    "number" to "1",
-                    "setID" to "x",
-                    "setName" to "Moss Hollow",
-                    "versions" to listOf("normal"),
-                ),
-        )
+    private fun mine(
+        id: String,
+        condition: String? = null,
+        grading: Map<String, Any>? = null,
+    ) = add(
+        condition = condition,
+        grading = grading,
+        card =
+            mapOf(
+                "id" to id,
+                "name" to "Pebblit",
+                "number" to "1",
+                "setID" to "x",
+                "setName" to "Moss Hollow",
+                "versions" to listOf("normal"),
+            ),
+    )
 
     @Nested
     inner class TheList {
@@ -148,6 +154,36 @@ class UserPageControllerTest {
                 "moss1",
             )) {
                 assertThat(page.html).doesNotContain(secret)
+            }
+        }
+
+        @Test
+        fun `a graded copy is worth the whole price whatever its condition, and no page shows its number`() {
+            fill(12)
+            val theo = server.signedIn("theo")
+            server.signedIn("ada")
+            val slab = graded("tag", "9", "A0000001")
+            Phone(theo).syncAll(
+                (1..12).map { mine("ja/koke1-$it", "poor", slab) } +
+                    (1..2).map { mine("en/moss1-${it + 1}", "poor", slab) },
+            )
+            val browser = Backoffice.signedIn()
+            val id = theo.id()
+            val page = browser.get("/backoffice/users/$id")
+
+            // 14 times 12.34 is 172.76, and 30% of it would be about 50.
+            assertThat(page.rows).contains(listOf("cardmarket, EUR", "about 170 EUR", "Fewer than 5"))
+            val other = server.signedIn("ada").id()
+            for (path in listOf(
+                "/backoffice/users",
+                "/backoffice/users/$id",
+                "/backoffice/users/$id/delete",
+                "/backoffice/users/$id/move",
+                "/backoffice/users/$id/move?to=$other",
+            )) {
+                val shown = browser.get(path)
+                assertThat(shown.status).describedAs(path).isEqualTo(200)
+                assertThat(shown.html).describedAs(path).doesNotContain("A0000001")
             }
         }
 

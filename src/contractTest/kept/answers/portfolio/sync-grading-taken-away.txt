@@ -1,0 +1,41 @@
+POST /api/v1/portfolio/sync
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Thyra's portfolio>.3.",
+  "more": false,
+  "refused": [],
+  "copies": [
+    {
+      "id": "00000000-0000-1000-8000-000000000001",
+      "card": {
+        "id": "en/moss1-001",
+        "name": "Pebblit",
+        "number": "001",
+        "setID": "moss1",
+        "setName": "Moss Hollow",
+        "versions": [
+          "normal",
+          "reverse"
+        ]
+      },
+      "version": "normal",
+      "condition": "good",
+      "addedAt": 1717200000000
+    }
+  ],
+  "removed": [],
+  "conditionShares": {
+    "mint": 100,
+    "near-mint": 100,
+    "excellent": 90,
+    "good": 75,
+    "light-played": 55,
+    "played": 40,
+    "poor": 30
+  },
+  "gradingCompanies": (as in grading-companies.txt)
+}

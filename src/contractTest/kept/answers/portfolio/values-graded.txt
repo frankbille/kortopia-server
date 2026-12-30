@@ -1,0 +1,63 @@
+GET /api/v1/portfolio/values
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Vibe's values>.2.",
+  "more": false,
+  "days": [
+    {
+      "day": "2024-06-10",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 163,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 0
+    },
+    {
+      "day": "2024-06-11",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 300,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 0,
+      "fromPrices": 25,
+      "fromCards": 112
+    },
+    {
+      "day": "2024-06-11",
+      "source": "tcgplayer",
+      "currency": "USD",
+      "value": 350,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 0
+    },
+    {
+      "day": "2024-06-12",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 300,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 2,
+      "fromPrices": 0,
+      "fromCards": 0
+    },
+    {
+      "day": "2024-06-13",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 290,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 0,
+      "fromPrices": -10,
+      "fromCards": 0
+    }
+  ]
+}

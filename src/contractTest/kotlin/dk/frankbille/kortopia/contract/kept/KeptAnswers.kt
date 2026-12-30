@@ -95,11 +95,24 @@ class KeptAnswers(
             answer.body.isEmpty() -> "(empty)"
             type.startsWith("image/") -> "(${answer.body.size} bytes)"
             type.startsWith("application/x-ndjson") -> answer.text
-            else -> ReadableJson.of(answer.text)
+            else -> withoutGradingCompanies(ReadableJson.of(answer.text))
         }
     }
 
+    /**
+     * Every answer to a sync has the same long list of companies and grades. It is compared with a file of its own, and
+     * the answer only says so.
+     */
+    private fun withoutGradingCompanies(json: String): String {
+        val list = GRADING_COMPANIES.find(json) ?: return json
+        KeptFile("grading-companies").compare(list.value.trim())
+        return json.replaceRange(list.range, "\n  \"gradingCompanies\": (as in grading-companies.txt)")
+    }
+
     companion object {
+
+        /** From the name to the bracket that ends it, which is as far to the left. */
+        private val GRADING_COMPANIES = Regex("""\n  "gradingCompanies": \[.*?\n  ]""", RegexOption.DOT_MATCHES_ALL)
 
         /**
          * They come from the web server and the connection, and say nothing about the answer. `Vary` only says whether

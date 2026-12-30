@@ -166,7 +166,7 @@ content-type: application/json
     {
       "id": "00000000-0000-1000-9000-000000000200",
       "code": "invalid",
-      "detail": "version or condition is needed"
+      "detail": "version, condition or grading is needed"
     },
     {
       "id": "00000000-0000-1000-9000-000000000201",
@@ -249,5 +249,6 @@ content-type: application/json
     "light-played": 55,
     "played": 40,
     "poor": 30
-  }
+  },
+  "gradingCompanies": (as in grading-companies.txt)
 }
