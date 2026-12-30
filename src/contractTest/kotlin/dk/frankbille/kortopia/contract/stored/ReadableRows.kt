@@ -2,6 +2,7 @@ package dk.frankbille.kortopia.contract.stored
 
 import dk.frankbille.kortopia.contract.kept.Checksum
 import dk.frankbille.kortopia.contract.kept.Disguise
+import dk.frankbille.kortopia.contract.world.Drawings
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -42,6 +43,7 @@ class ReadableRows {
         val value = row[column]
         return when {
             value == null -> "-"
+            value is ByteArray -> "<${value.size} bytes with SHA-256 ${Drawings.sha256(value)}>"
             value is Long && column in TIMES -> time(value)
             column == "password_hash" -> password(value.toString())
             "$table.$column" in RANDOM -> length(value)

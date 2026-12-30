@@ -2,6 +2,7 @@ package dk.frankbille.kortopia.contract.together
 
 import dk.frankbille.kortopia.contract.http.Answer
 import dk.frankbille.kortopia.contract.http.Client
+import dk.frankbille.kortopia.contract.world.Fingerprints
 import tools.jackson.databind.JsonNode
 import java.util.TreeMap
 
@@ -20,6 +21,7 @@ class Phone(
     private val prices = TreeMap<String, String>()
     private val copies = TreeMap<String, String>()
     private val values = TreeMap<String, String>()
+    private val fingerprints = TreeMap<String, String>()
     private val cursors = mutableMapOf<String, String>()
 
     fun syncAll() {
@@ -27,6 +29,7 @@ class Phone(
         syncPrices()
         syncPortfolio()
         syncValues()
+        syncFingerprints()
     }
 
     fun syncCards() {
@@ -74,6 +77,19 @@ class Phone(
         }
     }
 
+    fun syncFingerprints() {
+        everyPage(Fingerprints.CHANGES) { page ->
+            for (card in page.get("cards").values()) {
+                val id = card.get("card").asString()
+                if (card.get("fingerprints").isEmpty) {
+                    fingerprints.remove(id)
+                } else {
+                    fingerprints[id] = card.get("fingerprints").toString()
+                }
+            }
+        }
+    }
+
     /** Everything the phone has, by what it is. */
     fun contents(): Map<String, Map<String, String>> =
         mapOf(
@@ -82,15 +98,17 @@ class Phone(
             "prices" to prices.toMap(),
             "copies" to copies.toMap(),
             "values" to values.toMap(),
+            "fingerprints" to fingerprints.toMap(),
         )
 
     private fun everyPage(
         path: String,
         save: (JsonNode) -> Unit,
     ) {
+        val separator = if ('?' in path) "&" else "?"
         do {
             val cursor = cursors[path]?.let { "&cursor=$it" }.orEmpty()
-            val answer: Answer = client.get("$path?limit=$limit$cursor").expect(200)
+            val answer: Answer = client.get("$path${separator}limit=$limit$cursor").expect(200)
             save(answer.json)
             cursors[path] = answer.text("cursor")
         } while (answer.json.get("more").asBoolean())

@@ -1,0 +1,97 @@
+POST /api/v1/ingest/fingerprints?method=vision2-crop1
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 142,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 14,
+  "refused": [
+    {
+      "line": 1,
+      "code": "invalid",
+      "detail": "The line isn't a JSON object"
+    },
+    {
+      "line": 2,
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 3,
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 4,
+      "id": "en/print-999",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    },
+    {
+      "line": 5,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "A line has either 'fingerprints' or 'removed'"
+    },
+    {
+      "line": 6,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "'fingerprints' is missing. A card without any has 'removed'"
+    },
+    {
+      "line": 7,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "'fingerprints' is missing. A card without any has 'removed'"
+    },
+    {
+      "line": 8,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "'fingerprints' may have at most 10"
+    },
+    {
+      "line": 9,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "There is no field called 'colour'"
+    },
+    {
+      "line": 10,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "'picture' must be the SHA-256 of the picture, as 64 small hexadecimal digits"
+    },
+    {
+      "line": 11,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "'data' must be the fingerprint as base64"
+    },
+    {
+      "line": 12,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "A fingerprint of vision2-crop1 has 3072 bytes, and this has 4"
+    },
+    {
+      "line": 13,
+      "id": "en/print-10",
+      "code": "invalid",
+      "detail": "'data' must be the fingerprint as base64"
+    },
+    {
+      "line": 15,
+      "id": "en/print-11",
+      "code": "duplicate",
+      "detail": "This is in the delivery already"
+    }
+  ]
+}
