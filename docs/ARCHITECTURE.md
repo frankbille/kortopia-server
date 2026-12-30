@@ -21,6 +21,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, the conditions they can have, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
 | `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
 | `portfolio.value` | What each portfolio was worth on each day |
+| `portfolio.move` | Gives a whole portfolio to another user, for an administrator |
 | `housekeeping` | `HousekeepingService`: throws away what is no longer good for anything, and looks for work that was left |
 | `user` | The users, and who they are at the providers |
 | `session` | Who is signed in to the app and to the backoffice, and for how long a provider's group lets somebody in (`MembershipService`) |
@@ -69,12 +70,23 @@ their last change in `rev`. A cursor is a place in that order, and "what changed
   could be visible before change 7, and a phone that asked in between would never get 7. Never write a `rev` in another way than through `FeedService.write` or `PortfolioWriteService.write`.
 - **A reader asks for the last number first, and then for nothing newer than that.** Then it doesn't matter that it needs several queries.
 - The number is only raised if something was written (`Change.revision` was asked for).
-- **A portfolio's writer locks the user's row before it reads anything it decides on**, so no entity may be loaded before `PortfolioWriteService.write`. Who takes several locks takes them in this order: `feed`, the user, `portfolio_value_work`.
+- **A portfolio's writer locks the user's row before it reads anything it decides on**, so no entity may be loaded before `PortfolioWriteService.write`. Who takes several locks takes them in this order: `server_state`, `feed`, the user, `portfolio_value_work`.
+  Who takes several users, or several rows of `portfolio_value_work`, takes them in the order of the users' ids (`writeBoth`, `lockAllInOrder`).
 - A sync is taken in by `PortfolioChangeIntakeService`: first in memory (`CopiesInRequest`), then each row is written once. A bad change is refused by itself.
 - A row has only its last change. A phone that was away for a year gets each card once, not every change.
 - **The epoch** is a random text in `server_state` and in every cursor. A new one makes all cursors useless, which is needed after a restore: the numbers then begin again from an earlier place, and would be
   given out a second time.
 - Removed cards, sets and copies stay as rows with a mark, so that phones can hear of it.
+
+### Moving a portfolio
+
+`PortfolioMoveService` does it all in one transaction, with both users locked, so a sync comes before or after it. The database copies the rows, and nothing is loaded. Why it is like this, and what happens to a device that was offline, is in
+[DECISIONS.md](DECISIONS.md#moving-a-portfolio).
+
+- **`removed_at` = 0 (`MOVED_AWAY`) is a copy that another user has now.** `CopiesInRequest.apply` stops everything a device sends about it, and puts it in `removed` of that answer. Anything new that writes copies has to do the same, and anything that counts them has to leave these out.
+- The same id can be in several portfolios, but **at most one of them has it without `removed_at`**, as far as moves go. Moving back writes over the mark.
+- Both users' copies get their user's next number, so all devices hear of it as of any other change. No cursor expires.
+- Both are marked to have all their days worked out again.
 
 **Prices**: `price_point` has all days. `price_series` has the latest, and only gets a new `rev` when an amount changes, not because it is another day.
 
@@ -108,7 +120,7 @@ and how they are delivered and fetched in [API.md](API.md#fingerprints).
 3. **Only days that became another get a new `rev`**, so the phones hear of nothing else. A day is never removed, as the phones wouldn't hear of it.
 
 - Anything new that changes a copy or a price has to mark it too. Otherwise the days are wrong until something else touches them.
-- `portfolio_copy_past` has what a copy was before each change. When it came and went is in `portfolio_copy`.
+- `portfolio_copy_past` has what a copy was before each change, and goes along when a portfolio is moved. When it came and went is in `portfolio_copy`.
 - **The points of each series are looked up over the primary key, one series at a time** (`SeriesPriceRepository`). With an ordinary list of series, the database can choose to go through all of `price_point`.
 - A delivery marks twice, also after its transaction: a card that was being added at that very moment wasn't in any portfolio the first time.
 - **What a copy is worth is in `CopyWorth.kt`.** The app has the same rule, and the two have to agree: see below for how it is changed.

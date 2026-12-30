@@ -154,6 +154,7 @@ What then happens:
   under **Users** in the backoffice. Do both: somebody who is still in the group, and changes both name and email there, is a new person to the server.
   Their portfolio is never deleted.
 - **Deleting a user doesn't keep anybody out.** While they are in the group, they get a new and empty user the next time they sign in. Turning them off, or taking them out of the group, does.
+- **A portfolio that was built on the wrong user can be moved** to one without cards, with its whole history: **Move the cards** on the user's page. Let the devices of the one who has the cards sync first, as changes that they haven't sent are lost. It can be moved back in the same way.
 - **Nobody can turn off or delete themselves in the backoffice**, and the last administrator with a password is always kept. If the provider is away and you have no password, `KORTOPIA_ADMIN_` doesn't help: it is only used while there are no users.
 - **An account that was made again at the provider** is another person to the server, and gets `no_user`. Write the email on the user (`PATCH /api/v1/admin/users/<id>` with `{"email": "..."}`), and
   call `DELETE /api/v1/admin/users/<id>/identities`. The next time they sign in, they have their portfolio again. An administrator signs in with the password and adds the provider instead.
@@ -193,6 +194,8 @@ It is under **Maintenance** in the backoffice, or:
 ```sh
 curl -X POST localhost:8080/api/v1/admin/expire-cursors -H 'Authorization: Bearer kps_...'
 ```
+
+**Was a portfolio moved to another user after the backup was made?** Move it again first, and at once: when the phones of the one who got the cards sync, they send them all again, and then both users have them.
 
 The phones then also send what they have and the backup didn't, so what was added since the backup comes back. Pictures and fingerprints that are missing are delivered again by the next sync.
 

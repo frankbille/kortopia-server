@@ -242,6 +242,38 @@ asks for it back.
 Turned down: **one row with a quantity, and a list of plus and minus**. That also works, and is closer to the app today. But a condition would split the
 rows, and "remove one" doesn't say which.
 
+## Moving a portfolio
+
+An administrator can move a whole portfolio to a user who has no cards, in the backoffice. How it is done is in [ARCHITECTURE.md](ARCHITECTURE.md#moving-a-portfolio).
+
+**The copies keep their ids, and the first user keeps a row for each that says it was moved.** What a device sends about such a copy does nothing, and the answer says that the copy is gone.
+
+| A device that was offline | What happens when it syncs |
+|---|---|
+| The first user's, with a card that was changed or removed there | The change is lost, and the card goes away on the device. The other user has it as it was when it was moved |
+| The first user's, where a trade was undone | The cards that went out don't come back. Neither user gets them twice |
+| The first user's, with a new card that was never sent | The card is the first user's |
+| The first user's, whose cursor has expired, and which sends all it has | The same: only what the server never had is added |
+| The other user's, with cards that haven't been sent | They are added beside those that were moved |
+| Either's, when the portfolio was moved back meanwhile | It is as if nothing had happened, and what was waiting counts |
+
+- **Why the same ids.** A device only knows a copy by its id. With the id kept, the server can tell a moved card from a new one, however long the device was away, and a portfolio that is moved back is the one it was, also to a device that never heard of it.
+  With new ids, each move would leave a whole portfolio of old ones behind, and what waited on a device would be lost after moving back too.
+- **Why a mark, and not just a removed copy.** A removed copy can be restored, which is how a trade is undone. A row that isn't there can be added. Only a row that says "moved" stops both.
+- **The mark is the time 0 in `removed_at`.** No phone can send that time, so no row had it before. It needs no migration, an older version reads it as a copy that is removed, and such a copy counts in no day by itself. Turned down: **a column of its own**, which says it more clearly
+  and is one more thing that has to agree with `removed_at`.
+- **A change from the first user isn't passed on to the other.** A device would then write in a portfolio that isn't its user's, and that is never possible. So the page asks to let the devices sync first.
+- **All of the history goes along**: what the cards were before, those that were removed, and with them the value of each day, which is worked out again for both. The graph is about the cards, and the first user would otherwise see what somebody else's cards were worth.
+  The first user's days stay as rows with nothing in them, as a phone can't hear that a day is gone.
+- **What the other user had before and removed counts in no day any more**, so that the value over time looks as it did for the first user. The cards can still be restored, and then count from when they were added. When they were removed is forgotten.
+- **What stays with the first user**: the ids of the changes their devices have sent, and what a condition was before there was a list of them (`portfolio_condition_replaced`), which the program doesn't read.
+- **Moved copies don't count towards the 200,000 that a portfolio can have**, or somebody whose large portfolio was moved couldn't add a card again.
+- **One writes the name of the user who is to have the cards**, not of the one who has them: that is what was chosen, and somebody else would see them if it was wrong.
+- **An administrator can move a portfolio to their own user.** They could already get in as anybody with a new password. It is in the list of what administrators did, with both names.
+- **After a backup from before a move is put back**, the first user has the cards again on the server, and the other has them on the phone. See the README.
+
+Turned down: **passing the user on with an `UPDATE` of the rows** (the first user's phones would hear of nothing, and send the cards again after `cursor_expired`), and **expiring the cursors of both** (then their devices send all they have, which is what has to be stopped).
+
 ## The condition of a copy
 
 - **The server has the list, and every app follows it.** It was any text of up to 40 characters at first. Then a mistake in an app could save `near mint`, `NM` and `near-mint` for the same thing, and a price that follows the condition
