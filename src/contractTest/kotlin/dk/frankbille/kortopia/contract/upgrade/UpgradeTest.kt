@@ -464,7 +464,7 @@ class UpgradeTest {
                 """{"cursor":"$valueCursor","more":false,"days":[]}""",
             anna.post("/portfolio/sync", WorldBefore.NO_CHANGES + ("cursor" to world.portfolioCursor)) to
                 """{"cursor":"${world.portfolioCursor}","more":false,"refused":[],"copies":[],"removed":[],""" +
-                WorldBefore.CONDITION_SHARES + "}",
+                WorldBefore.NEW_IN_A_SYNC + "}",
         )
         for ((answer, expected) in answers) {
             assertThat(answer.text).describedAs(answer.request).isEqualTo(expected)
