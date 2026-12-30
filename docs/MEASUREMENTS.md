@@ -208,7 +208,7 @@ What it means:
 | The list of what the server has | 135 ms | 0.2 MB |  |
 | A phone's first download: all | 2.2 s | 121.5 MB | 430 MB |
 | A phone's first download: English, 22,000 cards | 1.3 s | 66.8 MB |  |
-| Daily sync: when nothing changed | 4 ms | 0.1 KB |  |
+| Daily sync: when nothing changed | 4 ms | less than 1 KB |  |
 | Five phones' first download at the same time | 5.1 s | 608 MB | 440 MB |
 | New ones for all cards | 7.9 s | 121.6 MB |  |
 | Five phones, new ones for all cards and five deliveries of prices at the same time | 12.5 s |  | 474 MB |
