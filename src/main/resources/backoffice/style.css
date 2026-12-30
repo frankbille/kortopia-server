@@ -116,7 +116,7 @@ main.small .button { display: block; padding: .65rem .9rem; background: var(--ac
 dl, dd { margin: 0; }
 dt, .more { color: var(--quiet); }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
-@media (min-width: 48rem) { .tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 48rem) { .tiles.five { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .tiles > div, .list, .table { background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
 .tiles > div { padding: .75rem 1rem; }
 .tiles dd { font-size: 1.4rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -167,6 +167,8 @@ td .more, td .gone { display: block; font-size: .9rem; }
 td strong { font-weight: 600; }
 td.all strong { color: var(--good); }
 .gone { color: var(--bad); }
+.groups th, .groups td { padding: .6rem; }
+.groups th { white-space: normal; vertical-align: bottom; }
 .groups th a { color: inherit; }
 .groups th[aria-sort="ascending"] a::after { content: " ↑"; }
 .groups th[aria-sort="descending"] a::after { content: " ↓"; }
@@ -279,8 +281,11 @@ td form { margin: 0; }
   /* Too many columns: the name and the day are a line above the numbers. */
   .groups tr, .missing tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: .25rem 0; }
   .groups th, .groups td, .missing th, .missing td { padding: .25rem .5rem; }
-  .groups :is(th, td):first-child { grid-column: 1 / 3; }
-  .groups :is(th, td):nth-child(2) { grid-column: 3 / 5; }
+  .groups tr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .groups :is(th, td) { grid-column: span 2; }
+  .groups :is(th, td):first-child { grid-column: 1 / 5; }
+  .groups :is(th, td):nth-child(2) { grid-column: 5 / 7; }
+  .groups :is(th, td):nth-child(3), .groups :is(th, td):nth-child(4) { grid-column: span 3; }
   .groups :is(th, td):nth-child(3) { text-align: left; }
   .missing :is(th, td):first-child { grid-column: 1 / -1; }
 

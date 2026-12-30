@@ -12,6 +12,8 @@ data class CardCounts(
     /** The printed sizes of the sets that can be compared, and how many of those numbers there is a card for. */
     val printed: Long = 0,
     val found: Long = 0,
+    /** Those with a fingerprint of the newest method. */
+    val fingerprints: Long = 0,
 ) {
 
     val withoutPicture
@@ -29,6 +31,7 @@ data class CardCounts(
             lost = lost + other.lost,
             printed = printed + other.printed,
             found = found + other.found,
+            fingerprints = fingerprints + other.fingerprints,
         )
 }
 

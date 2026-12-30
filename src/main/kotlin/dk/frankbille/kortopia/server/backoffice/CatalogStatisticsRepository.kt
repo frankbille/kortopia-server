@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice
 
+import dk.frankbille.kortopia.server.fingerprint.FingerprintMethod
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Repository
 import tools.jackson.databind.ObjectMapper
@@ -53,6 +54,8 @@ class CatalogStatisticsRepository(
      * until there is an amount: normally that is the first row. It is written so that PostgreSQL can't choose to read
      * all of the history instead, as it may with EXISTS.
      *
+     * Fingerprints of the newest method are counted: a card has one row of a method, so none is counted twice.
+     *
      * [cards] and [series] are written here, and never made of what was asked for.
      */
     private fun count(
@@ -75,7 +78,8 @@ class CatalogStatisticsRepository(
                 COUNT(priced.is_priced) - COALESCE(SUM(priced.is_priced), 0) AS lost,
                 COUNT(DISTINCT CASE WHEN card_index.number >= 1 AND card_index.number <= printed_size.size
                     THEN card_index.number END) AS found,
-                COUNT(card_index.number) AS plain_numbers
+                COUNT(card_index.number) AS plain_numbers,
+                COUNT(fingerprint.card_id) AS fingerprints
             FROM card
             JOIN printed_size ON printed_size.set_id = card.set_id
             LEFT JOIN card_index ON card_index.card_id = card.id
@@ -95,10 +99,12 @@ class CatalogStatisticsRepository(
                 WHERE $series
                 GROUP BY series.card_id
             ) priced ON priced.card_id = card.id
+            LEFT JOIN card_fingerprint fingerprint ON fingerprint.method = :method AND fingerprint.card_id = card.id
+                AND fingerprint.amount > 0
             WHERE card.removed = FALSE AND $cards
             GROUP BY card.set_id
             """,
-            parameters + ("printedSizes" to sizes),
+            parameters + ("printedSizes" to sizes) + ("method" to FingerprintMethod.NEWEST.id),
         ) { row, _ ->
             SetCardCounts(
                 setId = row.getString("set_id"),
@@ -108,6 +114,7 @@ class CatalogStatisticsRepository(
                 lost = row.getLong("lost"),
                 plainNumbers = row.getLong("plain_numbers"),
                 found = row.getLong("found"),
+                fingerprints = row.getLong("fingerprints"),
             )
         }
     }

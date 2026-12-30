@@ -2,6 +2,7 @@ package dk.frankbille.kortopia.server.backoffice.overview
 
 import dk.frankbille.kortopia.server.backoffice.PriceTotalsService
 import dk.frankbille.kortopia.server.delivery.LastDeliveryRepository
+import dk.frankbille.kortopia.server.fingerprint.FingerprintMethod
 import dk.frankbille.kortopia.server.portfolio.value.dayOf
 import dk.frankbille.kortopia.server.price.PriceSourceRepository
 import dk.frankbille.kortopia.server.settings.KortopiaProperties
@@ -46,6 +47,7 @@ class OverviewPageService(
         val sets = serverCountRepository.countSets()
         val cards = serverCountRepository.countCards()
         val pictures = serverCountRepository.countCardsWithPicture()
+        val fingerprints = serverCountRepository.countCardsWithFingerprint(FingerprintMethod.NEWEST.id)
         val pictureBytes = serverCountRepository.sumPictureBytes()
         val prices = serverCountRepository.countPrices()
         val disk = findDiskSpace()
@@ -59,6 +61,7 @@ class OverviewPageService(
                         ArrivalKind("sets", "Sets", sets),
                         ArrivalKind("cards", "Cards", cards),
                         ArrivalKind("images", "Pictures", pictures),
+                        ArrivalKind("fingerprints", "Fingerprints", fingerprints),
                         ArrivalKind("prices", "Prices", sources.size.toLong()),
                     ),
                 ),
@@ -66,6 +69,7 @@ class OverviewPageService(
             sets = sets,
             cards = cards,
             pictures = pictures,
+            fingerprints = fingerprints,
             pictureBytes = pictureBytes,
             prices = prices,
             history = countHistory(),

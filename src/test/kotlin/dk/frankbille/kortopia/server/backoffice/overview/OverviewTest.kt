@@ -4,7 +4,10 @@ import dk.frankbille.kortopia.server.backoffice.Backoffice
 import dk.frankbille.kortopia.server.backoffice.Format
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
+import dk.frankbille.kortopia.server.fixture.fingerprint
+import dk.frankbille.kortopia.server.fixture.fingerprints
 import dk.frankbille.kortopia.server.fixture.images
+import dk.frankbille.kortopia.server.fixture.noFingerprint
 import dk.frankbille.kortopia.server.fixture.picture
 import dk.frankbille.kortopia.server.fixture.price
 import dk.frankbille.kortopia.server.fixture.prices
@@ -48,7 +51,7 @@ class OverviewTest {
             assertThat(page.text)
                 .contains("Sets 0 Cards 0 Cards with a picture 0 Prices now 0 Prices over all days 0 Users 1")
             assertThat(page.text)
-                .contains("Sets Never Cards Never Pictures Never Prices Never")
+                .contains("Sets Never Cards Never Pictures Never Fingerprints Never Prices Never")
                 .contains("Newest prices Not yet.")
             assertThat(page.text).contains("Space for pictures 0 bytes").doesNotContain("turned off")
             assertThat(page.html).contains("aria-current=\"page\"")
@@ -93,6 +96,20 @@ class OverviewTest {
             )
             // Nothing about who is here.
             assertThat(page.html).doesNotContain("bo@example.org", "example.org", sync.key!!)
+        }
+
+        @Test
+        fun `cards with a fingerprint are counted, and it says when they last came`() {
+            catalog()
+            sync.cards(card("en/moss1-003"))
+            sync.fingerprints(fingerprint("en/moss1-001"), fingerprint("en/moss1-002"), fingerprint("en/moss1-003"))
+            sync.fingerprints(noFingerprint("en/moss1-002"))
+            sync.cards(removed("en/moss1-003"))
+
+            val page = overview()
+
+            assertThat(page.text).contains("Cards with a picture 0 1 with a fingerprint Prices now 0")
+            assertThat(page.text).contains("Fingerprints 15 June 2030, 14:00 just now Prices Never")
         }
 
         @Test

@@ -61,6 +61,7 @@ class CatalogStatisticsService(
                 lost = counted.lost,
                 printed = if (isComparable) set.official ?: 0 else 0,
                 found = if (isComparable) counted.found else 0,
+                fingerprints = counted.fingerprints,
             )
         return SetCounts(set, counts)
     }

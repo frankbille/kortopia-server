@@ -32,7 +32,7 @@
         </tbody>
       </table>
     </div>
-    <p class="note" th:if="${page.delivery.pictures and page.delivery.requests > 1}">The number is the file's place in its own request.</p>
+    <p class="note" th:if="${page.delivery.requests > 1}" th:text="'The number is the ' + (${page.delivery.pictures} ? 'file' : 'line') + '\'s place in its own request.'">The number is the line's place in its own request.</p>
   </th:block>
 </main>
 </body>

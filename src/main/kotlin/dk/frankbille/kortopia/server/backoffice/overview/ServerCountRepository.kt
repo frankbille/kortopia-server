@@ -21,6 +21,15 @@ interface ServerCountRepository : Repository<Card, String> {
     )
     fun countCardsWithPicture(): Long
 
+    @Query(
+        """
+        SELECT COUNT(*) FROM CardFingerprint fingerprint, Card card
+        WHERE card.id = fingerprint.cardId AND card.isRemoved = FALSE
+            AND fingerprint.method = :method AND fingerprint.amount > 0
+        """,
+    )
+    fun countCardsWithFingerprint(method: String): Long
+
     /** Of the files: two sizes for a card, and cards with the same picture share it. */
     @Query(
         """
