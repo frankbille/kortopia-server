@@ -528,7 +528,10 @@ In the backoffice, cards and pictures are only for its administrators, also when
 - **Built on GitHub's own arm64 and amd64 machines**, which are free for public repositories.
 - **GitHub tells Coolify to update**, after the image is published. The token is stored in GitHub and can only deploy this one service. Coolify 4.8's trusted publishers need no stored token, but are still being tested.
 - **The deploy job is a short script with curl**, not somebody else's action: it holds the token. It fails if a secret is missing, as a green job that did nothing would look like a delivery. In a fork it is skipped.
-- **Dependabot** suggests updates. It is part of GitHub.
+- **Renovate** updates the dependencies, as `renovate.json` says. Small updates come once a month and merge by themselves when the checks are green. Major ones wait in the issue
+  Dependency Dashboard until the owner ticks them.
+- **Security fixes come at once, but not for everything.** Renovate asks OSV, which can only answer for Gradle and for what has a version of its own in `gradle/libs.versions.toml`, except Spring Boot.
+  Fixes for Spring Boot and all it brings, and for the actions, come with the monthly update. The images of Java are the newest there are at each build.
 
 Links: [compose in Coolify](https://coolify.io/docs/knowledge-base/docker/compose), [the missing backups](https://github.com/coollabsio/coolify/issues/7528), [deploy webhooks](https://coolify.io/docs/core/automation/deploy-webhooks),
 [GitHub's machines](https://docs.github.com/en/actions/reference/runners/github-hosted-runners), [images for several platforms](https://docs.docker.com/build/ci/github-actions/multi-platform/).
