@@ -60,6 +60,19 @@ interface IdentityRepository : JpaRepository<Identity, String> {
         confirmedAt: Long?,
     )
 
+    @Modifying
+    @Query(
+        """
+        UPDATE Identity identity SET identity.picture = :picture
+        WHERE identity.issuer = :issuer AND identity.subject = :subject
+        """,
+    )
+    fun updatePicture(
+        issuer: String,
+        subject: String,
+        picture: String?,
+    )
+
     /** Unless they have signed in there since. */
     @Modifying
     @Query(

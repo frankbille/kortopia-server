@@ -38,6 +38,13 @@ class GroupAnswersTest {
         }
 
         @Test
+        fun `somebody with a picture is told where it is`() {
+            val answer = friends.trySigningIn(friends.friend("ida").copy(picture = "https://id.example.org/ida.png"))
+
+            kept.compare("provider/finish-with-picture", answer)
+        }
+
+        @Test
         fun `somebody outside the group is refused`() {
             val answer = friends.trySigningIn(friends.stranger("vagn"))
 
@@ -97,6 +104,21 @@ class GroupAnswersTest {
             newer.get("/me").expect(200)
             assertThat(provider.askedAgain.count { it == person.subject }).isEqualTo(4)
             assertThat(provider.badRefreshTokens).isEmpty()
+        }
+
+        @Test
+        fun `a picture comes, and goes away again, for somebody who stays signed in`() {
+            val person = friends.friend("jorun")
+            val phone = friends.signIn(person)
+
+            provider.change(person.copy(picture = "https://id.example.org/jorun.png"))
+            friends.askAndWaitForNewToken(phone)
+            server.waitUntil("the picture has come") { phone.get("/me").json.has("picture") }
+            kept.compare("provider/me-with-picture", phone.get("/me"))
+
+            provider.change(person)
+            friends.askAndWaitForNewToken(phone)
+            server.waitUntil("the picture is gone") { !phone.get("/me").json.has("picture") }
         }
 
         @Test

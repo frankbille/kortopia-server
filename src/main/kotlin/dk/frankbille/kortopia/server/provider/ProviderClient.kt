@@ -193,12 +193,14 @@ class ProviderClient(
             (body["refresh_token"] as? String)
                 ?.takeIf { it.isNotBlank() && it != token.value }
                 ?.let(::Secret)
-        val groups = readGroups(providerId, subject, body)
+        val statement = readStatement(providerId, subject, body)
+        val groups = statement?.groups
         return RefreshAnswer.Answered(
             isInUsersGroup = groups?.contains(provider.usersGroup),
             isInAdministratorsGroup =
                 if (provider.adminsGroup.isBlank()) null else groups?.contains(provider.adminsGroup),
             nextToken = nextToken,
+            picture = statement?.person?.picture,
         )
     }
 
@@ -220,11 +222,11 @@ class ProviderClient(
     }
 
     /** The same checks as when they signed in. It has no nonce, as nobody was sent to the provider. */
-    private fun readGroups(
+    private fun readStatement(
         providerId: String,
         subject: String,
         body: Map<String, Any?>,
-    ): Set<String>? =
+    ): ProviderStatement? =
         try {
             val accessToken = BearerAccessToken(body["access_token"] as String)
             val statement =
@@ -235,7 +237,7 @@ class ProviderClient(
             if (statement.groups == null) {
                 log.warn("{} said nothing about groups when it was asked again", providerId)
             }
-            statement.groups
+            statement
         } catch (exception: Exception) {
             log.warn(
                 "The answer from {} about somebody who is signed in isn't right: {}",

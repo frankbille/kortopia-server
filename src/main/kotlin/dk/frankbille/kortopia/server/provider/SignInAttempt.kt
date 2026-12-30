@@ -46,5 +46,8 @@ class SignInAttempt(
     /** Can only be read with the code of [codeHash]. */
     val refreshToken: String? = null
 
+    /** Where their picture is. */
+    val picture: String? = null
+
     override fun getId(): String = stateHash
 }

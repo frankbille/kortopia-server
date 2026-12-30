@@ -968,6 +968,14 @@ components:
         identities:
           type: array
           items: { $ref: "#/components/schemas/Identity" }
+        picture:
+          type: string
+          format: uri
+          maxLength: 2000
+          description: |
+            The https address of the user's own profile picture, as the provider they sign in with gives it. Left out when there is none.
+            It is at the provider and not on this server, so never send the session's key there. The picture can become another while the
+            address stays the same: `docs/API.md` says how the app finds out.
     Identity:
       type: object
       description: A provider the user can sign in with

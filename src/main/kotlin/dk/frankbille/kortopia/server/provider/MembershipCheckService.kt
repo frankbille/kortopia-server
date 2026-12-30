@@ -157,6 +157,7 @@ class MembershipCheckService(
         if (!isSaved || answer.isInUsersGroup == false) {
             providerClient.revoke(token.provider, answer.nextToken ?: token.token)
         }
+        answer.picture?.let { identityService.changePicture(token.issuer, token.subject, it.address) }
     }
 
     /**
