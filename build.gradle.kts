@@ -123,7 +123,7 @@ tasks.register<Test>(contractTest.name) {
 }
 
 tasks.register<Test>("writeKeptAnswers") {
-    description = "Writes what the contract tests compare with again. That is a change to the contract: see CLAUDE.md."
+    description = "Writes what the contract tests compare with again. That is a change to the contract: see AGENTS.md."
     contractTests()
     systemProperty("contract.write", "true")
     outputs.upToDateWhen { false }
