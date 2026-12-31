@@ -17,6 +17,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `delivery` | What all deliveries share: `DeliveryLineReader` reads the lines, `DeliveryService` checks and saves them, `DeliveryRecordService` remembers the delivery |
 | `card.delivery`, `price.delivery`, `image.delivery`, `fingerprint.delivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
 | `card.index` | What is inside a card's JSON and has to be searched or counted |
+| `card.correction` | Correcting a single card for an administrator, kept beside what was delivered |
 | `price.statistics` | The totals of prices for each day |
 | `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, the conditions they can have, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
 | `portfolio.grading` | The companies that grade cards, with their grades, and the check of a grading that is sent. `GradingCompany` is the list |
@@ -94,8 +95,21 @@ their last change in `rev`. A cursor is a place in that order, and "what changed
 
 **Prices**: `price_point` has all days. `price_series` has the latest, and only gets a new `rev` when an amount changes, not because it is another day.
 
-**Cards are stored as the JSON the app gets** (`body`), and answers are that text put together. It makes answers fast, comparing simple, and a new field needs no migration. What the server
+**Cards are stored as the JSON that was delivered** (`body`), and answers are that text put together, with the corrections of an administrator applied where there are any (see below). It makes answers fast, comparing simple, and a new field needs no migration. What the server
 itself needs to search by has a column. The order of fields in the text must stay the same: if it changes, every card counts as changed at the next delivery.
+
+## Corrections of single cards
+
+An administrator can correct a single card on its page in the backoffice: the name, the number and the printed number, the rarity, the illustrator, the category, and the versions, only by adding one. Why it is like this is in [DECISIONS.md](DECISIONS.md#corrections-of-single-cards).
+
+- **`card.body` stays what was delivered.** A correction is kept beside it, field by field, in `card_correction`: one row per corrected card, with the corrected fields as JSON, who made each and when, and what the source said for it then. A delivery compares and writes what was delivered, and `GET /ingest/cards` gives it, so the import sees no difference and does not deliver the same cards again.
+- **What the app, the search, the pages and the judging of scans get is the delivered body with the corrections applied**, computed when the card is read. `CardCorrectionService` does it, with one question for all the cards of a page or a chunk of a delivery, so deliveries stay quick.
+- **What the source said is kept with each correction.** When the source now says something else, and not the same as the correction, the card's page says so with both values, and the list of corrected cards shows it and can find those cards. The starting point of a correction is what the page showed the source said when it was made or last saved, so a change that came in while the page was open still gives a notice. Saving the page as it is shown makes the notice go away: that is how an administrator says "keep my correction" without changing a value. For an added version, only a change in which versions the source has gives a notice, not their order.
+- **Every change goes through `FeedService.write`**, a correction like a delivery: the lock is taken before the card is read, so a correction and a delivery at the same moment cannot undo each other. A number is given out only when the card the phones get changes: taking back a correction that the source agrees with, or saving again without changing a value, writes the row but gives out no number, and no phone hears of anything.
+- **`card_index` follows the corrected name and number.** It is written from the body with the corrections applied, at a correction and at a delivery, and the check at each start applies them too.
+- **The form carries the values as the page showed them.** A field that was not touched follows the deliveries, so a delivery that came in while the page was open is not undone by a stale value, and saving without changing anything writes nothing and raises no number. What the page showed the source said goes back with the form too, for each field and for the versions, and becomes the starting point of the corrections that are kept or made. A form that another administrator has overtaken is refused, and the page shows what they did.
+- **A removed card is not correctable.** Its page shows the corrections it has and why there is no form, and a posted form is refused. The corrections stay, and hold if the card is delivered again.
+- **One can go back to an image from before this, with one limit.** It ignores `card_correction` and works on as before: the app and the search show what was delivered while it runs, and the corrections are there again when one goes forward. The migration only adds the table. The limit: a phone that first gets a card while the old image runs keeps what was delivered, because going forward doesn't raise the card's number, so it never hears of the correction. "Fetch everything again" on the maintenance page is the way out: it expires every cursor, each app begins again without one, and gets the corrected cards.
 
 ## Fingerprints for the scanner
 
@@ -219,7 +233,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
 - **Only the counting over all cards is SQL** (`CatalogStatisticsRepository`), and the lists are JPQL. The search is built with JPA's criteria (`CardSearchRepository`), as the number of words differs.
   `HAS_HAD_PRICE` is `IN` and not `EXISTS` on purpose: with `EXISTS` the list of cards without a price took several times as long.
-- **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, and compares all of it with the cards each time the server starts.
+- **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, from the body with any corrections applied, and compares all of it with the cards each time the server starts.
   To change what is in it, change `CardIndexService.indexCard`: the next start does the rest, without a migration. Nothing the app gets comes from it.
 - Addresses are made in `PageAddresses` (`to` on the pages), because an id can have nearly any character in it. Links to choose, sort and turn the page are ordinary links, so that every page can be bookmarked.
 - **The days of the pages about prices are read by `PriceTotalsService`**, and which of them stand out is judged by `PriceDayRule`.

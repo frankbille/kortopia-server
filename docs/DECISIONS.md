@@ -20,6 +20,7 @@ in the same pull request.
 | Exchange rates | The server fetches the European Central Bank's, once a day | Free and without a key, and a server has them without another program |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
 | Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
+| Corrections of cards | Kept beside what was delivered, field by field, and applied when the card is given out | A delivery must not undo them, and the import must see no difference |
 
 ## Platform: Kotlin with Spring Boot
 
@@ -615,6 +616,21 @@ needs is on the card already. With the pictures there are for Japanese and Chine
 - **CSV with commas, in UTF-8 with a byte order mark.** Without the mark, Excel shows Japanese and Chinese as nonsense. An Excel that is set to a language with decimal commas may want the file imported (**Data > From Text/CSV**) rather than opened. Semicolons would
   have the same problem the other way around. Text that begins with `=`, `+`, `-` or `@` gets a `'` in front, as [OWASP suggests](https://owasp.org/www-community/attacks/CSV_Injection).
 - **Sets come up in the search too**, by name, code and id.
+
+### Corrections of single cards
+
+An administrator can correct a single card in the backoffice, on its page: the name, the number and the printed number, the rarity, the illustrator, the category, and the versions, only by adding one. How it is built is in [ARCHITECTURE.md](ARCHITECTURE.md#corrections-of-single-cards).
+
+- **Kept beside what was delivered, never in place of it.** `card.body` stays what the source delivered, so a delivery compares delivered with delivered and `GET /ingest/cards` gives what was delivered: the import sees no difference and does not deliver the same cards again and again. The correction is applied when the card is given out, field by field, and a field that wasn't corrected follows the deliveries.
+- **Computed on read, not stored twice.** The alternative, writing the corrected body into `card.body` and keeping the delivered values beside it, would make the read paths simple but the delivery path and the way back fragile: an older image would compare deliveries against corrected values and overwrite them. With the delivered body kept, an older image works on as before and ignores the corrections, which are there again when one goes forward. Turned down: **a column with the effective body**, written at every delivery and correction (two texts to keep in step, for no gain).
+- **Versions only by adding.** A version that was delivered can't be taken away, as copies in portfolios and prices may use it. The correction holds the added versions, and what the app gets is the delivered ones plus them. Taking an added version back changes no copy: one that has it keeps it.
+- **The same rules as a delivery.** The checks and limits of `CardLineReader` are used as they are. A field may be made empty only where a card may be without it: all but the name and the number.
+- **The form carries what the page showed.** A field that was not touched follows the deliveries, so a delivery that came in while the page was open is not undone by a stale value, and saving without changing anything writes nothing and sends nothing to the phones. A form that another administrator has overtaken is refused, and the page shows what they did. Turned down: **merging field by field** (a field the second administrator did not touch could be kept, but then nobody can see that the card changed under them).
+- **What the source said is kept with each correction.** Without it, a source that moves on after the correction is invisible: the page would only show the newest value, and nobody would see that it is new. Now the page says so with both values, and the list of corrected cards shows it and can find those cards. The starting point is what the page showed the source said, carried back by the form, so a change that came in while the page was open still gives a notice. Saving the page as it is shown makes the notice go away: that is how an administrator says "keep my correction" without changing a value. For an added version, only a change in which versions the source has gives a notice, not their order. Turned down: **dropping a correction when the source moves on** (the administrator may still want it, and decides by taking it back).
+- **No number when the card the phones get doesn't change.** Taking back a correction that the source already agrees with, or saving again without changing a value, would send the same card to the phones again, which teaches them nothing. The row is written all the same, but no number is given out, so no phone hears of anything.
+- **A removed card is not correctable.** Correcting it would raise its number and move its removal date, and the phones would hear of the removal again. The page shows its corrections and why there is no form, a posted form is refused, and the corrections hold if the card is delivered again.
+- **Scans are judged by the corrected card.** The phone scans with the card as it shows it, so what a scan is judged against must be the same: `SamePictureService` and `JudgementService` apply the corrections, with one question for all the cards, so there is no query per scan. The fingerprints themselves come from the program that delivers, and are not corrected here.
+- **A correction that the source has caught up with stays until it is taken back.** The page and the list say that it is no longer needed, and the list can show only those; nothing is dropped by itself. The list shows a card when at least one of its corrections is no longer needed, and says which.
 
 ### Pages about prices
 

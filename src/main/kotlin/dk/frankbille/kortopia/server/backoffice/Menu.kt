@@ -7,6 +7,7 @@ val MENU =
     listOf(
         MenuItem(BACKOFFICE, "Overview"),
         MenuItem(PageAddresses.CARDS, "Cards"),
+        MenuItem(PageAddresses.CORRECTIONS, "Corrected cards"),
         MenuItem(PageAddresses.MISSING, "Missing"),
         MenuItem(PageAddresses.PRICES, "Prices"),
         MenuItem(PageAddresses.SCANS, "Scans"),

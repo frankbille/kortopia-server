@@ -207,6 +207,8 @@ table card
     rev: 2
     updated_at: <now>
 
+table card_correction
+
 table card_fingerprint
   a row
     method: vision2-crop1

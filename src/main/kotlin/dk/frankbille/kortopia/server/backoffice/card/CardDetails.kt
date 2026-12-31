@@ -12,6 +12,7 @@ data class CardDetails(
     val facts: List<FactRow>,
     val pictures: List<PictureRow>,
     val extra: String?,
+    val corrections: CardCorrections,
 ) {
 
     val shown: PictureRow?

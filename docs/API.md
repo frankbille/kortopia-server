@@ -47,6 +47,7 @@ The order is sets, cards, and then prices, pictures and fingerprints. One card i
 - **A line has everything about the card.** A field that is left out is empty afterwards. A card that isn't mentioned at all stays as it is.
 - **Removing**: `{"id": "en/moss1-002", "removed": true}`. Get the list of what the server has with `GET /ingest/cards`, and compare. A delivery that
   removes more than 100 is refused, unless the address says how many you mean: `?allowRemovals=250`. It comes back when it is sent again.
+- **`GET /ingest/cards` gives what was delivered**, without the corrections an administrator has made in the backoffice. Those are applied when the app reads the cards, so compare and deliver what the source says.
 - **Prices** are for one source, currency and day. Send a day again to correct it; other days aren't touched. A line without amounts says that there no longer is a price.
 - **Work out first which price belongs to which version.** What was learned about Cardmarket's file and TCGdex's references is in [DECISIONS.md](DECISIONS.md#what-the-real-sources-look-like).
 - **Each delivery is remembered** for a year, also when nothing was saved, and is under **Deliveries** in the backoffice with the first 100 refused lines. So don't put anything secret in an id.
@@ -98,6 +99,7 @@ GET /changes/cards?cursor=abc    -> {"cursor": "def", "more": false, ...}
 ```
 
 Save what came and the cursor **in the same transaction**. Next time, begin with the saved cursor, and usually get an almost empty answer. The app can be stopped anywhere, and goes on from there.
+Cards come with the corrections an administrator has made in the backoffice applied, like any other change to a card.
 `/changes/prices` works the same way. Add `?language=en` to get only some languages.
 
 `410` with `cursor_expired` means: begin again without a cursor. When all has come, remove the cards that didn't.

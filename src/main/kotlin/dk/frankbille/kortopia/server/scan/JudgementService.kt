@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.scan
 
+import dk.frankbille.kortopia.server.card.CardCorrectionService
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
 
@@ -8,6 +9,7 @@ import tools.jackson.databind.ObjectMapper
 class JudgementService(
     private val scannedCardRepository: ScannedCardRepository,
     private val samePictureService: SamePictureService,
+    private val cardCorrectionService: CardCorrectionService,
     private val json: ObjectMapper,
 ) {
 
@@ -86,8 +88,13 @@ class JudgementService(
         if (cardIds.isEmpty()) {
             emptyMap()
         } else {
+            val ids = cardIds.toTypedArray()
+            val corrections = cardCorrectionService.findFor(ids)
             scannedCardRepository
-                .findCards(cardIds.toTypedArray())
-                .associate { it.id to json.readTree(it.body).get("printed")?.asString() }
+                .findCards(ids)
+                .associate { card ->
+                    val body = cardCorrectionService.effectiveBody(card.id, card.body, corrections)
+                    card.id to json.readTree(body).get("printed")?.asString()
+                }
         }
 }

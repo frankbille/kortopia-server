@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Corrected cards', ~{::main})}">
+<body>
+<main>
+  <nav class="path" aria-label="Where this is"><a th:href="${to.CARDS}">Cards</a></nav>
+  <h1>Corrected cards</h1>
+  <p class="ok" role="status" th:if="${page.notice != null}" th:text="${page.notice}">The corrections are saved.</p>
+  <p>Cards that an administrator has corrected, because the source had a mistake. A correction is kept beside what was delivered, and a delivery never undoes it. The list shows when the source has caught up with a correction, and when it says something new since. Open the card to see what the source says, and to take a correction back.</p>
+  <nav th:replace="~{backoffice/parts :: choices('Which of them', ${page.choices})}"></nav>
+  <p th:if="${page.rows.isEmpty()}">None.</p>
+  <div class="table" th:unless="${page.rows.isEmpty()}" tabindex="0">
+    <table>
+      <thead>
+        <tr><th>Card</th><th>Corrected</th><th class="number less">When</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr th:each="row : ${page.rows}">
+          <td class="title"><a th:href="${row.address}" th:text="${row.name}">Pebblit</a> <span class="more" th:text="${row.id}">en/moss1-001</span></td>
+          <td th:text="${row.fieldsText}">Name, Rarity</td>
+          <td class="number day less" th:text="${format.time(row.updatedAt)}">15 June 2030, 14:00</td>
+          <td>
+            <span class="more" th:if="${row.unneededText != null}" th:text="${'No longer needed: ' + row.unneededText}">No longer needed: Name</span>
+            <strong class="gone" th:if="${row.sourceChangedText != null}" th:text="${'The source changed: ' + row.sourceChangedText}">The source changed: Name</strong>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
+</main>
+</body>
+</html>

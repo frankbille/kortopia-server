@@ -10,26 +10,11 @@ class CatalogChange(
     val json: StoredJson?,
 ) {
 
-    /** For `SELECT new` of a set. */
+    /** For `SELECT new` of a set. A card is made in CardService, where the corrections are applied. */
     constructor(revision: Long, id: String, body: String, isRemoved: Boolean) : this(
         revision = revision,
         isCard = false,
         id = id,
         json = if (isRemoved) null else StoredJson(body),
-    )
-
-    /** For `SELECT new` of a card. */
-    constructor(
-        revision: Long,
-        id: String,
-        body: String,
-        isRemoved: Boolean,
-        smallImage: String?,
-        largeImage: String?,
-    ) : this(
-        revision = revision,
-        isCard = true,
-        id = id,
-        json = if (isRemoved) null else StoredJson(cardJson(body, smallImage, largeImage)),
     )
 }

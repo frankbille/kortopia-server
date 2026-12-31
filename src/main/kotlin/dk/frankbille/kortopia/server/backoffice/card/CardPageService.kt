@@ -10,8 +10,13 @@ import dk.frankbille.kortopia.server.backoffice.Reach
 import dk.frankbille.kortopia.server.backoffice.SetCounts
 import dk.frankbille.kortopia.server.backoffice.findOtherNames
 import dk.frankbille.kortopia.server.backoffice.findText
+import dk.frankbille.kortopia.server.card.CORRECTABLE_FIELDS
 import dk.frankbille.kortopia.server.card.Card
+import dk.frankbille.kortopia.server.card.CardCorrection
+import dk.frankbille.kortopia.server.card.CardCorrectionRepository
+import dk.frankbille.kortopia.server.card.CardCorrectionService
 import dk.frankbille.kortopia.server.card.CardRepository
+import dk.frankbille.kortopia.server.card.CorrectedFields
 import dk.frankbille.kortopia.server.card.index.CardIndexService
 import dk.frankbille.kortopia.server.image.CardImage
 import dk.frankbille.kortopia.server.image.CardImageRepository
@@ -20,6 +25,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 
 /** What the pages about cards show. It only reads, without a transaction. */
 @Service
@@ -27,6 +33,8 @@ class CardPageService(
     private val cardPageRepository: CardPageRepository,
     private val cardSearchRepository: CardSearchRepository,
     private val cardRepository: CardRepository,
+    private val cardCorrectionRepository: CardCorrectionRepository,
+    private val cardCorrectionService: CardCorrectionService,
     private val cardImageRepository: CardImageRepository,
     private val catalogStatisticsService: CatalogStatisticsService,
     private val cardRowService: CardRowService,
@@ -94,7 +102,10 @@ class CardPageService(
                 .findRows(listOf(cardId))
                 .firstOrNull() ?: return null
         val card = cardRepository.findByIdOrNull(cardId)!!
-        val body = objectMapper.readTree(card.body)
+        val correction = cardCorrectionRepository.findByIdOrNull(cardId)
+        val fields = correction?.let { CorrectedFields(objectMapper.readTree(it.fields) as ObjectNode) }
+        val delivered = objectMapper.readTree(card.body) as ObjectNode
+        val body = objectMapper.readTree(cardCorrectionService.effectiveBody(card.body, fields))
         val pictures =
             cardImageRepository
                 .findByIdCardIdIn(listOf(cardId))
@@ -112,8 +123,111 @@ class CardPageService(
             facts = describeFacts(row, card, body),
             pictures = pictures,
             extra = extra,
+            corrections = describeCorrections(cardId, delivered, body as ObjectNode, fields, correction),
         )
     }
+
+    /** The corrections of the card, as the section of the page shows them and the form sends them. */
+    private fun describeCorrections(
+        cardId: String,
+        delivered: ObjectNode,
+        effective: ObjectNode,
+        fields: CorrectedFields?,
+        correction: CardCorrection?,
+    ): CardCorrections {
+        val correctable =
+            CORRECTABLE_FIELDS.map { field ->
+                CorrectableField(
+                    key = field,
+                    title = CardCorrections.FIELD_TITLES.getValue(field),
+                    value =
+                        effective
+                            .get(field)
+                            ?.takeIf { !it.isNull }
+                            ?.asString()
+                            .orEmpty(),
+                    delivered = delivered.get(field)?.takeIf { !it.isNull }?.asString(),
+                    longest = CardCorrections.LONGEST_OF.getValue(field),
+                )
+            }
+        val deliveredVersions =
+            delivered
+                .get("versions")
+                ?.values()
+                ?.map { it.asString() }
+                .orEmpty()
+        val rows =
+            buildList {
+                for (field in CORRECTABLE_FIELDS) {
+                    if (fields?.has(field) == true) {
+                        val deliveredNow = delivered.get(field)?.takeIf { !it.isNull }?.asString()
+                        add(
+                            CorrectionRow(
+                                key = field,
+                                version = null,
+                                title = CardCorrections.FIELD_TITLES.getValue(field),
+                                value = fields.value(field),
+                                delivered = deliveredNow,
+                                who = fields.who(field).orEmpty(),
+                                at = fields.at(field) ?: 0L,
+                                redundantNotice =
+                                    if (fields.isRedundant(field, delivered)) {
+                                        "The source says the same now, so this correction is no longer needed."
+                                    } else {
+                                        null
+                                    },
+                                sourceNotice =
+                                    if (fields.isSourceChanged(field, delivered)) {
+                                        "The source said ${quoted(fields.source(field))} when this was corrected, " +
+                                            "and says ${quoted(deliveredNow)} now."
+                                    } else {
+                                        null
+                                    },
+                            ),
+                        )
+                    }
+                }
+                for (added in fields?.addedVersions().orEmpty()) {
+                    add(
+                        CorrectionRow(
+                            key = "versions",
+                            version = added.version,
+                            title = "Version",
+                            value = added.version,
+                            delivered = deliveredVersions.joinToString(", ").ifEmpty { null },
+                            who = added.who,
+                            at = added.at,
+                            redundantNotice =
+                                if (added.version in deliveredVersions) {
+                                    "The source has it now, so this addition is no longer needed."
+                                } else {
+                                    null
+                                },
+                            sourceNotice =
+                                if (fields?.isSourceChanged(added, deliveredVersions) == true) {
+                                    "The source had ${quoted(added.source?.joinToString(", "))} when this was added, " +
+                                        "and has ${quoted(deliveredVersions.joinToString(", "))} now."
+                                } else {
+                                    null
+                                },
+                        ),
+                    )
+                }
+            }
+        return CardCorrections(
+            fields = correctable,
+            corrections = rows,
+            deliveredVersions = deliveredVersions.joinToString(", "),
+            deliveredVersionsJson = objectMapper.writeValueAsString(deliveredVersions),
+            seen = correction?.revision ?: 0L,
+            saveAddress = PageAddresses.cardCorrections(cardId),
+            takeBackAddress = PageAddresses.cardCorrectionTakeBack(cardId),
+            listAddress = PageAddresses.CORRECTIONS,
+        )
+    }
+
+    /** A value as it is said in a sentence: nothing when there is none. */
+    private fun quoted(value: String?): String = if (value.isNullOrEmpty()) "nothing" else "'$value'"
 
     /** A chart for each version and source, of the days within [reach]. */
     fun drawCharts(

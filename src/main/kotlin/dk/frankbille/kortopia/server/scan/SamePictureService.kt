@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.scan
 
+import dk.frankbille.kortopia.server.card.CardCorrectionService
 import dk.frankbille.kortopia.server.fingerprint.FingerprintMethod
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
@@ -29,6 +30,7 @@ private const val PARTS = 2
 @Service
 class SamePictureService(
     private val scannedCardRepository: ScannedCardRepository,
+    private val cardCorrectionService: CardCorrectionService,
     private val json: ObjectMapper,
 ) {
 
@@ -38,7 +40,14 @@ class SamePictureService(
             return emptySet()
         }
         val ids = pairs.flatMap { listOf(it.firstId, it.secondId) }.distinct().toTypedArray()
-        val cards = scannedCardRepository.findCards(ids).associate { it.id to Look(it, json.readTree(it.body)) }
+        val corrections = cardCorrectionService.findFor(ids)
+        val cards =
+            scannedCardRepository
+                .findCards(ids)
+                .associate { card ->
+                    val body = cardCorrectionService.effectiveBody(card.id, card.body, corrections)
+                    card.id to Look(card, json.readTree(body))
+                }
         val prints =
             scannedCardRepository
                 .findPrints(FingerprintMethod.NEWEST.id, ids)

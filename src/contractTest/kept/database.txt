@@ -69,6 +69,15 @@ table card
   index card_pkey: CREATE UNIQUE INDEX card_pkey ON public.card USING btree (id)
   index card_rev: CREATE INDEX card_rev ON public.card USING btree (rev, id)
 
+table card_correction
+    card_id         text not null
+    fields          text not null
+    rev             bigint not null
+    updated_at      bigint not null
+  constraint card_correction_card_id_fkey: FOREIGN KEY (card_id) REFERENCES card(id) ON DELETE CASCADE
+  constraint card_correction_pkey: PRIMARY KEY (card_id)
+  index card_correction_pkey: CREATE UNIQUE INDEX card_correction_pkey ON public.card_correction USING btree (card_id)
+
 table card_fingerprint
     method          text not null
     card_id         text not null
@@ -500,3 +509,4 @@ migrations, with Flyway's checksum of each
   V12__profile_picture.sql 1151222580 done
   V13__grading.sql 1892879954 done
   V14__scans.sql -477175831 done
+  V15__card_corrections.sql -839399892 done

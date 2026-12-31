@@ -1,5 +1,10 @@
 package dk.frankbille.kortopia.server.card.delivery
 
+import dk.frankbille.kortopia.server.card.LONGEST_NAME
+import dk.frankbille.kortopia.server.card.LONGEST_NUMBER
+import dk.frankbille.kortopia.server.card.LONGEST_PRINTED
+import dk.frankbille.kortopia.server.card.LONGEST_RARITY
+import dk.frankbille.kortopia.server.card.MOST_VERSIONS
 import dk.frankbille.kortopia.server.delivery.StrictJson
 import dk.frankbille.kortopia.server.delivery.checkCatalogId
 import dk.frankbille.kortopia.server.delivery.checkOptionalText
@@ -13,14 +18,9 @@ import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
-private const val LONGEST_NAME = 200
-private const val LONGEST_NUMBER = 30
-private const val LONGEST_PRINTED = 40
-private const val LONGEST_RARITY = 100
 private const val LONGEST_SOURCE = 40
 private const val LONGEST_REFERENCE = 100
 private const val HIGHEST_POSITION = 1_000_000
-private const val MOST_VERSIONS = 100
 private const val MOST_REFERENCES = 200
 private const val MOST_BYTES_OF_EXTRA = 16 * 1024
 

@@ -8,6 +8,8 @@
     <a th:if="${page.details.set.series != null}" th:href="${to.series(page.details.set.language, page.details.set.series)}" th:text="${page.details.set.series}">Old Moss</a>
     <a th:href="${page.details.set.address}" th:text="${page.details.set.name}">Moss Hollow</a>
   </nav>
+  <p class="ok" role="status" th:if="${page.notice != null}" th:text="${page.notice}">The corrections are saved.</p>
+  <p class="notice" role="alert" th:if="${page.problem != null}" th:text="${page.problem}">Nothing was saved.</p>
   <h1 th:text="${page.details.card.name}">Pebblit</h1>
   <p class="notice" th:if="${page.details.card.removed}" th:text="'This card was removed on ' + ${format.time(page.details.card.changed)} + '. The app no longer shows it. It comes back if it is delivered again.'">This card was removed.</p>
   <div class="card">
@@ -74,6 +76,56 @@
     <div><dt>Set</dt><dd><a th:href="${page.details.set.address}" th:text="${page.details.set.name}">Moss Hollow</a></dd></div>
     <div><dt th:text="${page.details.card.removed ? 'Removed' : 'Last changed'}">Last changed</dt><dd th:text="${format.time(page.details.card.changed)}">15 June 2030, 14:00</dd></div>
   </dl>
+
+  <h2>Corrections</h2>
+  <p class="note">If the source has a mistake, correct it here. A correction is kept beside what was delivered, field by field, and a delivery never undoes it. The apps get the corrected card the next time they sync.
+    <a th:href="${page.details.corrections.listAddress}">All corrected cards</a></p>
+
+  <th:block th:if="${page.details.corrections.hasAny}">
+    <h3>What is corrected now</h3>
+    <dl class="list corrections">
+      <div th:each="correction : ${page.details.corrections.corrections}">
+        <dt th:text="${correction.title}">Name</dt>
+        <dd>
+          <span class="value" th:text="${correction.value == null ? '(empty)' : correction.value}">Pebblit II</span>
+          <span class="more source" th:text="${'The source says: ' + (correction.delivered == null ? '(nothing)' : correction.delivered)}">The source says: Pebblit</span>
+          <span class="more who" th:text="${correction.who + ', ' + format.time(correction.at)}">mira, 15 June 2030, 14:00</span>
+          <p class="marker note" th:if="${correction.redundantNotice != null}" th:text="${correction.redundantNotice}">The source says the same now, so this correction is no longer needed.</p>
+          <p class="marker gone" th:if="${correction.sourceNotice != null}" th:text="${correction.sourceNotice}">The source said 'Pebblit' when this was corrected, and says 'Pebblit III' now.</p>
+          <form method="post" th:if="${!page.details.card.removed}" th:action="@{${page.details.corrections.takeBackAddress}}">
+            <input type="hidden" name="seen" th:value="${page.details.corrections.seen}">
+            <input type="hidden" name="field" th:value="${correction.key}">
+            <th:block th:if="${correction.version != null}"><input type="hidden" name="version" th:value="${correction.version}"></th:block>
+            <button type="submit">Take back</button>
+          </form>
+        </dd>
+      </div>
+    </dl>
+  </th:block>
+
+  <p class="note" th:if="${page.details.card.removed}">This card was removed, so its corrections can't be changed here. They are kept, and hold if the card is delivered again.</p>
+
+  <th:block th:unless="${page.details.card.removed}">
+    <p class="note" th:if="${page.details.corrections.hasSourceNotice}">Saving the corrections keeps them and removes the notice.</p>
+    <h3 th:text="${page.details.corrections.hasAny ? 'Change the corrections' : 'Correct a field'}">Correct a field</h3>
+    <form class="asked" method="post" th:action="@{${page.details.corrections.saveAddress}}">
+      <input type="hidden" name="seen" th:value="${page.details.corrections.seen}">
+      <div th:each="field : ${page.details.corrections.fields}">
+        <label th:for="${field.key}" th:text="${field.title}">Name</label>
+        <input type="text" th:id="${field.key}" th:name="${field.key}" th:value="${field.value}" th:attr="maxlength=${field.longest}" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input type="hidden" th:name="${'original.' + field.key}" th:value="${field.value}">
+        <input type="hidden" th:name="${'source.' + field.key}" th:value="${field.delivered == null ? '' : field.delivered}">
+        <p class="note" th:text="${'The source says: ' + (field.delivered == null ? '(nothing)' : field.delivered)}">The source says: Pebblit</p>
+      </div>
+      <div>
+        <label for="addVersion">Add a version</label>
+        <input type="text" id="addVersion" name="addVersion" value="" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input type="hidden" name="source.versions" th:value="${page.details.corrections.deliveredVersionsJson}">
+        <p class="note" th:text="${'The source has: ' + (page.details.corrections.deliveredVersions.isEmpty() ? '(no versions)' : page.details.corrections.deliveredVersions)}">The source has: normal, reverse</p>
+      </div>
+      <p class="buttons"><button type="submit">Save corrections</button></p>
+    </form>
+  </th:block>
 
   <th:block th:unless="${page.details.pictures.isEmpty()}">
     <h2>Pictures</h2>

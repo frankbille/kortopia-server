@@ -73,6 +73,9 @@ class AdministrationService(
         )
     }
 
+    /** The name shown for what the administrator did, also beside a correction of a card. */
+    fun publicNameOf(administrator: ActingAdministrator): String = nameOf(administrator)
+
     fun countActions(): Long = administratorActionRepository.count()
 
     /** The newest first. */

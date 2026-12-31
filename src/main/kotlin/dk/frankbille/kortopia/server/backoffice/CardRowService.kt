@@ -1,5 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice
 
+import dk.frankbille.kortopia.server.card.CardCorrectionService
+import dk.frankbille.kortopia.server.card.CorrectedFields
 import org.springframework.stereotype.Service
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
@@ -8,6 +10,7 @@ import tools.jackson.databind.ObjectMapper
 @Service
 class CardRowService(
     private val cardRowRepository: CardRowRepository,
+    private val cardCorrectionService: CardCorrectionService,
     private val objectMapper: ObjectMapper,
 ) {
 
@@ -17,10 +20,11 @@ class CardRowService(
             return emptyList()
         }
         val prices = findPrices(cardIds)
+        val corrections = cardCorrectionService.findFor(cardIds.toTypedArray())
         val rows =
             cardRowRepository
                 .findCards(cardIds)
-                .map { buildRow(it, prices[it.id].orEmpty()) }
+                .map { buildRow(it, prices[it.id].orEmpty(), corrections[it.id]) }
                 .associateBy { it.id }
         return cardIds.mapNotNull(rows::get)
     }
@@ -44,8 +48,9 @@ class CardRowService(
     private fun buildRow(
         card: StoredCardRow,
         prices: List<PriceNow>,
+        corrections: CorrectedFields?,
     ): CardRow {
-        val body = objectMapper.readTree(card.body)
+        val body = objectMapper.readTree(cardCorrectionService.effectiveBody(card.body, corrections))
         // The versions the card has, and any other that has a price.
         val listedVersions =
             body
