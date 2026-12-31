@@ -1,0 +1,11 @@
+POST /api/v1/me/scans/replays
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "scans": 1,
+  "replays": 1,
+  "refused": []
+}

@@ -1,0 +1,11 @@
+POST /api/v1/me/scans
+
+403
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 403,
+  "code": "scans_off",
+  "detail": "This server takes no scans"
+}

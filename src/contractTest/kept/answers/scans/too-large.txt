@@ -1,0 +1,10 @@
+POST /api/v1/me/scans
+
+413
+content-type: application/problem+json
+
+{
+  "status": 413,
+  "code": "too_large",
+  "detail": "At most 256 KB is allowed here"
+}

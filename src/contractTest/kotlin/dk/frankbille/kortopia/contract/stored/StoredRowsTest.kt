@@ -11,6 +11,7 @@ import dk.frankbille.kortopia.contract.world.Drawings
 import dk.frankbille.kortopia.contract.world.Fingerprints
 import dk.frankbille.kortopia.contract.world.MossHollow
 import dk.frankbille.kortopia.contract.world.PretendPortfolio
+import dk.frankbille.kortopia.contract.world.Scans
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
 
@@ -95,8 +96,23 @@ class StoredRowsTest {
         // The values get their numbers when they are worked out, so that is done one thing at a time.
         server.waitUntilWorkedOut()
         anna.post("/portfolio/sync", mapOf("changes" to PretendPortfolio.everythingThatCanHappen)).expect(200)
+        sendScans(anna)
         val renewed = anna.post("/auth/renew").expect(200).text("key")
         readable.call(renewed, "Anna's renewed key")
+    }
+
+    /**
+     * One from before they deleted their scans, which leaves a new collection. After that one that was corrected,
+     * with a replay of it, and one that nobody has said anything about.
+     */
+    private fun sendScans(phone: Client) {
+        phone.post("/me/scans", Scans.scans(Scans.scan(1))).expect(200)
+        phone.delete("/me/scans").expect(200)
+        val scan = Scans.scan(2)
+        phone.post("/me/scans", Scans.scans(scan, Scans.asked(3), collection = 2)).expect(200)
+        val corrected = scan + mapOf("revision" to 2, "truth" to "corrected", "rightCard" to Scans.FERNLING)
+        phone.post("/me/scans", Scans.scans(corrected, collection = 2)).expect(200)
+        phone.post("/me/scans/replays", Scans.replays(Scans.replay(2), collection = 2)).expect(200)
     }
 
     /** Mira could sign in with the provider, and an administrator takes that away. */

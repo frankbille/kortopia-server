@@ -6,6 +6,7 @@ import dk.frankbille.kortopia.contract.kept.KeptAnswers
 import dk.frankbille.kortopia.contract.kept.keptWithoutTheSeconds
 import dk.frankbille.kortopia.contract.server.TestServer
 import dk.frankbille.kortopia.contract.world.PhoneChanges
+import dk.frankbille.kortopia.contract.world.Scans
 import dk.frankbille.kortopia.contract.world.ValuedPortfolio
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
@@ -88,6 +89,8 @@ class DeleteMeAnswersTest {
         ValuedPortfolio.fill(server, phone)
         PhoneChanges.sync(phone, PhoneChanges.restore(change = 20, copy = 5)).expect(200)
         server.waitUntilWorkedOut()
+        phone.post("/me/scans", Scans.scans(Scans.scan(1))).expect(200)
+        phone.post("/me/scans/replays", Scans.replays(Scans.replay(1))).expect(200)
         server.database.update(
             """
             INSERT INTO identity (id, user_id, issuer, subject, provider, created_at)

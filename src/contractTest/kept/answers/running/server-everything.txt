@@ -9,6 +9,7 @@ content-type: application/json
   "version": "<the version>",
   "signUp": true,
   "publicCatalog": true,
+  "scanResults": true,
   "providers": [
     {
       "id": "main",

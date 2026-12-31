@@ -101,6 +101,7 @@ class ReadableRows {
             "last_used_at",
             "received_at",
             "removed_at",
+            "scanned_at",
             "signed_in_at",
             "until_at",
             "updated_at",
