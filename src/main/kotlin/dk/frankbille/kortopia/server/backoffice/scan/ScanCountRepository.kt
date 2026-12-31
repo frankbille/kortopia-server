@@ -70,7 +70,8 @@ interface ScanCountRepository : Repository<Scan, ScanId> {
         SELECT new dk.frankbille.kortopia.server.backoffice.scan.AskedCount(
             COUNT(*),
             COUNT(CASE WHEN scan.judgement.rightPlace = 1 THEN 1 END),
-            COUNT(CASE WHEN scan.judgement.rightPlace IS NULL THEN 1 END)
+            COUNT(CASE WHEN scan.judgement.rightPlace IS NULL THEN 1 END),
+            COUNT(DISTINCT scan.aboutCardId)
         )
         FROM Scan scan
         WHERE $OF_APP AND $OUTCOME = $ASKED AND scan.truth.rightCardId IS NOT NULL

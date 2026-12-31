@@ -7,4 +7,6 @@ data class AskedCount(
     val rightFirst: Long,
     /** The right one wasn't among those to choose between, or not even considered. */
     val rightNowhere: Long,
+    /** How many different cards they are of. */
+    val cards: Long,
 )

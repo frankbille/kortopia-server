@@ -231,7 +231,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(before.filterValues { it.isEmpty() }.keys)
                 .containsExactlyInAnyOrder("card_image", "oidc_attempt", "sync_key")
@@ -308,7 +308,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
             assertThat(index.check()).isZero()
 
@@ -353,7 +353,7 @@ class UpgradeTest {
             server.settled()
             assertThat(
                 readMigrations(server.jdbcTemplate),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
             assertThat(readEverything(server.jdbcTemplate)).isEqualTo(before)
 
             val totals =
@@ -457,7 +457,7 @@ class UpgradeTest {
             val jdbc = server.jdbcTemplate
             assertThat(
                 readMigrations(jdbc),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
             assertThat(readEverything(jdbc)).isEqualTo(before)
             assertThat(jdbc.queryForList("SELECT * FROM backoffice_session ORDER BY id")).isEqualTo(administrators)
             val activity =
@@ -520,7 +520,7 @@ class UpgradeTest {
             val jdbc = server.jdbcTemplate
             assertThat(
                 readMigrations(jdbc),
-            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13")
+            ).containsExactly("1", "2", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14")
             assertThat(readConditions(jdbc)).containsExactly(
                 tuple(FIRST, "near-mint", 3L),
                 tuple(SECOND, "", 3L),
@@ -596,7 +596,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc).last()).isEqualTo("13")
+            assertThat(readMigrations(jdbc).last()).isEqualTo("14")
             // Only the days, and that they were worked out.
             val written = setOf("portfolio_value", "portfolio_value_work")
             assertThat(readEverything(jdbc) - written).isEqualTo(before - written)
@@ -637,7 +637,7 @@ class UpgradeTest {
         server.use {
             server.settled()
             val jdbc = server.jdbcTemplate
-            assertThat(readMigrations(jdbc).last()).isEqualTo("13")
+            assertThat(readMigrations(jdbc).last()).isEqualTo("14")
             assertThat(readEverything(jdbc)).isEqualTo(before)
 
             fun count(sql: String) = jdbc.queryForObject(sql, Int::class.java)

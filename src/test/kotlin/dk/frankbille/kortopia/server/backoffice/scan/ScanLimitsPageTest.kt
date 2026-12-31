@@ -72,8 +72,8 @@ class ScanLimitsPageTest {
             val page = page()
 
             assertThat(page.text).contains(
-                "From 2 right answers and 1 wrong one by this rule, of",
-                "1 answer is left out, as the two cards have the same picture.",
+                "From 2 right answers and 1 wrong one by this rule.",
+                "1 more is left out, as the two cards have the same picture. Together they are of 3 different cards.",
                 "Too few to move a limit by.",
             )
             assertThat(page.lines).containsExactly(
@@ -165,8 +165,13 @@ class ScanLimitsPageTest {
         }
 
         @Test
-        fun `shares are shown from 30 right ones and 10 wrong ones`() {
-            val right = (1..30).map { byPicture(it, 0.75, isRight = true) }
+        fun `shares are shown from 30 right ones and 10 wrong ones of 10 cards`() {
+            val cards = server.deliverPebblits(10)
+            val right =
+                (1..30).map {
+                    val card = cards[it % cards.size]
+                    confirmedScan(it, card, "rule" to "artwork", "considered" to considered(card to 0.75))
+                }
             val wrong = (31..40).map { byPicture(it, 0.71, isRight = false) }
             phone.send(*(right.drop(1) + wrong.drop(1)).toTypedArray())
 
@@ -182,6 +187,15 @@ class ScanLimitsPageTest {
                 listOf("0.74", "30", "0", "0 0%", "10 100%"),
             )
         }
+    }
+
+    @Test
+    fun `many scans of two cards are still too few`() {
+        val right = (1..30).map { byPicture(it, 0.75, isRight = true) }
+        val wrong = (31..40).map { byPicture(it, 0.71, isRight = false) }
+        phone.send(*(right + wrong).toTypedArray())
+
+        assertThat(page().text).contains("Too few to move a limit by.").doesNotContain("%")
     }
 
     @Nested
@@ -210,7 +224,8 @@ class ScanLimitsPageTest {
 
             assertThat(page.text).contains(
                 "Where it asked",
-                "Here the scanner asked. In 1 of them the most alike card was the right one, and in 1 it wasn't.",
+                "Here the scanner asked. In 1 of them the most alike card was the right one, and in 1 it wasn't. " +
+                    "Together they are of 1 different card.",
                 "Limit here: right gained",
             )
             assertThat(page.lines).containsExactly(
@@ -228,7 +243,7 @@ class ScanLimitsPageTest {
             val page = page("?measure=frames")
 
             assertThat(page.status).isEqualTo(200)
-            assertThat(page.text).contains("The app doesn't say how many frames it took when it asked.")
+            assertThat(page.text).contains("It is only known how many frames it took when the scanner answered.")
         }
 
         @Test

@@ -121,13 +121,16 @@ class ScanPageService(
             newMeasure: LimitMeasure,
         ) = buildAddress("/limits", newApp, QueryParameter("rule", newRule), QueryParameter("measure", newMeasure.key))
 
+        val group = groups.firstOrNull { it.key == chosenRule } ?: all
+
         return ScanLimitsPage(
             apps = apps.buildChoices { address(it, chosenRule, measure) },
             rules = rules.map { Choice(describeRule(it), address(apps.key, it, measure), it == chosenRule) },
             measures = LimitMeasure.buildChoices(measure) { address(apps.key, chosenRule, it) },
             measure = measure,
             isAboutAsked = isAsked,
-            group = groups.firstOrNull { it.key == chosenRule } ?: all,
+            group = group,
+            cards = if (isAsked) scanCountRepository.countAsked(apps.isAny, apps.chosen).cards else group.knownCards,
             table =
                 LimitTable(
                     measure = measure,
