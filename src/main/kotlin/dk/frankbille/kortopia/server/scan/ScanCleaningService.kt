@@ -93,33 +93,25 @@ class ScanCleaningService(
         userId: String,
         before: Long,
     ): Int {
-        val tooMany =
-            (
-                scanRepository.countOfUser(
-                    userId,
-                ) - properties.scansPerUser
-            ).coerceIn(0, DELETED_AT_ONCE.toLong())
         val scanIds =
-            (
-                scanRepository.findScannedBefore(userId, before, DELETED_AT_ONCE) +
-                    scanRepository.findOldest(userId, tooMany.toInt())
-            ).distinct()
+            scanRepository.findScannedBefore(userId, before, DELETED_AT_ONCE) +
+                scanRepository.findOldest(userId, countTooMany(scanRepository.countOfUser(userId)))
         if (scanIds.isNotEmpty()) {
-            scanRepository.deleteScans(userId, scanIds.toTypedArray())
+            scanRepository.deleteScans(userId, scanIds.distinct().toTypedArray())
         }
-        val tooManyReplays =
-            (scanReplayRepository.countOfUser(userId) - properties.scansPerUser).coerceIn(0, DELETED_AT_ONCE.toLong())
+        val tooManyReplays = countTooMany(scanReplayRepository.countOfUser(userId))
         val replays =
-            if (tooManyReplays >
-                0
-            ) {
-                scanReplayRepository.findOldest(userId, Limit.of(tooManyReplays.toInt()))
+            if (tooManyReplays > 0) {
+                scanReplayRepository.findOldest(userId, Limit.of(tooManyReplays))
             } else {
                 emptyList()
             }
         scanReplayRepository.deleteAllInBatch(replays)
         return scanIds.size + replays.size
     }
+
+    private fun countTooMany(count: Long): Int =
+        (count - properties.scansPerUser).coerceIn(0, DELETED_AT_ONCE.toLong()).toInt()
 
     private companion object {
 

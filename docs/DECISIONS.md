@@ -16,6 +16,7 @@ in the same pull request.
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
 | Price for a condition | A fixed share of the usual price for each step | Nobody gives prices by condition away, and this is close for most cards |
 | Graded copies | One field with company, grade and number, and the list of companies in every answer to a sync | A new company needs no new app, and an old app can't lose a grading |
+| Scans | Each has an id and a revision from the phone, and is judged when it arrives | It can be sent twice, late and in any order, and 100,000 of them can be counted in a moment |
 | Exchange rates | The server fetches the European Central Bank's, once a day | Free and without a key, and a server has them without another program |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
 | Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
@@ -345,6 +346,47 @@ Turned down:
 - **PSA's and ACE's marks for a single fault**, such as OC for a picture that isn't in the middle. They come beside the grade. That would be one more field in the grading, and can be added.
 - **CGC's Authentic ART**, for cards that somebody has painted on.
 - **An address of its own for the list**: one more request each time, or a list that is older than the copies.
+
+## Scans
+
+What the scanner in the app answered, and what was right, from users who said yes to sending it. The owner uses it to decide if a limit in the scanner should be moved. How it is built is in [ARCHITECTURE.md](ARCHITECTURE.md#scans), and what an app does in
+[API.md](API.md#what-came-of-scans).
+
+**What is taken in**
+
+- **The phone names a scan and counts what is said about it.** The highest `revision` counts. Turned down: **the time on the phone** (clocks jump), **the last message to arrive** (messages overtake each other), and **sending each event by itself** (then all of them have to
+  arrive before anything is known).
+- **The whole scan is sent each time**, also when only the truth is new. It is less than 1 KB, and an answer never arrives before its scan.
+- **What the scanner answered can't be changed.** It is what happened. A newer version's answer for the same picture is a replay, beside it.
+- **Unknown is never right.** Most scans that nobody said anything about were probably right, but then the number would only show what we believe.
+- **There is no field for a picture or for text.** A field that isn't in the contract refuses the scan, instead of being ignored: then a mistake in an app is found when it is made, and nothing is sent for long without anybody knowing.
+- **Rules, versions, methods and kinds of devices have a form, and no list.** The app changes more often than the server.
+- **A scan with a card that the server doesn't have is refused.** An id can have nearly any character in it, so one that is taken without a look would be a place for free text. It also couldn't be counted under a set, or shown. A card that was removed is still known. What is lost is
+  a few scans of cards that the app got from somewhere else than this server.
+- **A collection has a number**, which changes when the user deletes their scans. Turned down: **a time before which nothing is taken** (clocks again), and **remembering the ids of what was deleted** (then something would be left of it).
+- **The scans aren't moved with a portfolio.** They are about who scanned.
+
+**What is wrong**
+
+- **Two cards with the same picture aren't mixed up.** The scanner saw the right picture, and only the number tells them apart. No limit for how alike two cards are can help. So they are counted by themselves, neither right nor wrong. Two cards have the same picture when one of these is true. It is the scanner's own rule, so that both mean the same by it:
+  - they have the same name and the same printed number, or the same picture file;
+  - their artwork is at least 0.90 alike;
+  - they have the same name, and it is at least 0.80 alike, or 0.65 when both are marked as printed again. Not if they were drawn by two different people.
+- **When the scanner asked, nothing was wrong**, whatever was chosen. The page has it by itself, with how often the most alike one was right.
+- **Another number read** only counts when the right card is known and none of the numbers is the one on it.
+
+**What the pages show**
+
+- **Totals only.** No name is on them, and no way to choose a user, also when there is only one.
+- **Each number says how many scans and different cards it is made from.** Below 30 scans or 10 different cards there is no percent, only the count. Forty scans of the same card say something about that card.
+- **A limit is shown as what it would have cost**: for each step, the right answers that would have been lost, and the wrong ones that would have been stopped. Turned down: **one best limit**, as only the owner knows how many right ones a wrong one is worth.
+- **Two versions are only compared by replays of the same scans.** People scan other cards with a new version, so the shares of two versions by themselves say nothing. The answer from the camera isn't used either, since it saw many frames and not only the saved one.
+- They count when they are opened. It takes a quarter of a second with 100,000 scans, see [MEASUREMENTS.md](MEASUREMENTS.md#scans). Turned down: **totals that are kept up to date**, which would have to follow every correction and deletion.
+
+**How long**
+
+- **A year, and at most 10,000 for each user**, both in the settings. After a year the app and its cards are others. 10,000 is about 30 a day, and takes about 8 MB. The oldest go first.
+- **Turned off for the whole server**, nothing is taken in and the app learns it before it asks the user. What is there stays until it is too old, and users can still delete it. Deleting it at once would mean that a mistake in a setting costs a year.
 
 ## The value of each day
 

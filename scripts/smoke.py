@@ -162,6 +162,21 @@ ungraded = saved(change(grading={"company": ""}))
 assert "grading" not in ungraded and ungraded["condition"] == "poor", ungraded
 step("a graded card, that an older app changed without losing the grading, and that isn't graded any more")
 
+mine = call("GET", "/me/scans", key=phone)[0]
+if info["scanResults"]:
+    def scan(revision, truth, card=None, **more): return {"id": name_of_scan, "revision": revision, "at": int(time.time() * 1000) - 60_000, "app": "1.0 (1)", "system": "26.0", "device": "iPhone18,1", "data": "vision2-crop1/3", "answer": "card",
+                                                          "card": "en/smoke-001", "rule": "artwork", "considered": [{"card": "en/smoke-001", "similarity": 0.8}], "truth": truth, **({"rightCard": card} if card else {}), **more}
+    def send(*scans, status=200): return call("POST", "/me/scans", {"collection": mine["collection"], "scans": scans}, phone, status=status)[0]
+    name_of_scan = str(uuid.uuid4())
+    corrected = scan(3, "corrected", "en/smoke-002")
+    assert send(corrected) == send(corrected) == send(scan(1, "unknown")) == {"scans": 1, "replays": 0, "refused": []}
+    assert [r["code"] for r in send(corrected, {**corrected, "picture": "x"})["refused"]] == ["invalid"]
+    call("DELETE", "/me/scans", key=tablet)
+    assert send(corrected, status=409)["code"] == "scans_deleted" and call("GET", "/me/scans", key=phone)[0]["scans"] == 0
+    step("a scan that was sent twice and corrected, and that didn't come back when it was deleted")
+else:
+    step("no scans are taken in, and it says so")
+
 call("DELETE", "/admin/users/" + user["id"], key=admin, status=204)
 call("GET", "/me", key=phone, status=401)
 call("DELETE", "/admin/sync-keys/" + sync["id"], key=admin, status=204)
