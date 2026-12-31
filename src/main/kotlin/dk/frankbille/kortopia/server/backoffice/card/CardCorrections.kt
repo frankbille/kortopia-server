@@ -11,6 +11,8 @@ data class CardCorrections(
     val corrections: List<CorrectionRow>,
     /** The versions the source delivered, as text. */
     val deliveredVersions: String,
+    /** The versions the source delivered, as a JSON array of names, for the form to carry back. */
+    val deliveredVersionsJson: String,
     /** The number of the correction as the page has it; 0 when there is none. */
     val seen: Long,
     val saveAddress: String,
@@ -20,6 +22,10 @@ data class CardCorrections(
 
     val hasAny: Boolean
         get() = corrections.isNotEmpty()
+
+    /** Whether some correction has the notice that the source says something new since it was kept. */
+    val hasSourceNotice: Boolean
+        get() = corrections.any { it.sourceNotice != null }
 
     companion object {
 

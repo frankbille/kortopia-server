@@ -106,6 +106,7 @@
   <p class="note" th:if="${page.details.card.removed}">This card was removed, so its corrections can't be changed here. They are kept, and hold if the card is delivered again.</p>
 
   <th:block th:unless="${page.details.card.removed}">
+    <p class="note" th:if="${page.details.corrections.hasSourceNotice}">Saving the corrections keeps them and removes the notice.</p>
     <h3 th:text="${page.details.corrections.hasAny ? 'Change the corrections' : 'Correct a field'}">Correct a field</h3>
     <form class="asked" method="post" th:action="@{${page.details.corrections.saveAddress}}">
       <input type="hidden" name="seen" th:value="${page.details.corrections.seen}">
@@ -113,11 +114,13 @@
         <label th:for="${field.key}" th:text="${field.title}">Name</label>
         <input type="text" th:id="${field.key}" th:name="${field.key}" th:value="${field.value}" th:attr="maxlength=${field.longest}" autocomplete="off" autocapitalize="none" spellcheck="false">
         <input type="hidden" th:name="${'original.' + field.key}" th:value="${field.value}">
+        <input type="hidden" th:name="${'source.' + field.key}" th:value="${field.delivered == null ? '' : field.delivered}">
         <p class="note" th:text="${'The source says: ' + (field.delivered == null ? '(nothing)' : field.delivered)}">The source says: Pebblit</p>
       </div>
       <div>
         <label for="addVersion">Add a version</label>
         <input type="text" id="addVersion" name="addVersion" value="" maxlength="100" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <input type="hidden" name="source.versions" th:value="${page.details.corrections.deliveredVersionsJson}">
         <p class="note" th:text="${'The source has: ' + (page.details.corrections.deliveredVersions.isEmpty() ? '(no versions)' : page.details.corrections.deliveredVersions)}">The source has: normal, reverse</p>
       </div>
       <p class="buttons"><button type="submit">Save corrections</button></p>

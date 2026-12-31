@@ -28,6 +28,7 @@ import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionOperations
+import tools.jackson.core.JacksonException
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ArrayNode
@@ -44,12 +45,14 @@ private const val REMOVED_REFUSAL =
  *
  * Everything goes through [FeedService.write], as any other change to a card: the lock is taken before the card is
  * read, so a correction and a delivery at the same moment cannot undo each other. One administrator acts at a time,
- * and a form that was opened before another administrator saved is refused, so that nothing is overwritten unseen.
+ * and a form that was opened before another administrator saved is refused, so that nothing is overwritten unseen. A
+ * save that only keeps the corrections leaves the row's number as it is, so a page opened before that save can still
+ * take a correction back; no corrected value is lost.
  *
  * A number in the feed is given out only when the card the phones get changes. Saving again without changing a value
- * keeps the corrections and takes what the source says now as their new starting point, and taking back a correction
- * that the source agrees with changes nothing the phones get: then no number is asked for, and no phone hears of
- * anything.
+ * keeps the corrections and takes what the page showed the source said as their new starting point, so that a change
+ * since the page was opened still gives a notice, and taking back a correction that the source agrees with changes
+ * nothing the phones get: then no number is asked for, and no phone hears of anything.
  */
 @Service
 class CardCorrectionWriteService(
@@ -110,15 +113,21 @@ class CardCorrectionWriteService(
                         "$cardId: ${touchedFields(before, result).joinToString(", ")}",
                     )
                 } else {
-                    // Only what the source said has moved since the last save. The row is written with the number it
-                    // has, and none is asked for, so no phone hears of anything. A first correction always changes
-                    // the card, so there is a row here.
+                    // The card the phones get is as it was: only the starting points moved, or a correction the
+                    // source agrees with was dropped. The row is written with the number it has, and none is asked
+                    // for, so no phone hears of anything. A first correction always changes the card, so there is a
+                    // row here.
                     val row = current!!
                     if (result.isEmpty) {
                         cardCorrectionRepository.delete(row)
                     } else {
                         row.change(json, row.revision, now)
                     }
+                    administrationService.recordAction(
+                        administrator,
+                        CARD_CORRECTED,
+                        "$cardId: ${changedEntries(before, result).joinToString(", ")}",
+                    )
                 }
                 if (cardChanged) CorrectionOutcome.CARD_CHANGED else CorrectionOutcome.CARD_UNCHANGED
             }
@@ -208,7 +217,9 @@ class CardCorrectionWriteService(
      * the deliveries otherwise, so that a delivery that came in while the page was open is not undone by a stale
      * value. A touched field whose value is the one delivered has no correction; one that differs has the submitted
      * value. A correction that is already there and unchanged keeps who made it and when. Every correction that is
-     * kept takes what the source says now as its new starting point, so that saving again says "keep it".
+     * kept or made takes what the page showed the source said as its starting point, not what the source says at the
+     * moment of saving: a change that came in while the page was open is then still noticed, and saving the page as
+     * it is shown says "keep it".
      */
     private fun buildFields(
         current: CardCorrection?,
@@ -220,11 +231,12 @@ class CardCorrectionWriteService(
         val result = current?.let { objectMapper.readTree(it.fields) as ObjectNode } ?: objectMapper.createObjectNode()
         for (field in CORRECTABLE_FIELDS) {
             val submitted = input.field(field)
+            val sourceSaid = checkedSourceValue(field, submitted.source)
             val existing = result.get(field) as? ObjectNode
             val deliveredValue = delivered.get(field)?.takeIf { !it.isNull }?.asString()
             if (submitted.submitted == submitted.original) {
                 if (existing != null) {
-                    existing.put("source", deliveredValue)
+                    existing.put("source", sourceSaid)
                 }
                 continue
             }
@@ -235,20 +247,21 @@ class CardCorrectionWriteService(
                 }
 
                 existing != null && existing.get("value")?.takeIf { !it.isNull }?.asString() == value -> {
-                    existing.put("source", deliveredValue)
+                    existing.put("source", sourceSaid)
                 }
 
                 else -> {
-                    result.set(field, fieldEntry(value, who, now, deliveredValue))
+                    result.set(field, fieldEntry(value, who, now, sourceSaid))
                 }
             }
         }
         val deliveredVersions =
             (delivered.get("versions") as? ArrayNode)?.values()?.map { it.asString() }.orEmpty()
+        val sourceVersions = checkedVersions(input.sourceVersions)
         val added = result.get("versions") as? ArrayNode
         if (added != null) {
             for (entry in added) {
-                putVersionsBaseline(entry as ObjectNode, deliveredVersions)
+                putVersionsBaseline(entry as ObjectNode, sourceVersions)
             }
         }
         val addVersion = input.addVersion.ifEmpty { null }
@@ -264,7 +277,7 @@ class CardCorrectionWriteService(
                 throw CorrectionRefusedException("'versions' may have at most $MOST_VERSIONS")
             }
             val array = added ?: result.putArray("versions")
-            array.add(versionEntry(addVersion, who, now, deliveredVersions))
+            array.add(versionEntry(addVersion, who, now, sourceVersions))
         }
         return result
     }
@@ -297,6 +310,45 @@ class CardCorrectionWriteService(
                 else -> throw CorrectionRefusedException("There is no field called '$field'")
             }
         }
+
+    /**
+     * What the page showed the source said for the field, with the same limit as the field itself. Empty means that
+     * the source said nothing, which a delivery may also say for every field but the name.
+     */
+    private fun checkedSourceValue(
+        field: String,
+        raw: String,
+    ): String? =
+        checked {
+            when (field) {
+                "name" -> checkOptionalText(field, raw, LONGEST_NAME)
+                "number" -> checkOptionalText(field, raw, LONGEST_NUMBER)
+                "printed" -> checkOptionalText(field, raw, LONGEST_PRINTED)
+                "rarity" -> checkOptionalText(field, raw, LONGEST_RARITY)
+                "illustrator" -> checkOptionalText(field, raw, LONGEST_NAME)
+                "category" -> checkOptionalText(field, raw, LONGEST_RARITY)
+                else -> throw CorrectionRefusedException("There is no field called '$field'")
+            }
+        }
+
+    /** The versions the page showed the source had, checked like a delivery checks them. */
+    private fun checkedVersions(raw: String): List<String> {
+        val node =
+            try {
+                objectMapper.readTree(raw)
+            } catch (broken: JacksonException) {
+                throw CorrectionRefusedException("The versions the page showed are not readable")
+            }
+        if (node !is ArrayNode || node.any { !it.isString }) {
+            throw CorrectionRefusedException("The versions the page showed are not a list of names")
+        }
+        val versions = node.values().map { it.asString() }
+        checked { versions.forEach { checkVersion(it) } }
+        if (versions.size > MOST_VERSIONS) {
+            throw CorrectionRefusedException("'versions' may have at most $MOST_VERSIONS")
+        }
+        return versions
+    }
 
     private fun <T> checked(block: () -> T): T =
         try {
@@ -355,6 +407,15 @@ class CardCorrectionWriteService(
                 before?.get(field)?.get("value") != after.get(field)?.get("value")
             }
         }
+
+    /**
+     * The fields whose correction entry this save changed in any way, value or starting point, for the list of what
+     * administrators did when the card the phones get didn't change.
+     */
+    private fun changedEntries(
+        before: ObjectNode?,
+        after: ObjectNode,
+    ): List<String> = (CORRECTABLE_FIELDS + "versions").filter { field -> before?.get(field) != after.get(field) }
 
     private fun addedVersionNames(node: JsonNode?): List<String> =
         (node as? ArrayNode)

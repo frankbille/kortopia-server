@@ -9,6 +9,8 @@ data class CorrectionInput(
     val illustrator: SubmittedField,
     val category: SubmittedField,
     val addVersion: String,
+    /** The versions the page showed the source had, as a JSON array of their names. */
+    val sourceVersions: String,
     /** The number of the correction as the page had it; 0 when there was none. */
     val seen: Long,
 ) {

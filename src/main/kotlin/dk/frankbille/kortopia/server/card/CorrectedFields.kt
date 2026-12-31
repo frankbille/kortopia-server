@@ -6,8 +6,9 @@ import tools.jackson.databind.node.ObjectNode
 /**
  * The corrections of one card, as kept in `card_correction.fields`: a JSON object with one entry per corrected field,
  * such as `{"name": {"value": "Pebblit II", "who": "mira", "at": 123, "source": "Pebblit"}}`, where a null value means
- * that the field is made empty, `source` is what the source said when the correction was made, and `"versions"` holds
- * the added ones, each with the versions the source had then. A field that is not in the object follows the deliveries.
+ * that the field is made empty, `source` is what the page showed the source said when the correction was made or last
+ * kept, and `"versions"` holds the added ones, each with the versions the source had then. A field that is not in the
+ * object follows the deliveries.
  *
  * It is read here and built by `card.correction.CardCorrectionWriteService`, which owns the object.
  */
@@ -27,8 +28,9 @@ class CorrectedFields(
     fun at(field: String): Long? = entry(field)?.get("at")?.asLong()
 
     /**
-     * What the source said for the field when the correction was made, or null when it said nothing. Null also when no
-     * baseline was kept, which [isSourceChanged] treats as nothing to compare with.
+     * What the source said for the field when the correction was made or last kept, as the page showed it, or null
+     * when it said nothing. Null also when no baseline was kept, which [isSourceChanged] treats as nothing to compare
+     * with.
      */
     fun source(field: String): String? = entry(field)?.get("source")?.takeIf { !it.isNull }?.asString()
 
@@ -92,8 +94,8 @@ class CorrectedFields(
     }
 
     /**
-     * Whether the source says something else now than when the correction was made, and not the same as the
-     * correction: the administrator should see that it is new, with both values.
+     * Whether the source says something else now than the page showed when the correction was last saved, and not the
+     * same as the correction: the administrator should see that it is new, with both values.
      */
     fun isSourceChanged(
         field: String,
@@ -107,11 +109,14 @@ class CorrectedFields(
         return now != entry.get("source")?.takeIf { !it.isNull }?.asString() && now != value(field)
     }
 
-    /** The same for an added version, against the versions the source has now. */
+    /** The same for an added version, against the versions the source has now, without regard to their order. */
     fun isSourceChanged(
         version: AddedVersion,
         deliveredVersions: List<String>,
-    ): Boolean = version.source != null && deliveredVersions != version.source && version.version !in deliveredVersions
+    ): Boolean =
+        version.source != null &&
+            deliveredVersions.sorted() != version.source.sorted() &&
+            version.version !in deliveredVersions
 
     /** The corrected fields that the source has caught up with. */
     fun redundantFields(deliveredBody: ObjectNode): List<String> =

@@ -188,6 +188,67 @@ class CardCorrectionPageTest {
         }
 
         @Test
+        fun `a save keeps the notice for a source change the administrator has not seen`() {
+            deliverCard()
+            val browser = browser()
+            browser.save("rarity" to "Rare")
+            // The page is opened while the source still says Common, and the form is filled in from it.
+            val form = browser.get(cardAddress()).form(saveAddress()).toMutableMap()
+            form["illustrator"] = "Anna Moss"
+            // The source moves on while the page is open.
+            deliverCard("rarity" to "Ultra")
+
+            val answer = browser.post(saveAddress(), form)
+
+            assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
+            // The starting point is what the page showed, so the change is still noticed, with both values.
+            assertThat(browser.get(cardAddress()).text)
+                .contains("Anna Moss")
+                .contains("The source said 'Common' when this was corrected, and says 'Ultra' now.")
+            assertThat(browser.get("/backoffice/corrections?show=source-changed").text).contains("Rarity")
+            // Saving the page as it is shown now keeps the correction and removes the notice.
+            val kept = browser.save()
+            assertThat(kept.location).isEqualTo("${cardAddress()}?done=corrections-kept")
+            assertThat(browser.get(cardAddress()).text).doesNotContain("The source said")
+        }
+
+        @Test
+        fun `a correction made from an old page keeps what the page showed as its starting point`() {
+            deliverCard()
+            val browser = browser()
+            // The page shows the name Pebblit, and the correction is typed into that form.
+            val form = browser.get(cardAddress()).form(saveAddress()).toMutableMap()
+            form["name"] = "Pebblit II"
+            // The source moves on while the page is open.
+            deliverCard("name" to "Pebblit III")
+
+            val answer = browser.post(saveAddress(), form)
+
+            assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
+            // The starting point is what the page showed, so the new source value gives a notice at once.
+            assertThat(browser.get(cardAddress()).text)
+                .contains("The source said 'Pebblit' when this was corrected, and says 'Pebblit III' now.")
+        }
+
+        @Test
+        fun `a save keeps the notice for a version change the administrator has not seen`() {
+            deliverCard("versions" to listOf("normal"))
+            val browser = browser()
+            browser.save("addVersion" to "holo")
+            // The page is opened while the source has only normal, and something else is corrected from it.
+            val form = browser.get(cardAddress()).form(saveAddress()).toMutableMap()
+            form["rarity"] = "Rare"
+            // The source moves on while the page is open.
+            deliverCard("versions" to listOf("normal", "jumbo"))
+
+            val answer = browser.post(saveAddress(), form)
+
+            assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
+            assertThat(browser.get(cardAddress()).text)
+                .contains("The source had 'normal' when this was added, and has 'normal, jumbo' now.")
+        }
+
+        @Test
         fun `taking the correction back makes the card as the source has it now`() {
             deliverCard()
             val anna = server.signedIn("anna")
@@ -320,6 +381,91 @@ class CardCorrectionPageTest {
 
             // Nothing was changed by either.
             assertThat(browser.get(cardAddress()).text).contains("Pebblit II")
+        }
+
+        @Test
+        fun `a hand-made form without or with broken source values is a bad request, not a fault of the server`() {
+            deliverCard()
+            val browser = browser()
+            val form = browser.form().second
+
+            // A source value is missing.
+            assertThat(browser.post(saveAddress(), form - "source.rarity").status).isEqualTo(400)
+            // A source value breaks the limit of its field.
+            assertThat(browser.post(saveAddress(), form + ("source.name" to "x".repeat(201))).status).isEqualTo(400)
+            // The versions the page showed are not a JSON array of names, or break their rules.
+            val brokenVersions =
+                listOf(
+                    "not json",
+                    "\"normal\"",
+                    "[\"normal\", 1]",
+                    "[\"" + "x".repeat(101) + "\"]",
+                    (1..101).joinToString(",", "[", "]") { "\"v$it\"" },
+                )
+            for (broken in brokenVersions) {
+                val answer = browser.post(saveAddress(), form + ("source.versions" to broken))
+                assertThat(answer.status).describedAs(broken).isEqualTo(400)
+            }
+            // Nothing was saved by any of them.
+            assertThat(browser.get(cardAddress()).text).doesNotContain("What is corrected now")
+        }
+
+        @Test
+        fun `saving to keep the corrections is in the list of what administrators did`() {
+            deliverCard()
+            val browser = browser()
+            browser.save("name" to "Pebblit II")
+            deliverCard("name" to "Pebblit III")
+            val before =
+                server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM administrator_action", Long::class.java)
+
+            // The page shows the notice, and saving it as shown keeps the correction.
+            val answer = browser.save()
+
+            assertThat(answer.location).isEqualTo("${cardAddress()}?done=corrections-kept")
+            val after =
+                server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM administrator_action", Long::class.java)
+            assertThat(after).isEqualTo(before!! + 1)
+            assertThat(browser.get("/backoffice/maintenance").text).contains("en/moss1-001: name")
+        }
+
+        @Test
+        fun `the notice for an added version fires when the versions change, not when only their order does`() {
+            deliverCard("versions" to listOf("normal", "reverse"))
+            val browser = browser()
+            browser.save("addVersion" to "holo")
+
+            // The same versions in another order: no notice.
+            deliverCard("versions" to listOf("reverse", "normal"))
+            assertThat(browser.get(cardAddress()).text).doesNotContain("The source had")
+            // One more from the source: a notice, with both lists.
+            deliverCard("versions" to listOf("normal", "reverse", "jumbo"))
+            assertThat(browser.get(cardAddress()).text)
+                .contains("The source had 'normal, reverse' when this was added, and has 'normal, reverse, jumbo' now.")
+            // One dropped: a notice too.
+            deliverCard("versions" to listOf("normal"))
+            assertThat(browser.get(cardAddress()).text)
+                .contains("The source had 'normal, reverse' when this was added, and has 'normal' now.")
+            // The source has the added version itself: no longer needed, and not a source change.
+            deliverCard("versions" to listOf("normal", "holo"))
+            val text = browser.get(cardAddress()).text
+            assertThat(text).contains("The source has it now, so this addition is no longer needed.")
+            assertThat(text).doesNotContain("The source had")
+        }
+
+        @Test
+        fun `the page says how to remove the notice, only when there is one`() {
+            deliverCard()
+            val browser = browser()
+            val sentence = "Saving the corrections keeps them and removes the notice."
+            assertThat(browser.get(cardAddress()).text).doesNotContain(sentence)
+            browser.save("name" to "Pebblit II")
+            assertThat(browser.get(cardAddress()).text).doesNotContain(sentence)
+            deliverCard("name" to "Pebblit III")
+            assertThat(browser.get(cardAddress()).text).contains(sentence)
+            // A removed card has no form to save, so the sentence is not shown.
+            sync.cards(removed("en/moss1-001"))
+            assertThat(browser.get(cardAddress()).text).doesNotContain(sentence)
         }
 
         @Test

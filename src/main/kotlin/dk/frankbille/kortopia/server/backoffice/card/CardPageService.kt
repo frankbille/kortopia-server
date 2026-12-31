@@ -218,6 +218,7 @@ class CardPageService(
             fields = correctable,
             corrections = rows,
             deliveredVersions = deliveredVersions.joinToString(", "),
+            deliveredVersionsJson = objectMapper.writeValueAsString(deliveredVersions),
             seen = correction?.revision ?: 0L,
             saveAddress = PageAddresses.cardCorrections(cardId),
             takeBackAddress = PageAddresses.cardCorrectionTakeBack(cardId),
