@@ -13,6 +13,7 @@
         <li>The user, and every way they sign in</li>
         <li th:text="${format.count(page.about.portfolio.copies, 'card')} + ' in the portfolio, and what is remembered of those that were removed from it'">412 cards in the portfolio</li>
         <li>What the portfolio was worth on each day</li>
+        <li>The scans they have sent, if any</li>
         <li th:if="${page.about.person.devices > 0}" th:text="'They are signed out on ' + ${format.count(page.about.person.devices, 'device')}">They are signed out on 2 devices</li>
       </ul>
     </div>

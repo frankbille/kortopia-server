@@ -24,7 +24,7 @@ class ScanReadingService(
     private val clock: Clock,
 ) {
 
-    fun readScans(nodes: List<JsonNode>): ReadScans<CheckedScan> {
+    fun readScans(nodes: List<JsonNode?>): ReadScans<CheckedScan> {
         val now = clock.millis()
         val oldest = now - Duration.ofDays(properties.scanDays).toMillis()
         return read(
@@ -41,7 +41,7 @@ class ScanReadingService(
         )
     }
 
-    fun readReplays(nodes: List<JsonNode>): ReadScans<CheckedReplay> =
+    fun readReplays(nodes: List<JsonNode?>): ReadScans<CheckedReplay> =
         read(
             nodes = nodes,
             idField = "scan",
@@ -50,7 +50,7 @@ class ScanReadingService(
         )
 
     private fun <T> read(
-        nodes: List<JsonNode>,
+        nodes: List<JsonNode?>,
         idField: String,
         check: (JsonNode) -> T,
         findCardIds: (T) -> List<String>,
@@ -61,9 +61,9 @@ class ScanReadingService(
         val refused = mutableListOf<RefusedScan>()
         val checked = mutableListOf<Sent<T>>()
         for (node in nodes) {
-            val id = findUuid(node.get(idField)?.takeIf { it.isString }?.asString()).orEmpty()
+            val id = findUuid(node?.get(idField)?.takeIf { it.isString }?.asString()).orEmpty()
             try {
-                if (!node.isObject) {
+                if (node == null || !node.isObject) {
                     throw InvalidInputException("It must be an object")
                 }
                 checked += Sent(id, check(node))

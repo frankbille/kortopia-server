@@ -9,6 +9,7 @@ val MENU =
         MenuItem(PageAddresses.CARDS, "Cards"),
         MenuItem(PageAddresses.MISSING, "Missing"),
         MenuItem(PageAddresses.PRICES, "Prices"),
+        MenuItem(PageAddresses.SCANS, "Scans"),
         MenuItem(PageAddresses.USERS, "Users"),
         MenuItem(PageAddresses.KEYS, "Sync keys"),
         MenuItem(PageAddresses.DELIVERIES, "Deliveries"),

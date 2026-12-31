@@ -263,6 +263,20 @@ td form { margin: 0; }
 .deliveries td:first-child { white-space: normal; min-width: 7rem; }
 .deliveries strong { font-weight: 600; }
 
+/* The pages about scans */
+.few { padding: .6rem 1rem; border: 1px dashed var(--quiet); border-radius: .75rem; background: var(--surface); }
+.note + details, .early { margin: 0 0 1.5rem; }
+.scans th, .scans td { padding: .6rem .7rem; }
+.scans th { white-space: normal; vertical-align: bottom; }
+.limits th { white-space: normal; vertical-align: bottom; }
+.limits tr.limit td { background: var(--shade); }
+.limits td strong { display: block; font-size: .9rem; }
+.bar { display: block; width: 100%; min-width: 3rem; height: .45rem; margin-top: .2rem; }
+.bar .right { fill: var(--chart); }
+.bar .wrong { fill: var(--chart-other); }
+.pictured { display: flex; align-items: center; gap: .75rem; margin: 0 0 .5rem; }
+.pictured p { margin: 0; }
+
 /* A phone */
 @media (max-width: 34rem) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

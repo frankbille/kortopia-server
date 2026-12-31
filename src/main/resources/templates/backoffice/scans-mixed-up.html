@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Cards that are mixed up', ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/scans-parts :: head('Cards that are mixed up', 'mixed-up')}"></header>
+  <th:block th:replace="~{backoffice/scans-parts :: apps}"></th:block>
+  <nav th:replace="~{backoffice/parts :: choices('Pictures', ${page.kinds})}"></nav>
+  <p>From <strong th:text="${format.count(page.all.scans, 'scan')}">1,500 scans</strong> of <strong th:text="${format.count(page.all.cards, 'different card')}">430 different cards</strong>. The pair that is mixed up most often comes first.</p>
+  <details class="early">
+    <summary>What is counted</summary>
+    <ul class="links">
+      <li><strong>Answered with the other</strong>: the scanner said one of the two, and it was the other.</li>
+      <li><strong>Asked</strong>: it asked, one of the two was right, and the other was the most alike of the rest. That is no mistake.</li>
+      <li><strong>The same picture</strong>: only the number tells the two apart, by the rule that the scanner has itself. A limit for how alike they are changes nothing for them.</li>
+      <li>Wrong answers where nobody said which card it really was aren't here.</li>
+    </ul>
+  </details>
+  <p th:if="${page.rows.isEmpty()}">No cards were mixed up.</p>
+  <th:block th:unless="${page.rows.isEmpty()}">
+    <div class="table" tabindex="0">
+      <table class="cards mixed">
+        <thead><tr><th>The two cards</th><th class="number">Answered with the other</th><th class="number">Asked</th></tr></thead>
+        <tbody>
+          <tr th:each="row : ${page.rows}">
+            <td class="title">
+              <div class="pictured" th:each="card : ${row.cards}">
+                <img th:if="${card.picture != null}" th:src="${card.picture}" alt="" width="60" height="84" loading="lazy"><span class="nothing" th:if="${card.picture == null}">None</span>
+                <p><a th:href="${card.address}" th:text="${card.name}">Pebblit</a> <span class="more" th:text="${card.number} + ' · ' + ${card.setName} + ' · ' + ${format.language(card.language)}">004 · Moss Hollow · English</span></p>
+              </div>
+              <strong th:if="${row.pair.samePicture}">The same picture</strong>
+            </td>
+            <td class="number" th:text="${format.count(row.pair.answered, 'time')}">12 times</td>
+            <td class="number" th:text="${format.count(row.pair.asked, 'time')}">3 times</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" th:if="${page.rows[0].pair.scans < 5}">Each pair has been seen less than 5 times. Any of them can be chance.</p>
+    <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
+  </th:block>
+</main>
+</body>
+</html>
