@@ -5,5 +5,6 @@ data class ServerInfoResponse(
     val version: String,
     val signUp: Boolean,
     val publicCatalog: Boolean,
+    val scanResults: Boolean,
     val providers: List<ProviderResponse>,
 )

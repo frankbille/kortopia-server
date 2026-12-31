@@ -20,6 +20,7 @@ class ServerInfoController(
             version = buildProperties?.version ?: "dev",
             signUp = properties.signUp,
             publicCatalog = properties.publicCatalog,
+            scanResults = properties.scanResults,
             providers =
                 properties.providers.map { (id, provider) ->
                     ProviderResponse(id, provider.name.ifBlank { id })
