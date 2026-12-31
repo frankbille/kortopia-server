@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.card.index
 
+import dk.frankbille.kortopia.server.card.CardCorrectionService
 import dk.frankbille.kortopia.server.feed.FeedName
 import dk.frankbille.kortopia.server.feed.FeedService
 import org.slf4j.LoggerFactory
@@ -27,6 +28,7 @@ private const val CARDS_CHECKED_AT_ONCE = 2000
 class CardIndexService(
     private val cardIndexRepository: CardIndexRepository,
     private val cardIndexBatchRepository: CardIndexBatchRepository,
+    private val cardCorrectionService: CardCorrectionService,
     private val feedService: FeedService,
     private val objectMapper: ObjectMapper,
 ) {
@@ -111,9 +113,11 @@ class CardIndexService(
 
     /** What the index should have of those that are wrong or missing in it, by the id of the card. */
     private fun findCorrections(cards: List<CardWithEntry>): Map<String, IndexedCard> {
+        // The index follows what the app gets, so corrections are applied to what was delivered.
+        val effective = cardCorrectionService.effectiveBodies(cards.associate { it.cardId to it.body })
         val corrections = LinkedHashMap<String, IndexedCard>()
         for (card in cards) {
-            val indexedCard = indexCard(card.cardId, card.body)
+            val indexedCard = indexCard(card.cardId, effective.getValue(card.cardId))
             if (card.indexedCard != indexedCard) {
                 corrections[card.cardId] = indexedCard
             }

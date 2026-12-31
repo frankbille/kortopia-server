@@ -17,6 +17,7 @@ import dk.frankbille.kortopia.server.backoffice.PriceTotalsService
 import dk.frankbille.kortopia.server.backoffice.QueryParameter
 import dk.frankbille.kortopia.server.backoffice.Reach
 import dk.frankbille.kortopia.server.backoffice.sum
+import dk.frankbille.kortopia.server.card.CardCorrectionService
 import dk.frankbille.kortopia.server.portfolio.value.dayOf
 import dk.frankbille.kortopia.server.price.statistics.JumpRule
 import dk.frankbille.kortopia.server.price.statistics.PriceDayWorkRepository
@@ -71,6 +72,7 @@ class PricePageService(
     private val priceJumpListRepository: PriceJumpListRepository,
     private val priceDayWorkRepository: PriceDayWorkRepository,
     private val catalogStatisticsService: CatalogStatisticsService,
+    private val cardCorrectionService: CardCorrectionService,
     private val json: ObjectMapper,
     private val clock: Clock,
 ) {
@@ -523,10 +525,14 @@ class PricePageService(
         if (cardIds.isEmpty()) {
             return emptyMap()
         }
+        val corrections = cardCorrectionService.findFor(cardIds.distinct().toTypedArray())
         return priceMoveRepository
             .findCardBodies(cardIds.distinct())
             .associate { bodies ->
-                val card = json.readTree(bodies.cardBody)
+                val card =
+                    json.readTree(
+                        cardCorrectionService.effectiveBody(bodies.cardId, bodies.cardBody, corrections),
+                    )
                 bodies.cardId to
                     PricedCard(
                         id = bodies.cardId,

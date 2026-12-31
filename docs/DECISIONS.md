@@ -20,6 +20,7 @@ in the same pull request.
 | Exchange rates | The server fetches the European Central Bank's, once a day | Free and without a key, and a server has them without another program |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
 | Reading cards | You must sign in, unless a setting says otherwise | The code is public, the content belongs to others |
+| Corrections of cards | Kept beside what was delivered, field by field, and applied when the card is given out | A delivery must not undo them, and the import must see no difference |
 
 ## Platform: Kotlin with Spring Boot
 
@@ -615,6 +616,18 @@ needs is on the card already. With the pictures there are for Japanese and Chine
 - **CSV with commas, in UTF-8 with a byte order mark.** Without the mark, Excel shows Japanese and Chinese as nonsense. An Excel that is set to a language with decimal commas may want the file imported (**Data > From Text/CSV**) rather than opened. Semicolons would
   have the same problem the other way around. Text that begins with `=`, `+`, `-` or `@` gets a `'` in front, as [OWASP suggests](https://owasp.org/www-community/attacks/CSV_Injection).
 - **Sets come up in the search too**, by name, code and id.
+
+### Corrections of single cards
+
+An administrator can correct a single card in the backoffice, on its page: the name, the number and the printed number, the rarity, the illustrator, the category, and the versions, only by adding one. How it is built is in [ARCHITECTURE.md](ARCHITECTURE.md#corrections-of-single-cards).
+
+- **Kept beside what was delivered, never in place of it.** `card.body` stays what the source delivered, so a delivery compares delivered with delivered and `GET /ingest/cards` gives what was delivered: the import sees no difference and does not deliver the same cards again and again. The correction is applied when the card is given out, field by field, and a field that wasn't corrected follows the deliveries.
+- **Computed on read, not stored twice.** The alternative, writing the corrected body into `card.body` and keeping the delivered values beside it, would make the read paths simple but the delivery path and the way back fragile: an older image would compare deliveries against corrected values and overwrite them. With the delivered body kept, an older image works on as before and ignores the corrections, which are there again when one goes forward. Turned down: **a column with the effective body**, written at every delivery and correction (two texts to keep in step, for no gain).
+- **Versions only by adding.** A version that was delivered can't be taken away, as copies in portfolios and prices may use it. The correction holds the added versions, and what the app gets is the delivered ones plus them.
+- **The same rules as a delivery.** The checks and limits of `CardLineReader` are used as they are. A field may be made empty only where a card may be without it: all but the name and the number.
+- **The form carries what the page showed.** A field that was not touched follows the deliveries, so a delivery that came in while the page was open is not undone by a stale value, and saving without changing anything writes nothing and sends nothing to the phones. A form that another administrator has overtaken is refused, and the page shows what they did. Turned down: **merging field by field** (a field the second administrator did not touch could be kept, but then nobody can see that the card changed under them).
+- **Scans are judged by what was delivered.** The scanner and its fingerprints come from the program that delivers, and they are left out of the issue; `SamePictureService` and `JudgementService` read the delivered body. Whether a corrected name or number should count there too is a separate decision.
+- **A correction that the source has caught up with stays until it is taken back.** The page and the list say that it is no longer needed, and the list can show only those; nothing is dropped by itself.
 
 ### Pages about prices
 

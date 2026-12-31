@@ -24,6 +24,7 @@ private const val NO_CHARACTER = '\u0000'
 class CardService(
     private val cardSetRepository: CardSetRepository,
     private val cardRepository: CardRepository,
+    private val cardCorrectionService: CardCorrectionService,
     private val feedService: FeedService,
     private val cursorService: CursorService,
     private val objectMapper: ObjectMapper,
@@ -54,7 +55,7 @@ class CardService(
                 languages = question.languages,
                 limit = limit,
             )
-        val cards =
+        val changedCards =
             cardRepository.findChanges(
                 revision = position.revision,
                 afterId = if (isPastSets) afterId else "",
@@ -64,6 +65,13 @@ class CardService(
                 languages = question.languages,
                 limit = limit,
             )
+        val corrections = cardCorrectionService.findFor(changedCards.map { it.id }.toTypedArray())
+        val cards =
+            changedCards.map { card ->
+                val body = cardCorrectionService.effectiveBody(card.id, card.body, corrections)
+                val json = if (card.isRemoved) null else StoredJson(cardJson(body, card.smallImage, card.largeImage))
+                CatalogChange(card.revision, isCard = true, card.id, json)
+            }
 
         // Both are in order already, and a stable sort keeps the order of the ids as the database has it.
         val changes = (sets + cards).sortedWith(compareBy<CatalogChange> { it.revision }.thenBy { it.isCard })
@@ -105,19 +113,36 @@ class CardService(
 
     fun findVersionOfCardsIn(setId: String): ContentVersion = cardRepository.findVersionOfSet(setId)
 
-    fun findCardsIn(setId: String): List<CardContent> = cardRepository.findContentOfSet(setId)
+    fun findCardsIn(setId: String): List<CardContent> = withCorrections(cardRepository.findContentOfSet(setId))
 
+    /** The card as the app gets it: what was delivered, with the corrections applied. */
     fun getCard(
         language: String,
         part: String,
-    ): Card =
-        joinCatalogId(language, part)
-            ?.let(cardRepository::findByIdAndIsRemovedFalse)
-            ?: throw CardNotFoundException()
+    ): String {
+        val card =
+            joinCatalogId(language, part)
+                ?.let(cardRepository::findByIdAndIsRemovedFalse)
+                ?: throw CardNotFoundException()
+        val corrections = cardCorrectionService.findFor(arrayOf(card.id))
+        val body = cardCorrectionService.effectiveBody(card.id, card.body, corrections)
+        return cardJson(body, card.smallImage, card.largeImage, card.details)
+    }
 
     fun findCards(
         @Valid input: CardIdsInput,
-    ): List<CardContent> = cardRepository.findContent(input.ids.distinct().toTypedArray())
+    ): List<CardContent> = withCorrections(cardRepository.findContent(input.ids.distinct().toTypedArray()))
+
+    /** The contents with the corrections applied, so that the app and the pages see what an administrator corrected. */
+    private fun withCorrections(contents: List<CardContent>): List<CardContent> {
+        if (contents.isEmpty()) {
+            return contents
+        }
+        val corrections = cardCorrectionService.findFor(contents.map { it.id }.toTypedArray())
+        return contents.map { content ->
+            content.withBody(cardCorrectionService.effectiveBody(content.id, content.body, corrections))
+        }
+    }
 
     /** The id of a set that is there. */
     fun requireSet(

@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.card.delivery
 
+import dk.frankbille.kortopia.server.card.CardCorrectionService
 import dk.frankbille.kortopia.server.card.CardRepository
 import dk.frankbille.kortopia.server.card.CardSetRepository
 import dk.frankbille.kortopia.server.card.index.CardIndexService
@@ -23,6 +24,7 @@ class DeliveredCardService(
     private val cardRepository: CardRepository,
     private val cardSetRepository: CardSetRepository,
     private val cardIndexService: CardIndexService,
+    private val cardCorrectionService: CardCorrectionService,
     private val priceDayMarkService: PriceDayMarkService,
     private val clock: Clock,
 ) {
@@ -84,7 +86,9 @@ class DeliveredCardService(
     ) {
         if (cards.isNotEmpty()) {
             cardBatchRepository.saveCards(cards, change.revision, clock.millis())
-            cardIndexService.saveCards(cards.mapValues { (_, content) -> content.body })
+            // The index follows what the app gets, so corrections are applied to what was delivered.
+            val bodies = cards.mapValues { (_, content) -> content.body }
+            cardIndexService.saveCards(cardCorrectionService.effectiveBodies(bodies))
         }
     }
 

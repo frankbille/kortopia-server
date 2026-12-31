@@ -100,6 +100,7 @@ class BackofficeAnswersTest {
             "/backoffice/cards/en/card/moss1-001/small",
             "/backoffice/cards/en/card/moss1-001/large",
             "/backoffice/cards/en/card/moss1-002/small",
+            "/backoffice/corrections",
             "/backoffice/missing",
             "/backoffice/missing/pictures",
             "/backoffice/missing/pictures/csv",

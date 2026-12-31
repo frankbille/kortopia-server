@@ -23,10 +23,14 @@ interface CardRepository : JpaRepository<Card, String> {
     @Query("SELECT DISTINCT card.setId FROM Card card WHERE anyOf(card.setId, :setIds) AND card.isRemoved = FALSE")
     fun findSetIdsWithCards(setIds: Array<String>): Set<String>
 
-    /** The first after a position that had changed by [lastRevision]. */
+    /** The body as it was delivered, without loading the entity: a writer must not load what it changes with a query. */
+    @Query("SELECT card.body FROM Card card WHERE card.id = :id")
+    fun findBodyById(id: String): String?
+
+    /** The first after a position that had changed by [lastRevision]. As delivered; corrections are applied above. */
     @Query(
         """
-        SELECT new dk.frankbille.kortopia.server.card.CatalogChange(
+        SELECT new dk.frankbille.kortopia.server.card.ChangedCard(
             card.revision, card.id, card.body, card.isRemoved, card.smallImage, card.largeImage
         )
         FROM Card card
@@ -45,7 +49,7 @@ interface CardRepository : JpaRepository<Card, String> {
         isAnyLanguage: Boolean,
         languages: Collection<String>,
         limit: Limit,
-    ): List<CatalogChange>
+    ): List<ChangedCard>
 
     /** With removed cards too. The count catches a card that has been moved to another set. */
     @Query(
@@ -61,7 +65,7 @@ interface CardRepository : JpaRepository<Card, String> {
 
     @Query(
         """
-        SELECT new dk.frankbille.kortopia.server.card.CardContent(card.body, card.smallImage, card.largeImage)
+        SELECT new dk.frankbille.kortopia.server.card.CardContent(card.id, card.body, card.smallImage, card.largeImage)
         FROM Card card
         WHERE card.setId = :setId AND card.isRemoved = FALSE
         ORDER BY card.position, card.id
@@ -71,12 +75,22 @@ interface CardRepository : JpaRepository<Card, String> {
 
     @Query(
         """
-        SELECT new dk.frankbille.kortopia.server.card.CardContent(card.body, card.smallImage, card.largeImage)
+        SELECT new dk.frankbille.kortopia.server.card.CardContent(card.id, card.body, card.smallImage, card.largeImage)
         FROM Card card
         WHERE anyOf(card.id, :ids) AND card.isRemoved = FALSE
         """,
     )
     fun findContent(ids: Array<String>): List<CardContent>
+
+    /** With those that are removed too: a removed card keeps its corrections, and the list shows them. */
+    @Query(
+        """
+        SELECT new dk.frankbille.kortopia.server.card.CardContent(card.id, card.body, card.smallImage, card.largeImage)
+        FROM Card card
+        WHERE anyOf(card.id, :ids)
+        """,
+    )
+    fun findContentWithRemoved(ids: Array<String>): List<CardContent>
 
     @Modifying
     @Query(
@@ -88,6 +102,21 @@ interface CardRepository : JpaRepository<Card, String> {
     )
     fun remove(
         ids: Array<String>,
+        revision: Long,
+        updatedAt: Long,
+    )
+
+    /** Raises the number of the card without touching what was delivered: a correction changes what the app gets. */
+    @Modifying
+    @Query(
+        """
+        UPDATE Card card
+        SET card.revision = :revision, card.updatedAt = :updatedAt
+        WHERE card.id = :id
+        """,
+    )
+    fun raiseRevision(
+        id: String,
         revision: Long,
         updatedAt: Long,
     )

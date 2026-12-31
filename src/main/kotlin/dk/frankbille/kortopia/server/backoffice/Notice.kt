@@ -19,6 +19,11 @@ enum class Notice(
     ),
     WITHDRAWN("The key is withdrawn, and no longer works."),
     FETCH_AGAIN("All apps fetch everything again the next time they sync."),
+    CARD_CORRECTED("The corrections are saved. The apps get the card as it is now, the next time they sync."),
+    CORRECTION_TAKEN_BACK(
+        "The correction is taken back. The apps get the card as the source has it now, the next time they sync.",
+    ),
+    NOTHING_CHANGED("Nothing was changed, and the apps hear of nothing."),
     ;
 
     private val parameter = name.lowercase().replace('_', '-')

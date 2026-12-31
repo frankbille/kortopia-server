@@ -12,6 +12,7 @@ import java.net.URLEncoder
 object PageAddresses {
 
     const val CARDS = "$BACKOFFICE/cards"
+    const val CORRECTIONS = "$BACKOFFICE/corrections"
     const val MISSING = "$BACKOFFICE/missing"
     const val PRICES = "$BACKOFFICE/prices"
     const val SCANS = "$BACKOFFICE/scans"
@@ -50,6 +51,12 @@ object PageAddresses {
     fun set(setId: String): String = buildBelow(setId, "set")
 
     fun card(cardId: String): String = buildBelow(cardId, "card")
+
+    /** Where the corrections of a card are saved. */
+    fun cardCorrections(cardId: String): String = "${card(cardId)}/corrections"
+
+    /** Where one correction of a card is taken back. */
+    fun cardCorrectionTakeBack(cardId: String): String = "${card(cardId)}/corrections/take-back"
 
     /** A list of what is missing, as in `Kind` and `Show`. */
     fun missing(
