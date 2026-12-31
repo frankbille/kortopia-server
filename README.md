@@ -99,6 +99,9 @@ All are environment variables. The server refuses to start if something is missi
 | `KORTOPIA_SIGN_UP` | `false` | `true`: anybody can make a user. It then also tells whether a username is taken. Not together with a users' group |
 | `KORTOPIA_EXCHANGE_RATES` | `true` | `false`: fetch no exchange rates. Otherwise the server gets them from the European Central Bank once every working day, see below |
 | `KORTOPIA_EXCHANGE_RATES_URL` | the bank's file | Another address with a file of the same kind, for trying things out |
+| `KORTOPIA_SCAN_RESULTS` | `true` | `false`: take in no results of scans, and the app is told so. Users can still see and delete what is there |
+| `KORTOPIA_SCAN_DAYS` | `365` | How many days after it was made a scan is deleted, from 1 to 3650 |
+| `KORTOPIA_SCANS_PER_USER` | `10000` | The most scans a user can have, and as many replays of them, from 1 to 100000. The oldest go first |
 | `KORTOPIA_TRUST_PROXY` | `false` | `true` behind a proxy, and **only** then: it says who is asking, which limits how often one address can try to sign in |
 | `KORTOPIA_SESSION_DAYS` | `180` | How long a device stays signed in without being used |
 | `KORTOPIA_PUBLIC_URL` | none | The server's https address. Needed for signing in with a provider |

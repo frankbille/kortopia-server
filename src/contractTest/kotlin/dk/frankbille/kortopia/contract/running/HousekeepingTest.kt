@@ -52,6 +52,7 @@ class HousekeepingTest {
         server.waitUntil("the old rows are gone", within = Duration.ofMinutes(3)) {
             names("SELECT id FROM portfolio_change") == listOf("younger")
         }
+        server.waitUntil("the old scans are gone") { names("SELECT id FROM scan") == listOf("younger") }
         server.waitUntil("the rates are saved") { names("SELECT day FROM exchange_rate").size == 3 }
         without.waitUntil("the other server has done the same", within = Duration.ofMinutes(3)) {
             without.database.rows("SELECT id FROM portfolio_change").isEmpty()
@@ -100,6 +101,12 @@ class HousekeepingTest {
         @Test
         fun `changes to portfolios are forgotten after 400 days`() {
             assertThat(names("SELECT id FROM portfolio_change")).containsExactly("younger")
+        }
+
+        @Test
+        fun `scans are deleted after 365 days, with their replays`() {
+            assertThat(names("SELECT id FROM scan")).containsExactly("younger")
+            assertThat(names("SELECT scan_id FROM scan_replay")).containsExactly("younger")
         }
     }
 
@@ -166,6 +173,39 @@ class HousekeepingTest {
         putInYearOld("younger", daysOld = 364)
         putInChange(server, "old", daysOld = 401)
         putInChange(server, "younger", daysOld = 399)
+        server.database.update("INSERT INTO scan_collection (user_id, number) SELECT id, 1 FROM app_user")
+        putInScan("old", daysOld = 366)
+        putInScan("younger", daysOld = 364)
+    }
+
+    /** With a replay of it. */
+    private fun putInScan(
+        id: String,
+        daysOld: Long,
+    ) {
+        server.database.update(
+            """
+            INSERT INTO scan
+                (user_id, id, revision, scanned_at, device, app, data, system, answer, offered, considered, numbers,
+                 truth, outcome, same_picture, number_reading)
+            SELECT id, ?, 1, ?, 'iPhone18,1', '1.0', 'moss/1', '26.5', 'GAVE_UP', '', '', '',
+                'UNKNOWN', 'GAVE_UP', FALSE, 'NONE'
+            FROM app_user
+            """.trimIndent(),
+            id,
+            daysAgo(daysOld),
+        )
+        server.database.update(
+            """
+            INSERT INTO scan_replay
+                (user_id, scan_id, app, data, received_at, system, answer, offered, considered, numbers,
+                 outcome, same_picture, number_reading)
+            SELECT id, ?, '1.1', 'moss/1', ?, '26.5', 'GAVE_UP', '', '', '', 'GAVE_UP', FALSE, 'NONE'
+            FROM app_user
+            """.trimIndent(),
+            id,
+            now,
+        )
     }
 
     /** What says itself when it ends. */

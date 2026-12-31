@@ -15,6 +15,10 @@ DELETE /api/v1/me/sessions/{session}               | 401 not_signed_in      | 40
 POST /api/v1/me/identities                         | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
 DELETE /api/v1/me/identities/{identity}            | 401 not_signed_in      | 401 not_signed_in      | 404 not_found          | 404 not_found          | 403 not_allowed
 POST /api/v1/me/delete                             | 401 not_signed_in      | 401 not_signed_in      | 403 wrong_password     | 403 wrong_password     | 403 not_allowed
+GET /api/v1/me/scans                               | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+POST /api/v1/me/scans                              | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
+DELETE /api/v1/me/scans                            | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+POST /api/v1/me/scans/replays                      | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
 GET /api/v1/changes/cards                          | 200                    | 200                    | 200                    | 200                    | 200
 GET /api/v1/sets                                   | 200                    | 200                    | 200                    | 200                    | 200
 GET /api/v1/sets/{language}/{set}                  | 200                    | 200                    | 200                    | 200                    | 200

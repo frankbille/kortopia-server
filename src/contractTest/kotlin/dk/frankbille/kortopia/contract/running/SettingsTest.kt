@@ -5,6 +5,7 @@ import dk.frankbille.kortopia.contract.http.Client
 import dk.frankbille.kortopia.contract.server.TestServer
 import dk.frankbille.kortopia.contract.world.Drawings
 import dk.frankbille.kortopia.contract.world.MossHollow
+import dk.frankbille.kortopia.contract.world.Scans
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Nested
@@ -190,6 +191,76 @@ class SettingsTest {
 
             assertThat(session.expect(200).json.get("expiresAt").asLong())
                 .isCloseTo(System.currentTimeMillis() + days.toMillis(), within(60_000L))
+        }
+    }
+
+    @Nested
+    inner class ResultsOfScans {
+
+        @Test
+        fun `by default they are taken, kept for 365 days, and at most 10000 for each user`() {
+            TestServer().use { server ->
+                val mine = server.administrator().get("/me/scans").expect(200).json
+
+                assertThat(server.anonymous().get("/server").json.get("scanResults").asBoolean()).isTrue()
+                assertThat(mine.get("receiving").asBoolean()).isTrue()
+                assertThat(mine.get("keptDays").asInt()).isEqualTo(365)
+                assertThat(mine.get("mostScans").asInt()).isEqualTo(10_000)
+            }
+        }
+
+        @Test
+        fun `KORTOPIA_SCAN_RESULTS false takes none, and the app is told`() {
+            TestServer(settings = mapOf("KORTOPIA_SCAN_RESULTS" to "false")).use { server ->
+                val phone = server.administrator()
+
+                val answer = phone.post("/me/scans", Scans.scans())
+
+                assertThat(answer.status).isEqualTo(403)
+                assertThat(answer.text("code")).isEqualTo("scans_off")
+                assertThat(server.anonymous().get("/server").json.get("scanResults").asBoolean()).isFalse()
+                assertThat(phone.get("/me/scans").expect(200).json.get("receiving").asBoolean()).isFalse()
+            }
+        }
+
+        @Test
+        fun `KORTOPIA_SCAN_DAYS is how old a scan can be`() {
+            TestServer(settings = mapOf("KORTOPIA_SCAN_DAYS" to "30")).use { server ->
+                MossHollow.deliverCards(server.newDeliverer())
+                val phone = server.newUser("olga")
+                val scans = Scans.scans(Scans.scan(1, Scans.daysAgo(29)), Scans.scan(2, Scans.daysAgo(31)))
+
+                val answer = phone.post("/me/scans", scans).expect(200).json
+
+                assertThat(answer.get("scans").asInt()).isEqualTo(1)
+                assertThat(answer.get("refused").single().get("code").asString()).isEqualTo("too_old")
+                assertThat(phone.get("/me/scans").json.get("keptDays").asInt()).isEqualTo(30)
+            }
+        }
+
+        @Test
+        fun `KORTOPIA_SCANS_PER_USER is the most that are kept, and the oldest go first`() {
+            TestServer(settings = mapOf("KORTOPIA_SCANS_PER_USER" to "2")).use { server ->
+                MossHollow.deliverCards(server.newDeliverer())
+                val phone = server.newUser("peter")
+                val scans = Scans.scans(
+                    Scans.scan(1, Scans.daysAgo(1)),
+                    Scans.scan(2, Scans.daysAgo(3)),
+                    Scans.scan(3, Scans.daysAgo(2)),
+                )
+
+                phone.post("/me/scans", scans).expect(200)
+
+                server.waitUntil("the oldest scan is gone") { phone.get("/me/scans").json.get("scans").asInt() == 2 }
+                assertThat(server.database.rows("SELECT id FROM scan ORDER BY id").map { it.getValue("id") })
+                    .containsExactly(Scans.id(1), Scans.id(3))
+                assertThat(phone.get("/me/scans").json.get("mostScans").asInt()).isEqualTo(2)
+
+                val replays = listOf("1.1", "1.2", "1.3").map { Scans.replay(1) + ("app" to it) }
+                phone.post("/me/scans/replays", Scans.replays(*replays.toTypedArray())).expect(200)
+
+                server.waitUntil("a replay is gone") { phone.get("/me/scans").json.get("replays").asInt() == 2 }
+            }
         }
     }
 

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('How close to the limits', ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/scans-parts :: head('How close to the limits', 'limits')}"></header>
+  <th:block th:replace="~{backoffice/scans-parts :: apps}"></th:block>
+  <p th:if="${page.rules.isEmpty()}">Nobody has sent any scans that show this yet.</p>
+  <th:block th:unless="${page.rules.isEmpty()}">
+    <nav th:replace="~{backoffice/parts :: choices('Rule', ${page.rules})}"></nav>
+    <nav th:replace="~{backoffice/parts :: choices('Measure', ${page.measures})}"></nav>
+    <p th:unless="${page.aboutAsked}">From <strong th:text="${format.count(page.table.right, 'right answer')}">960 right answers</strong> and <strong th:text="${format.count(page.table.wrong, 'wrong one')}">28 wrong ones</strong> by this rule.
+      <span th:if="${page.group.samePicture > 0}" th:text="${format.count(page.group.samePicture, 'more is', 'more are')} + ' left out, as the two cards have the same picture.'">12 more are left out, as the two cards have the same picture.</span>
+      <span th:text="'Together they are of ' + ${format.count(page.cards, 'different card')} + '.'">Together they are of 380 different cards.</span></p>
+    <p th:if="${page.aboutAsked}">Here the scanner asked. In <strong th:text="${format.number(page.table.right)}">45</strong> of them the most alike card was the right one, and in <strong th:text="${format.number(page.table.wrong)}">35</strong> it wasn't. <span th:text="'Together they are of ' + ${format.count(page.cards, 'different card')} + '.'">Together they are of 60 different cards.</span></p>
+    <p class="few" th:if="${!page.enough}"><span class="icon" aria-hidden="true">!</span> <strong>Too few to move a limit by.</strong> It takes at least 30 right ones and 10 wrong ones, of 10 different cards, to see a pattern.</p>
+    <p th:if="${page.table.rows.isEmpty()}" th:text="${page.aboutAsked and page.measure.name() == 'FRAMES' ? 'It is only known how many frames it took when the scanner answered.' : 'None of them says this.'}">None of them says this.</p>
+    <th:block th:unless="${page.table.rows.isEmpty()}">
+      <div class="table" tabindex="0">
+        <table class="tight limits">
+          <thead>
+            <tr><th th:text="${page.measure.title}">How alike</th><th class="number" th:text="${page.aboutAsked ? 'Most alike was right' : 'Right'}">Right</th><th class="number" th:text="${page.aboutAsked ? 'It was another' : 'Wrong'}">Wrong</th>
+              <th class="number" th:text="${page.aboutAsked ? 'Limit here: right gained' : 'Limit here: right lost'}">Limit here: right lost</th><th class="number" th:text="${page.aboutAsked ? 'Limit here: wrong let in' : 'Limit here: wrong stopped'}">Limit here: wrong stopped</th></tr>
+          </thead>
+          <tbody>
+            <tr th:each="row : ${page.table.rows}" th:classappend="${row.limit} ? 'limit'">
+              <td class="day"><span th:text="${row.title}">0.70</span> <strong th:if="${row.limit}">The limit now</strong></td>
+              <td class="number"><span th:text="${format.number(row.right)}">120</span> <svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path class="right" th:attr="d=${row.rightBar}"></path></svg></td>
+              <td class="number"><span th:text="${format.number(row.wrong)}">8</span> <svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path class="wrong" th:attr="d=${row.wrongBar}"></path></svg></td>
+              <td class="number"><th:block th:if="${row.rightMoved != null}"><span th:text="${format.number(row.rightMoved)}">24</span> <span class="more" th:if="${page.enough}" th:text="${format.share(row.rightMoved, page.table.right)}">2%</span></th:block><th:block th:if="${row.rightMoved == null}">–</th:block></td>
+              <td class="number"><th:block th:if="${row.wrongMoved != null}"><span th:text="${format.number(row.wrongMoved)}">20</span> <span class="more" th:if="${page.enough}" th:text="${format.share(row.wrongMoved, page.table.wrong)}">71%</span></th:block><th:block th:if="${row.wrongMoved == null}">–</th:block></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note" th:unless="${page.aboutAsked}">Each line is from its number to the next. The two last columns say what would have happened to these scans if the limit had been there. <th:block th:if="${page.measure.name() == 'FRAMES'}">With more frames, a right answer isn't always lost: it may only come later.</th:block></p>
+      <p class="note" th:if="${page.aboutAsked}">Each line is from its number to the next. The two last columns say how many the scanner would have answered by itself if the limit had been there, had this been the only thing that held it back.</p>
+      <details>
+        <summary>How to read this</summary>
+        <ul class="links">
+          <li><strong>How alike</strong>: the card that the scanner answered with, compared with the saved picture. 1 is the same picture.</li>
+          <li><strong>How far ahead of the next</strong>: how much more alike it was than the next card. Under 0 means that another card was more alike, and the number decided.</li>
+          <li><strong>How many frames</strong>: pictures from the camera before the scanner answered.</li>
+          <li>The bars show where the right ones are, and where the wrong ones are. Each colour has its own scale, as there are many more right ones.</li>
+          <li>Each limit is shown as if it was the only one. The scanner uses them together, on several frames, and only one picture of a scan is saved. So this says where to look, and a new version has to be tried on saved scans before it is known to be better: see "Two versions".</li>
+          <li>A stricter limit doesn't make a wrong answer right. The scanner asks instead, or gives up.</li>
+          <li>The limit now is that of the picture rule in the app when this page was made. The other rules have no such limits.</li>
+        </ul>
+      </details>
+    </th:block>
+  </th:block>
+</main>
+</body>
+</html>

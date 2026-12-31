@@ -1,0 +1,27 @@
+POST /api/v1/me/scans/replays
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "scans": 1,
+  "replays": 1,
+  "refused": [
+    {
+      "id": "00000000-0000-7000-8000-000000000001",
+      "code": "invalid",
+      "detail": "answer must be one of card, asked, gave-up"
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000000001",
+      "code": "unknown_card",
+      "detail": "The server doesn't have one of the cards"
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000000002",
+      "code": "unknown_scan",
+      "detail": "The server doesn't have that scan"
+    }
+  ]
+}

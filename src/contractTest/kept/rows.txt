@@ -1248,6 +1248,88 @@ table price_source
     currency: USD
     day: 19886
 
+table scan
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-7000-8000-000000000002
+    revision: 2
+    scanned_at: <now + -2 days>
+    device: iPhone18,1
+    app: 1.0 (12)
+    data: vision2-crop1/42600
+    system: 26.5.1
+    answer: CARD
+    card_id: en/moss1-001
+    rule: artwork
+    frames: 3
+    offered: 
+    considered: en/moss1-001 9200\nen/moss1-002 6100
+    numbers: 1/98
+    similarity: 9200
+    margin: 3100
+    truth: CORRECTED
+    right_card_id: en/moss1-002
+    about_card_id: en/moss1-002
+    outcome: WRONG
+    right_place: 2
+    mixed_card_id: en/moss1-001
+    same_picture: false
+    number_reading: READ
+  a row
+    user_id: <Anna's id>
+    id: 00000000-0000-7000-8000-000000000003
+    revision: 1
+    scanned_at: <now + -2 days>
+    device: iPhone18,1
+    app: 1.0 (12)
+    data: vision2-crop1/42600
+    system: 26.5.1
+    answer: ASKED
+    card_id: -
+    rule: -
+    frames: -
+    offered: en/moss1-001\nen/moss1-002
+    considered: en/moss1-001 9200\nen/moss1-002 6100
+    numbers: 1/98
+    similarity: 9200
+    margin: 3100
+    truth: UNKNOWN
+    right_card_id: -
+    about_card_id: en/moss1-001
+    outcome: ASKED
+    right_place: -
+    mixed_card_id: -
+    same_picture: false
+    number_reading: READ
+
+table scan_collection
+  a row
+    user_id: <Anna's id>
+    number: 2
+
+table scan_replay
+  a row
+    user_id: <Anna's id>
+    scan_id: 00000000-0000-7000-8000-000000000002
+    app: 1.1 (20)
+    data: vision2-crop1/43000
+    received_at: <now>
+    system: 26.6
+    answer: GAVE_UP
+    card_id: -
+    rule: -
+    frames: -
+    offered: 
+    considered: 
+    numbers: 
+    similarity: -
+    margin: -
+    outcome: GAVE_UP
+    right_place: -
+    mixed_card_id: -
+    same_picture: false
+    number_reading: NONE
+
 table server_state
   a row
     id: 1

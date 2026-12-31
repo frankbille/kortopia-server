@@ -23,6 +23,7 @@ the European Central Bank <--- once a day --- exchange rates
 | `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
 | `portfolio.value` | What each portfolio was worth on each day |
 | `portfolio.move` | Gives a whole portfolio to another user, for an administrator |
+| `scan` | What the app's scanner answered, and what was right. `ScanIntakeService` takes it in, `JudgementService` judges it, and `ScanCleaningService` deletes what is too old or too much |
 | `housekeeping` | `HousekeepingService`: throws away what is no longer good for anything, and looks for work that was left |
 | `user` | The users, and who they are at the providers |
 | `session` | Who is signed in to the app and to the backoffice, and for how long a provider's group lets somebody in (`MembershipService`) |
@@ -170,6 +171,25 @@ each company, and why it is like this, is in [DECISIONS.md](DECISIONS.md#graded-
   portfolio with that image**: the other user would get the cards without their gradings. After going forward again, the days that it worked out can be wrong: run
   `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;` by hand and start the server again. What can't be put right is a graded copy that was changed meanwhile: it counts as not graded in the days before that change.
 
+## Scans
+
+What the scanner in the app answered, sent by users who said yes. How an app does it is in [API.md](API.md#what-came-of-scans), and why it is like this in [DECISIONS.md](DECISIONS.md#scans).
+
+`scan_collection` has a row for each user who has sent something, `scan` what the scanner answered and what is known about it, and `scan_replay` what a version answered later for the saved picture. Each belongs to the one before it, and deleting a user deletes all.
+
+- **A writer locks the user's row in `scan_collection`, and never the user's own row.** So sending scans can't hold up a portfolio. It takes no other lock. The number in the row is what makes a late message for deleted scans stop.
+- **Each scan is read by itself** (`ScanReadingService`), so one that is wrong is refused by itself. `ScanChecks` has the form of every field. All of them have a short limit, so there is no room for text. No message or log has anything of what was sent.
+- **What the scanner answered is written once.** Only `truth`, `right_card_id`, `revision` and what follows from them change, and only for a higher `revision`.
+- **The judgement is saved with the scan** (`JudgementService`): the outcome, how alike, how far ahead, which card it was mixed up with, and which card it is counted under. So the pages only add up. **When a rule in it changes, the scans that are there keep the
+  old one.** Judging them again would take a program that goes through them. Nobody has needed it.
+- **`SamePictureService` says if two cards have the same picture.** It has to be the same rule as the scanner's own (`sharingArtwork` in the app). When that changes, change this too.
+- **The limits that the page marks as those of now are in `LimitMeasure`**, copied from the app. When the app moves one, move it here.
+- **Cleaning has a thread of its own**, and takes 500 at a time in a transaction each. It is started once an hour, and when a user has more than there is room for. A request waits for one such part at most, so a user can have a few too many for a moment.
+- Rules, versions and kinds of devices that the server doesn't know are saved as they are, and the pages show their names.
+- Moving a portfolio to another user doesn't move the scans. They are about who scanned, and not about the cards one has.
+- **The pages are in `backoffice.scan`, and only count.** No query there reads a user, and no address has one. Two versions are compared by their replays of the same scans.
+- **One can go back to an image from before this.** It ignores the three tables, and deleting a user there deletes the scans too. The app gets `404` meanwhile, and what was sent is there when one goes forward again. Nothing is cleaned until then.
+
 ## The totals of prices for each day
 
 `price_day` has a row for each source, currency, language and day: how many prices, what they add up to, and how they compare with the last day before that had any. `price_jump` has the prices that look like faults. Only the
@@ -243,6 +263,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
   again whether they still are one. It takes the lock on `server_state` before anything else; a delivery takes that on its feed. Don't take both in the other order, nor touch `app_user` before it.
 - **Text from elsewhere that is kept or shown to administrators goes through `safeText`**: it takes out keys, emails and what can't be seen, and has a longest length.
 - Sessions and keys are random and stored as SHA-256. Passwords are Argon2id, at most two at a time because each takes 19 MB.
+- **Scans are the user's own**: every statement that isn't about totals has the user from the session. The backoffice shows no name with them, but whoever runs the server can read the database, as with portfolios.
 - Limits on attempts are in memory (`AttemptLimitService`), which is right as long as there is one server. An address's own limit comes first, so that one address can't lock somebody else out.
 - What a caller can make the server do is limited too: the size of requests, lines, files, pictures and answers, and only one picture is unpacked at a time. The server has 224 MB for all its data, and
   stops if it runs out. Think of that when something new comes from outside.
@@ -275,6 +296,7 @@ Needs only Docker and a JDK to start Gradle with (17 or newer); Gradle gets Java
 | `scripts/measure.py ghcr.io/frankbille/kortopia-server:try` | Measures it with a year of generated data |
 | `scripts/measure_fingerprints.py ghcr.io/frankbille/kortopia-server:try` | The same with 40,000 fingerprints, and with the memory limit on |
 | `scripts/measure_move.py ghcr.io/frankbille/kortopia-server:try` | Moves the largest portfolio there can be to another user, back and there again |
+| `scripts/measure_scans.py ghcr.io/frankbille/kortopia-server:try` | Sends 100,000 scans and opens the pages about them. With `--keep` it leaves the server running, to look at them |
 
 **How the tests work**: `Server` starts the whole server, and `Client` talks to it over HTTP, as the app does. **Every answer is checked against the contract**, and one that has a field or a status that isn't
 written down fails the test. `ContractTest` checks that the addresses are the same on both sides. So change `api/openapi.yaml` first. What the app gets must stay open for new fields: `ContractTest` fails if a type in an answer says `additionalProperties: false`, as a generated client would then refuse a newer server. Time stands still in the tests until they move it (`TestClock`). **No test uses the internet**: fetching exchange rates is turned off for all of them in `src/test/resources/config`, and those that are about it have a source of their own (`FakeBank`).

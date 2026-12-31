@@ -21,6 +21,8 @@ tags:
   - name: Server
   - name: Sign-in
   - name: Me
+  - name: Scans
+    description: What the app's scanner answered, sent by those who said yes to it. Never a picture.
   - name: Cards
   - name: Prices
   - name: Exchange rates
@@ -251,6 +253,67 @@ paths:
         "403": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/TooMany" }
+
+  # Scans -------------------------------------------------------------------------------------------------------------
+  /me/scans:
+    get:
+      tags: [Scans]
+      operationId: getScans
+      summary: How many of the user's scans the server has, and the number of their collection
+      description: Also when receiving is turned off, so that the user can always see and delete what is there.
+      responses:
+        "200": { description: "The user's collection", content: { application/json: { schema: { $ref: "#/components/schemas/ScanCollection" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [Scans]
+      operationId: sendScans
+      summary: Send what came of some scans, or what was said about them since
+      description: |
+        Each scan is sent with all that is known about it, and is named by its `id`. So it doesn't matter whether the server has it already.
+
+        - **The same again changes nothing.**
+        - **What the scanner answered is never changed.** Of a scan that the server has, only `truth` and `rightCard` are used, and only when `revision` is higher than the one it has.
+          So messages can arrive late, twice, or in the wrong order.
+        - A scan in `refused` will never be taken as it is: don't send it again. All the others are saved.
+        - `409 scans_deleted`: the user has deleted their scans since this `collection`. **Nothing was saved.** Forget all scans from before, also those that weren't sent yet, get the new number with
+          `GET /me/scans`, and go on with what is scanned from now on.
+        - `403 scans_off`: this server takes no scans. Nothing was saved. `GET /server` says so before anything is sent.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SentScans" } } } }
+      responses:
+        "200": { description: "What the server has now, and what it refused", content: { application/json: { schema: { $ref: "#/components/schemas/TakenScans" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
+    delete:
+      tags: [Scans]
+      operationId: deleteScans
+      summary: Delete all the user's scans, and what was sent about them
+      description: |
+        At once and for good. A new collection begins, and what is still on its way for the old one is refused with `409 scans_deleted`. Also when receiving is turned off.
+      responses:
+        "200": { description: "The new, empty collection", content: { application/json: { schema: { $ref: "#/components/schemas/ScanCollection" } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+  /me/scans/replays:
+    post:
+      tags: [Scans]
+      operationId: sendScanReplays
+      summary: Send what a version of the scanner answers for the saved pictures of scans
+      description: |
+        A replay is kept beside what the scanner answered when the card was scanned, and never replaces it. There is one for each scan, `app` and `data`; the same again changes nothing.
+
+        The server must have the scan already, or the replay is refused with `unknown_scan`. `409` and `403` are as for `POST /me/scans`.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/SentScanReplays" } } } }
+      responses:
+        "200": { description: "What the server has now, and what it refused", content: { application/json: { schema: { $ref: "#/components/schemas/TakenScans" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "413": { $ref: "#/components/responses/Problem" }
 
   # Cards -------------------------------------------------------------------------------------------------------------
   /changes/cards:
@@ -896,6 +959,9 @@ components:
         version: { type: string, description: "Of the server's code" }
         signUp: { type: boolean, description: "Can people make a user for themselves?" }
         publicCatalog: { type: boolean, description: "Can cards, prices, exchange rates and pictures be read without signing in?" }
+        scanResults:
+          type: boolean
+          description: Does the server take what came of scans? If this is `false` or isn't there, don't ask the user about it, and send nothing
         providers:
           type: array
           description: To sign in with, besides a password
@@ -994,6 +1060,137 @@ components:
       type: object
       additionalProperties: false
       properties: { password: { type: string, maxLength: 200 } }
+
+    ScanCollection:
+      type: object
+      required: [receiving, collection, scans, replays, keptDays, mostScans]
+      properties:
+        receiving: { type: boolean, description: "As `scanResults` in `GET /server`" }
+        collection: { type: integer, format: int64, description: "Send it with every scan. It becomes another when the user deletes their scans" }
+        scans: { type: integer, format: int64, description: "How many of the user's scans the server has" }
+        replays: { type: integer, format: int64, description: "How many answers for saved pictures it has beside them" }
+        keptDays: { type: integer, format: int64, description: "How many days after it was made a scan is deleted" }
+        mostScans: { type: integer, format: int64, description: "The most of each that a user can have. The oldest go first" }
+    SentScans:
+      type: object
+      additionalProperties: false
+      required: [collection, scans]
+      properties:
+        collection: { type: integer, format: int64, description: "From `GET /me/scans`" }
+        scans: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/SentScan" } }
+    SentScan:
+      type: object
+      additionalProperties: false
+      required: [id, revision, at, app, system, device, data, answer, truth]
+      description: |
+        There is no field for a picture, and none for text that the camera has read, but for card numbers. **Send no others**: a scan with a field that isn't here is refused.
+      properties:
+        id: { $ref: "#/components/schemas/Uuid", description: "Made by the app, and always the same for the same scan. No two phones may make the same" }
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          description: 1 when nothing has been said about the scan yet, and one more each time something is. The highest one counts
+        at: { $ref: "#/components/schemas/Time", description: "When it was scanned. A time in the future is saved as now" }
+        app: { $ref: "#/components/schemas/ScannerApp" }
+        system: { $ref: "#/components/schemas/ScannerSystem" }
+        device: { type: string, maxLength: 30, pattern: "^[A-Za-z]{1,20}[0-9]{1,3}(,[0-9]{1,3}|_[0-9]{1,3})?$", description: "The kind of device", examples: ["iPhone18,1"] }
+        data: { $ref: "#/components/schemas/ScannerData" }
+        answer: { $ref: "#/components/schemas/ScannerAnswer" }
+        card: { $ref: "#/components/schemas/CardId", description: "With `answer` `card`: the card that it answered with" }
+        rule: { $ref: "#/components/schemas/ScannerRule" }
+        frames: { type: integer, minimum: 1, maximum: 1000000, description: "How many frames of the camera it took to answer, if that is known" }
+        cards: { $ref: "#/components/schemas/OfferedCards" }
+        considered: { $ref: "#/components/schemas/ConsideredCards" }
+        numbers: { $ref: "#/components/schemas/ReadNumbers" }
+        truth:
+          type: string
+          enum: [unknown, confirmed, corrected, wrong]
+          description: |
+            What is known about the scan by now.
+
+            - `unknown`: nobody has said anything, or what was said is taken back. It never counts as right.
+            - `confirmed`: a card was added from it, `rightCard`. It is probably the right one.
+            - `corrected`: the answer was wrong, and the user found the right one, `rightCard`.
+            - `wrong`: the answer was wrong, and nobody has said which card it was.
+        rightCard: { $ref: "#/components/schemas/CardId", description: "The card it really was. Needed with `confirmed` and `corrected`, and only sent with them" }
+    SentScanReplays:
+      type: object
+      additionalProperties: false
+      required: [collection, replays]
+      properties:
+        collection: { type: integer, format: int64, description: "From `GET /me/scans`" }
+        replays: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/SentScanReplay" } }
+    SentScanReplay:
+      type: object
+      additionalProperties: false
+      required: [scan, app, system, data, answer]
+      description: As for a scan, but for the picture that was saved of it. A field that isn't here is refused.
+      properties:
+        scan: { $ref: "#/components/schemas/Uuid", description: "The `id` of the scan" }
+        app: { $ref: "#/components/schemas/ScannerApp" }
+        system: { $ref: "#/components/schemas/ScannerSystem" }
+        data: { $ref: "#/components/schemas/ScannerData" }
+        answer: { $ref: "#/components/schemas/ScannerAnswer" }
+        card: { $ref: "#/components/schemas/CardId", description: "With `answer` `card`: the card that it answered with" }
+        rule: { $ref: "#/components/schemas/ScannerRule" }
+        cards: { $ref: "#/components/schemas/OfferedCards" }
+        considered: { $ref: "#/components/schemas/ConsideredCards" }
+        numbers: { $ref: "#/components/schemas/ReadNumbers" }
+    ScannerApp: { type: string, maxLength: 40, pattern: "^[0-9]{1,5}(\\.[0-9]{1,5}){0,3}( \\([0-9]{1,10}(\\.[0-9]{1,5}){0,2}\\))?$", description: "The version of the app, with its build", examples: ["1.0 (12)"] }
+    ScannerSystem: { type: string, maxLength: 20, pattern: "^[0-9]{1,4}(\\.[0-9]{1,4}){0,3}$", description: "The version of iOS", examples: ["26.5.1"] }
+    ScannerData:
+      type: string
+      maxLength: 50
+      pattern: "^[a-z0-9]+(-[a-z0-9]+){0,5}/[0-9]{1,8}$"
+      description: What the scanner compared with. The method of the fingerprints, and how many cards it had. The server needn't know the method
+      examples: ["vision2-crop1/42600"]
+    ScannerRule:
+      type: string
+      maxLength: 30
+      pattern: "^[a-z][A-Za-z0-9]*$"
+      description: |
+        With `answer` `card`: the rule that it answered by, as the scanner names it. `number`, `artwork` and `numberOnly` are the ones there are now. One that the server doesn't know is taken too.
+      examples: [artwork]
+    ScannerAnswer:
+      type: string
+      enum: [card, asked, gave-up]
+      description: |
+        - `card`: one card. Needs `card` and `rule`.
+        - `asked`: it asked which of some cards it was. Needs `cards`.
+        - `gave-up`: a card was in view for a while, and it never answered.
+    OfferedCards: { type: array, minItems: 1, maxItems: 12, items: { $ref: "#/components/schemas/CardId" }, description: "With `answer` `asked`: the cards to choose between" }
+    ConsideredCards:
+      type: array
+      maxItems: 12
+      description: The 12 cards that were most like the saved picture, at most. Each card once
+      items: { $ref: "#/components/schemas/ConsideredCard" }
+    ConsideredCard:
+      type: object
+      additionalProperties: false
+      required: [card, similarity]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        similarity: { type: number, minimum: -1.01, maximum: 1.01, description: "How alike, where 1 is the same. A little more than 1 can come from rounding, and is saved as 1" }
+    ReadNumbers:
+      type: array
+      maxItems: 12
+      description: The card numbers that were read in the saved picture. Only what has the form of one, and never other text. Left out if none was
+      items: { type: string, maxLength: 12, pattern: "^(([A-Z]{1,4} ?)?[0-9]{1,3}[a-z]?(/[A-Z]{0,4}[0-9]{1,3})?|[0-9]{1,3}/[A-Z]{1,3}-P)$", examples: ["12/98", "TG1/TG30", "SVP 45", "12/SV-P"] }
+    TakenScans:
+      type: object
+      required: [scans, replays, refused]
+      properties:
+        scans: { type: integer, format: int64, description: "How many of the user's scans the server has now" }
+        replays: { type: integer, format: int64, description: "How many replays it has beside them" }
+        refused: { type: array, items: { $ref: "#/components/schemas/RefusedScan" } }
+    RefusedScan:
+      type: object
+      required: [id, code, detail]
+      properties:
+        id: { type: string, description: "Of the scan, as it was sent. Empty if it wasn't an id" }
+        code: { type: string, description: "`invalid`, `unknown_card`, `too_old`, or `unknown_scan` for a replay" }
+        detail: { type: string }
 
     CardSet:
       type: object

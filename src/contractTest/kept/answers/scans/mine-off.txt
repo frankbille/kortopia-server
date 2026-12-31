@@ -1,0 +1,14 @@
+GET /api/v1/me/scans
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "receiving": false,
+  "collection": 1,
+  "scans": 0,
+  "replays": 0,
+  "keptDays": 365,
+  "mostScans": 10000
+}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Scans', ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/scans-parts :: head('Scans', '')}"></header>
+  <p class="notice" th:unless="${page.receiving}">Receiving is turned off in the server's settings, and the app sends nothing. This is what came before.</p>
+  <th:block th:replace="~{backoffice/scans-parts :: apps}"></th:block>
+  <p th:if="${page.all.scans == 0}">Nobody has sent any scans yet.</p>
+  <th:block th:unless="${page.all.scans == 0}">
+    <p>From <strong th:text="${format.count(page.all.scans, 'scan')}">1,500 scans</strong> of <strong th:text="${format.count(page.all.cards, 'different card')}">430 different cards</strong>.
+      <span th:text="'For ' + ${format.number(page.all.known)} + ' of them the scanner answered and we know if it was right. They are of ' + ${format.count(page.all.knownCards, 'different card')} + '.'">For 1,000 of them the scanner answered and we know if it was right. They are of 380 different cards.</span></p>
+    <p th:replace="~{backoffice/scans-parts :: few(${page.all.knownEnough}, ${page.all})}"></p>
+    <dl class="tiles five">
+      <div th:replace="~{backoffice/scans-parts :: tile('Right', ${page.all.right}, ${page.all.known}, ${page.all.knownEnough}, 'known answers')}"></div>
+      <div th:replace="~{backoffice/scans-parts :: tile('Same picture', ${page.all.samePicture}, ${page.all.known}, ${page.all.knownEnough}, 'known answers')}"></div>
+      <div th:replace="~{backoffice/scans-parts :: tile('Wrong', ${page.all.wrong}, ${page.all.known}, ${page.all.knownEnough}, 'known answers')}"></div>
+      <div th:replace="~{backoffice/scans-parts :: tile('Asked', ${page.all.asked}, ${page.all.scans}, ${page.all.enough}, 'scans')}"></div>
+      <div th:replace="~{backoffice/scans-parts :: tile('Gave up', ${page.all.gaveUp}, ${page.all.scans}, ${page.all.enough}, 'scans')}"></div>
+    </dl>
+    <p class="note" th:if="${page.asked.known > 0}" th:text="'Where it asked and we know the card, the right one was the most alike in ' + ${format.number(page.asked.rightFirst)} + ' of ' + ${format.number(page.asked.known)} + ${page.asked.rightNowhere > 0 ? ', and not considered at all in ' + format.number(page.asked.rightNowhere) : ''} + '.'">Where it asked and we know the card, the right one was the most alike in 45 of 80.</p>
+    <details>
+      <summary>What the numbers mean</summary>
+      <ul class="links">
+        <li><strong>Right</strong>: the card was added from the scan. That is probably right, as somebody may add another card than the one they scanned.</li>
+        <li><strong>Same picture</strong>: it was another card that looks the same, such as a reprint. The scanner saw the right picture, but not which of the cards it was. So it isn't counted as wrong.</li>
+        <li><strong>Wrong</strong>: somebody said that it was the wrong card.</li>
+        <li><strong>Asked</strong>: the scanner asked which of some cards it was. Choosing one of them says nothing bad about the scanner.</li>
+        <li><strong>Gave up</strong>: a card was in view for a while, and the scanner never answered.</li>
+        <li>The app leaves out most scans that nobody said anything about. So the shares of asked and gave up are of the scans that were sent, not of all that were made.</li>
+        <li th:text="'Scans are deleted ' + ${format.count(page.keptDays, 'day')} + ' after they were made.'">Scans are deleted 365 days after they were made.</li>
+      </ul>
+    </details>
+
+    <h2>Split by</h2>
+    <nav th:replace="~{backoffice/parts :: choices('Split by', ${page.splits})}"></nav>
+    <p th:if="${page.rows.isEmpty()}">The scanner hasn't answered with a card yet.</p>
+    <th:block th:unless="${page.rows.isEmpty()}">
+      <div class="table" tabindex="0">
+        <table class="scans" th:with="byRule=${page.split.name() == 'RULE'}">
+          <thead><tr><th th:text="${page.split.title}">Rule</th><th class="number">Right</th><th class="number">Same picture</th><th class="number">Wrong</th><th class="number" th:if="${byRule}">Another number read</th><th class="number" th:unless="${byRule}">Asked</th><th class="number" th:unless="${byRule}">Gave up</th></tr></thead>
+          <tbody>
+            <tr th:each="row : ${page.rows}">
+              <td class="title"><a th:remove="${row.address != null ? 'none' : 'tag'}" th:href="${row.address}" th:text="${row.title}">Picture</a> <span class="more" th:if="${row.note != null}" th:text="${row.note}">en/moss1</span> <span class="more" th:text="${format.count(row.group.scans, 'scan')} + ' of ' + ${format.count(row.group.cards, 'card')}">1,500 scans of 430 cards</span></td>
+              <td class="number" th:replace="~{backoffice/scans-parts :: share(${row.group.right}, ${row.group.known}, ${row.group.knownEnough})}">96%</td>
+              <td class="number" th:replace="~{backoffice/scans-parts :: share(${row.group.samePicture}, ${row.group.known}, ${row.group.knownEnough})}">1%</td>
+              <td class="number" th:replace="~{backoffice/scans-parts :: share(${row.group.wrong}, ${row.group.known}, ${row.group.knownEnough})}">3%</td>
+              <th:block th:if="${byRule}"><td class="number" th:replace="~{backoffice/scans-parts :: share(${row.group.otherNumber}, ${row.group.known}, ${row.group.knownEnough})}">2%</td></th:block>
+              <th:block th:unless="${byRule}">
+                <td class="number" th:replace="~{backoffice/scans-parts :: share(${row.group.asked}, ${row.group.scans}, ${row.group.enough})}">8%</td>
+                <td class="number" th:replace="~{backoffice/scans-parts :: share(${row.group.gaveUp}, ${row.group.scans}, ${row.group.enough})}">5%</td>
+              </th:block>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Right, same picture and wrong are shares of the answers where we know if they were right<th:block th:if="${page.split.name() == 'RULE'}">, and so is another number read: the number on the right card wasn't read, but some other one was</th:block><th:block th:unless="${page.split.name() == 'RULE'}">. Asked and gave up are shares of all scans</th:block>.<th:block th:if="${page.split.name() == 'LANGUAGE' or page.split.name() == 'SET'}"> A scan counts where the right card is. If that isn't known, it counts where the card is that the scanner answered with, or else the most alike one.</th:block></p>
+      <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
+    </th:block>
+  </th:block>
+</main>
+</body>
+</html>

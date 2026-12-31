@@ -306,6 +306,83 @@ It works as `/changes/prices`. Save each day by `source`, `currency` and `day`; 
 - Ask after `/portfolio/sync`. The days are worked out just after the answer, so what was sent a moment ago may first be there next time.
 - Send `at` with a `change` too. Without it, a version that was changed offline counts from the day it reached the server.
 
+### What came of scans
+
+A user can say yes to sending what the scanner answered, so that it can be made better. It is never the picture. The contract has every field. This is how an app does it with what it saves in `log.jsonl`.
+
+**May it be sent?** `GET /server` has `scanResults`. If it is `false` or isn't there, as on an older server, don't ask the user, and send nothing. Otherwise ask them, and send only after a yes. Then get the number of their collection:
+
+```
+GET /me/scans     -> {"receiving": true, "collection": 1, "scans": 0, "replays": 0, "keptDays": 365, "mostScans": 10000}
+```
+
+**Send** up to 100 at a time. 50 is a good number, and the most is 256 KB in a request.
+
+```
+POST /me/scans
+{"collection": 1, "scans": [
+  {"id": "0b0e7c1e-52a5-5d0c-9d0a-3f6c1f0e8a11", "revision": 2, "at": 1907755200000, "app": "1.0 (12)", "system": "26.5.1", "device": "iPhone18,1", "data": "vision2-crop1/42600",
+   "answer": "card", "card": "en/moss1-001", "rule": "artwork", "frames": 4, "considered": [{"card": "en/moss1-001", "similarity": 0.83}, {"card": "en/moss1-002", "similarity": 0.71}],
+   "numbers": ["1/98"], "truth": "confirmed", "rightCard": "en/moss1-001"}]}
+
+-> {"scans": 1, "replays": 0, "refused": []}
+```
+
+**The two that make it safe to send again:**
+
+- **`id` names the scan, for good.** Make one random UUID the first time the app runs, and keep it. The `id` of a scan is then UUID version 5, with that one as the namespace and the name of the saved frame as the text. So nothing has to be saved
+  for each scan, and two phones never make the same one. Don't use the name of the frame by itself: two phones can have the same.
+- **`revision` says which message is the newest.** It is the number of lines in the log about that frame, with the first one: 1 for a scan that nothing was said about. The log is only added to, so it only grows. The server keeps the truth with the highest one, and it doesn't
+  matter if messages come late, twice or in the wrong order. Always send the whole scan. What the scanner answered is taken the first time and never changed.
+
+**So the app only has to remember the last `revision` that the server took of each scan**, and send those that have a higher one now. If it forgets, it can send all of them again.
+
+| Field | From the log |
+|---|---|
+| `at` | The name of the frame, which is a time in milliseconds |
+| `app`, `system`, `device`, `data` | The same names. **Lines from before the app saved them can't be sent** |
+| `answer` | `scan` is `card`, `choose` is `asked`, `abandoned` is `gave-up` |
+| `card`, `rule` | `card` and `how`, only with `card` |
+| `frames` | `frames`. Leave it out where the log doesn't have it, which is all but `scan` |
+| `cards` | `cards`, only with `asked` |
+| `considered` | `considered`, the best 12. The card that it answered with has to be among them, or nobody can see how close it was |
+| `numbers` | `numbers`. Leave out what doesn't have the form in the contract: one that hasn't means that the whole scan is refused |
+| `truth`, `rightCard` | What `SavedScan` makes of the lines. `unknown` when nothing is known, and after `undone` |
+
+- **Card ids have their language**: `en/moss1-001`. The log leaves `en/` out, and `ScanLogLine.full` puts it back.
+- `picked` says nothing about what is right, but it is a line, so it counts in `revision`.
+- `ms`, `similarity`, `margin` and `stamped` have no field. The server works the two in the middle out from `considered`. **A field that the contract doesn't have refuses the scan**, so that nothing gets in that nobody has thought of.
+- An unknown scan can be sent too, and is never counted as right.
+
+**What the answers mean**
+
+| Answer | What to do |
+|---|---|
+| `200`, with some in `refused` | All others are saved. Never send those again with the same `revision`. `invalid`: it doesn't follow the contract. `unknown_card`: the server doesn't have one of the cards, perhaps because the app's cards are newer. `too_old`: it is older than `keptDays`. `detail` says more, for the log |
+| `409 scans_deleted` | The user has deleted their scans, perhaps on another device. **Nothing was saved.** Mark all scans that were made until now as never to be sent, get the new number with `GET /me/scans`, and go on with new ones |
+| `403 scans_off` | The server takes none any more. Stop asking and sending. Look at `GET /server` another day |
+| `400`, `413` | The request itself is wrong, or too large. The same one never works |
+| Anything else, or no network | Try again later, with the same |
+
+`refused` has the `id` as it was sent. It is empty when it wasn't a UUID, so check that before sending.
+
+**Deleting**: `DELETE /me/scans` deletes all of them at once, with their replays, and answers with the new collection. Save its number, and never send a scan from before again. A message that was on its way arrives with the old number and is refused. It also works
+when the server takes no more. When the user takes their yes back, stop sending, and offer to delete. Deleting the user deletes them too.
+
+**Replays** are what a version of the scanner answers for the pictures the app has saved. They make it possible to compare two versions on the same scans.
+
+```
+POST /me/scans/replays
+{"collection": 1, "replays": [
+  {"scan": "0b0e7c1e-52a5-5d0c-9d0a-3f6c1f0e8a11", "app": "1.1 (14)", "system": "26.5.1", "data": "vision2-crop1/42600", "answer": "asked", "cards": ["en/moss1-001", "en/moss1-002"],
+   "considered": [{"card": "en/moss1-001", "similarity": 0.83}, {"card": "en/moss1-002", "similarity": 0.81}]}]}
+```
+
+- There is one for each scan, `app` and `data`. The first one is kept, and the same again changes nothing.
+- **Send them for the version in use too, and not only for a new one.** The answer from the camera saw many frames and the replay only one, so they are never compared with each other. A new version needs an older one's replays beside it.
+- The scan has to be there first, or the answer is `unknown_scan`. That is also what comes when the scan has been deleted because of its age, so don't send it again.
+- The best time is after an update of the app or its cards, while the phone is charging.
+
 ### Signing in
 
 `POST /auth/sign-in` gives a `key`, which belongs in the keychain. Once a week or so, `POST /auth/renew` gives a new one. Save it before using it; the old one works until then.

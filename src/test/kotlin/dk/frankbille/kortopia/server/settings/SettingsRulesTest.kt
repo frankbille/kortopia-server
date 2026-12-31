@@ -145,6 +145,24 @@ class SettingsRulesTest {
     }
 
     @Test
+    fun `scans are kept a number of days, and a number of them`() {
+        for (days in listOf(0L, 3651L)) {
+            assertThat(findProblems(KortopiaProperties(db = good, scanDays = days)))
+                .singleElement()
+                .asString()
+                .contains("KORTOPIA_SCAN_DAYS")
+        }
+        for (most in listOf(0L, 100_001L)) {
+            assertThat(findProblems(KortopiaProperties(db = good, scansPerUser = most)))
+                .singleElement()
+                .asString()
+                .contains("KORTOPIA_SCANS_PER_USER")
+        }
+        assertThat(findProblems(KortopiaProperties(db = good, scanDays = 3650, scansPerUser = 100_000))).isEmpty()
+        assertThat(findProblems(KortopiaProperties(db = good, scanDays = 1, scansPerUser = 1))).isEmpty()
+    }
+
+    @Test
     fun `exchange rates are fetched unless turned off, and from an https address`() {
         assertThat(KortopiaProperties().exchangeRates).isTrue()
 

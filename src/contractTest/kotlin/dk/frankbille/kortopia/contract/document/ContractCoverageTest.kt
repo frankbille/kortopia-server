@@ -74,6 +74,7 @@ class ContractCoverageTest {
             "no_user" to 403,
             "not_allowed" to 403,
             "not_in_group" to 403,
+            "scans_off" to 403,
             "sign_in_again" to 403,
             "sign_up_off" to 403,
             "use_provider" to 403,
@@ -84,6 +85,7 @@ class ContractCoverageTest {
             "last_administrator" to 409,
             "last_way_in" to 409,
             "provider_decides" to 409,
+            "scans_deleted" to 409,
             "taken" to 409,
             "yourself" to 409,
             "cursor_expired" to 410,
@@ -102,8 +104,10 @@ class ContractCoverageTest {
             "set_has_cards" to 200,
             "too_long" to 200,
             "too_many" to 200,
+            "too_old" to 200,
             "unknown_card" to 200,
             "unknown_copy" to 200,
+            "unknown_scan" to 200,
             "unknown_set" to 200,
         )
     }

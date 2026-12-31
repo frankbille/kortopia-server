@@ -14,6 +14,7 @@ object PageAddresses {
     const val CARDS = "$BACKOFFICE/cards"
     const val MISSING = "$BACKOFFICE/missing"
     const val PRICES = "$BACKOFFICE/prices"
+    const val SCANS = "$BACKOFFICE/scans"
     const val USERS = "$BACKOFFICE/users"
     const val KEYS = "$BACKOFFICE/keys"
     const val DELIVERIES = "$BACKOFFICE/deliveries"

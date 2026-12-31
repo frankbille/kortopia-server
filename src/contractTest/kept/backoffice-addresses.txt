@@ -122,6 +122,26 @@ GET /backoffice/prices/faults
     nobody: 303 -> /backoffice/sign-in
     a signed-in administrator: 200 text/html;charset=UTF-8
     an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/scans
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/scans?by=nothing&app=nothing
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/scans/mixed-up
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/scans/limits
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/scans/versions
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
 GET /backoffice/users
     nobody: 303 -> /backoffice/sign-in
     a signed-in administrator: 200 text/html;charset=UTF-8

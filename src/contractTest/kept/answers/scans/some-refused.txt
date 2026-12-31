@@ -1,0 +1,37 @@
+POST /api/v1/me/scans
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "scans": 2,
+  "replays": 0,
+  "refused": [
+    {
+      "id": "00000000-0000-7000-8000-000000000002",
+      "code": "invalid",
+      "detail": "truth must be one of unknown, confirmed, corrected, wrong"
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000000003",
+      "code": "invalid",
+      "detail": "It doesn't follow the contract"
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000000005",
+      "code": "too_old",
+      "detail": "Scans aren't kept that long"
+    },
+    {
+      "id": "",
+      "code": "invalid",
+      "detail": "It must be an object"
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000000004",
+      "code": "unknown_card",
+      "detail": "The server doesn't have one of the cards"
+    }
+  ]
+}

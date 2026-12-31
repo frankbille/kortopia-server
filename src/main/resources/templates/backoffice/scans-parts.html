@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* What the pages about scans share. */-->
+<header th:fragment="head(title, here)">
+  <h1 th:text="${title}">Scans</h1>
+  <nav class="tabs" aria-label="About scans">
+    <a th:href="${to.SCANS}" th:attr="aria-current=${here == '' ? 'page' : null}">Overview</a>
+    <a th:href="${to.SCANS + '/mixed-up'}" th:attr="aria-current=${here == 'mixed-up' ? 'page' : null}">Mixed up</a>
+    <a th:href="${to.SCANS + '/limits'}" th:attr="aria-current=${here == 'limits' ? 'page' : null}">Limits</a>
+    <a th:href="${to.SCANS + '/versions'}" th:attr="aria-current=${here == 'versions' ? 'page' : null}">Two versions</a>
+  </nav>
+</header>
+
+<th:block th:fragment="apps">
+  <!--/* The condition is outside, as th:replace goes before th:if. */-->
+  <th:block th:if="${page.apps != null}"><nav th:replace="~{backoffice/parts :: choices('Version of the app', ${page.apps})}"></nav></th:block>
+</th:block>
+
+<!--/* Before the numbers: how little they say. */-->
+<p th:fragment="few(isEnough, group)" class="few" th:unless="${isEnough}"><span class="icon" aria-hidden="true">!</span> <strong>Too few to say much.</strong> <span th:text="'Shares are shown from ' + ${group.fewestScans} + ' scans of ' + ${group.fewestCards} + ' different cards.'">Shares are shown from 30 scans of 10 different cards.</span></p>
+
+<!--/* A share when there are enough to say one, and always how many. */-->
+<table><tr>
+<td th:fragment="share(part, whole, isEnough)" class="number">
+  <th:block th:if="${whole > 0}"><strong th:if="${isEnough}" th:text="${format.share(part, whole)}">96%</strong> <span class="more" th:text="${format.number(part)} + ' of ' + ${format.number(whole)}">960 of 1,000</span></th:block>
+  <th:block th:unless="${whole > 0}">–</th:block>
+</td>
+</tr></table>
+<dl><div th:fragment="tile(title, part, whole, isEnough, of)"><dt th:text="${title}">Right</dt><dd th:text="${isEnough ? format.share(part, whole) : format.number(part)}">96%</dd><dd class="more" th:text="${isEnough ? format.number(part) + ' ' : ''} + 'of ' + ${format.number(whole)} + ' ' + ${of}">960 of 1,000 known answers</dd></div></dl>
+</body>
+</html>

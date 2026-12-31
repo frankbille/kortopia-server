@@ -368,6 +368,70 @@ table price_source
   constraint price_source_pkey: PRIMARY KEY (source, currency)
   index price_source_pkey: CREATE UNIQUE INDEX price_source_pkey ON public.price_source USING btree (source, currency)
 
+table scan
+    user_id         text not null
+    id              text not null
+    revision        integer not null
+    scanned_at      bigint not null
+    device          text not null
+    app             text not null
+    data            text not null
+    system          text not null
+    answer          text not null
+    card_id         text
+    rule            text
+    frames          integer
+    offered         text not null
+    considered      text not null
+    numbers         text not null
+    similarity      integer
+    margin          integer
+    truth           text not null
+    right_card_id   text
+    about_card_id   text
+    outcome         text not null
+    right_place     integer
+    mixed_card_id   text
+    same_picture    boolean not null
+    number_reading  text not null
+  constraint scan_pkey: PRIMARY KEY (user_id, id)
+  constraint scan_user_id_fkey: FOREIGN KEY (user_id) REFERENCES scan_collection(user_id) ON DELETE CASCADE
+  index scan_oldest: CREATE INDEX scan_oldest ON public.scan USING btree (user_id, scanned_at, id)
+  index scan_pkey: CREATE UNIQUE INDEX scan_pkey ON public.scan USING btree (user_id, id)
+
+table scan_collection
+    user_id         text not null
+    number          bigint not null
+  constraint scan_collection_pkey: PRIMARY KEY (user_id)
+  constraint scan_collection_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index scan_collection_pkey: CREATE UNIQUE INDEX scan_collection_pkey ON public.scan_collection USING btree (user_id)
+
+table scan_replay
+    user_id         text not null
+    scan_id         text not null
+    app             text not null
+    data            text not null
+    received_at     bigint not null
+    system          text not null
+    answer          text not null
+    card_id         text
+    rule            text
+    frames          integer
+    offered         text not null
+    considered      text not null
+    numbers         text not null
+    similarity      integer
+    margin          integer
+    outcome         text not null
+    right_place     integer
+    mixed_card_id   text
+    same_picture    boolean not null
+    number_reading  text not null
+  constraint scan_replay_pkey: PRIMARY KEY (user_id, scan_id, app, data)
+  constraint scan_replay_user_id_scan_id_fkey: FOREIGN KEY (user_id, scan_id) REFERENCES scan(user_id, id) ON DELETE CASCADE
+  index scan_replay_oldest: CREATE INDEX scan_replay_oldest ON public.scan_replay USING btree (user_id, received_at, scan_id, app, data)
+  index scan_replay_pkey: CREATE UNIQUE INDEX scan_replay_pkey ON public.scan_replay USING btree (user_id, scan_id, app, data)
+
 table server_state
     id              integer not null
     epoch           text not null
@@ -435,3 +499,4 @@ migrations, with Flyway's checksum of each
   V11__fingerprints.sql -144805353 done
   V12__profile_picture.sql 1151222580 done
   V13__grading.sql 1892879954 done
+  V14__scans.sql -477175831 done

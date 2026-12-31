@@ -28,6 +28,12 @@ data class KortopiaProperties(
     val sessionDays: Long = 180,
     /** Where a provider's group decides who may use the app: how long until somebody has to sign in there again. */
     val groupDays: Long = 30,
+    /** Take what came of scans from the app? */
+    val scanResults: Boolean = true,
+    /** How long after it was made a scan is deleted. */
+    val scanDays: Long = 365,
+    /** The most scans that a user can have, and as many replays of them. The oldest go first. */
+    val scansPerUser: Long = 10_000,
     val oidc: Map<String, ProviderProperties> = emptyMap(),
 ) {
 

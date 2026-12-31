@@ -7,6 +7,7 @@ import dk.frankbille.kortopia.server.portfolio.change.PortfolioChangeService
 import dk.frankbille.kortopia.server.portfolio.value.PortfolioValueService
 import dk.frankbille.kortopia.server.price.statistics.PriceDayService
 import dk.frankbille.kortopia.server.provider.SignInAttemptService
+import dk.frankbille.kortopia.server.scan.ScanCleaningService
 import dk.frankbille.kortopia.server.session.BackofficeSessionService
 import dk.frankbille.kortopia.server.session.SessionService
 import org.springframework.scheduling.annotation.Scheduled
@@ -24,6 +25,7 @@ class HousekeepingService(
     private val portfolioValueService: PortfolioValueService,
     private val cardIndexService: CardIndexService,
     private val priceDayService: PriceDayService,
+    private val scanCleaningService: ScanCleaningService,
 ) {
 
     @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1H")
@@ -39,5 +41,6 @@ class HousekeepingService(
             cardIndexService.check()
         }
         priceDayService.check()
+        scanCleaningService.wake()
     }
 }

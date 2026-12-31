@@ -27,6 +27,8 @@ class UnsafeSettingsTest {
             "KORTOPIA_DB_PASSWORD" to "too-short",
             "KORTOPIA_SESSION_DAYS" to "0",
             "KORTOPIA_GROUP_DAYS" to "3651",
+            "KORTOPIA_SCAN_DAYS" to "0",
+            "KORTOPIA_SCANS_PER_USER" to "100001",
             "KORTOPIA_SIGN_UP" to "true",
             "KORTOPIA_EXCHANGE_RATES_URL" to "http://rates.example.org/rates.xml",
             "KORTOPIA_APP_REDIRECT" to "not an address",

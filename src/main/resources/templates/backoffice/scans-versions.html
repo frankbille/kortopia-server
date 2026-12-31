@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Two versions of the scanner', ~{::main})}">
+<body>
+<main>
+  <header th:replace="~{backoffice/scans-parts :: head('Two versions of the scanner', 'versions')}"></header>
+  <p th:if="${page.comparison == null}">There is nothing to compare yet. It takes saved scans that were tried again with two versions of the scanner.</p>
+  <th:block th:if="${page.comparison != null}">
+    <h2>The newer one</h2>
+    <nav th:replace="~{backoffice/parts :: choices('The newer version', ${page.newer})}"></nav>
+    <h2>Compared with</h2>
+    <nav th:replace="~{backoffice/parts :: choices('The older version', ${page.older})}"></nav>
+    <p th:if="${page.comparison.scans == 0}">These two were never tried on the same scans.</p>
+    <th:block th:unless="${page.comparison.scans == 0}">
+      <p>Both were tried on the same <strong th:text="${format.count(page.comparison.scans, 'scan')}">300 scans</strong> of <strong th:text="${format.count(page.comparison.cards, 'different card')}">180 different cards</strong>. Scans that only one of them was tried on aren't here.</p>
+      <p th:replace="~{backoffice/scans-parts :: few(${page.comparison.group.enough}, ${page.comparison.group})}"></p>
+      <div class="table" tabindex="0">
+        <table>
+          <thead><tr><th>Share of these scans</th><th class="number" th:text="${page.comparison.older.title}">1.0 (12), 42,000 cards</th><th class="number" th:text="${page.comparison.newer.title}">1.1 (14), 42,600 cards</th></tr></thead>
+          <tbody>
+            <tr th:each="row : ${page.comparison.rows}">
+              <td th:text="${row.outcome}">Right</td>
+              <td class="number" th:replace="~{backoffice/scans-parts :: share(${row.older}, ${page.comparison.scans}, ${page.comparison.group.enough})}">90%</td>
+              <td class="number" th:replace="~{backoffice/scans-parts :: share(${row.newer}, ${page.comparison.scans}, ${page.comparison.group.enough})}">93%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2>What became different</h2>
+      <p th:if="${page.comparison.changes.isEmpty()}">Nothing: all scans went the same way.</p>
+      <div class="table" th:unless="${page.comparison.changes.isEmpty()}" tabindex="0">
+        <table>
+          <thead><tr><th>Before</th><th>Now</th><th class="number">Scans</th></tr></thead>
+          <tbody><tr th:each="change : ${page.comparison.changes}"><td th:text="${change.older}">Wrong</td><td th:text="${change.newer}">Right</td><td class="number" th:text="${format.number(change.scans)}">12</td></tr></tbody>
+        </table>
+      </div>
+      <details>
+        <summary>What is compared</summary>
+        <ul class="links">
+          <li>The phone keeps the pictures of its latest scans, and tries them again with a new version. Only the answers are sent.</li>
+          <li>What happened when the card was in front of the camera isn't here. The scanner saw many frames then, and only one of them is saved, so the two can't be compared.</li>
+          <li>A version is the app together with how many cards it knew.</li>
+        </ul>
+      </details>
+    </th:block>
+  </th:block>
+</main>
+</body>
+</html>

@@ -5,6 +5,7 @@ import java.net.URI
 
 private const val SHORTEST_DATABASE_PASSWORD = 12
 private const val MOST_DAYS = 3650
+private const val MOST_SCANS = 100_000
 private val PROVIDER_ID = Regex("[a-z0-9]{1,30}")
 private val SCOPE = Regex("[\\x21\\x23-\\x5B\\x5D-\\x7E]+")
 private val CLAIMS_WITH_ANOTHER_MEANING = setOf("openid", "email", "profile")
@@ -17,6 +18,7 @@ object SettingsRules {
         val problems =
             databaseProblems(properties.db) +
                 dayProblems(properties) +
+                scanProblems(properties) +
                 providerProblems(properties) +
                 addressProblems(properties)
         if (problems.isNotEmpty()) {
@@ -57,6 +59,16 @@ object SettingsRules {
             }
             if (properties.groupDays !in 1..MOST_DAYS) {
                 add("KORTOPIA_GROUP_DAYS must be from 1 to 3650")
+            }
+            if (properties.scanDays !in 1..MOST_DAYS) {
+                add("KORTOPIA_SCAN_DAYS must be from 1 to 3650")
+            }
+        }
+
+    private fun scanProblems(properties: KortopiaProperties): List<String> =
+        buildList {
+            if (properties.scansPerUser !in 1..MOST_SCANS) {
+                add("KORTOPIA_SCANS_PER_USER must be from 1 to 100000")
             }
         }
 

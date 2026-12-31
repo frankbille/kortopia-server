@@ -9,5 +9,6 @@ content-type: application/json
   "version": "<the version>",
   "signUp": false,
   "publicCatalog": false,
+  "scanResults": true,
   "providers": []
 }
