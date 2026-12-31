@@ -1,5 +1,6 @@
 package dk.frankbille.kortopia.server.backoffice.card
 
+import dk.frankbille.kortopia.server.Answer
 import dk.frankbille.kortopia.server.Client
 import dk.frankbille.kortopia.server.backoffice.Backoffice
 import dk.frankbille.kortopia.server.backoffice.Browser
@@ -26,9 +27,10 @@ class CardCorrectionPageTest {
 
     private fun browser() = Backoffice.signedIn()
 
-    private fun deliverCard() {
+    /** The card as it is delivered, with [more] put over the usual fields. */
+    private fun deliverCard(vararg more: Pair<String, Any?>): Answer {
         sync.sets(set("en/moss1", "name" to "Moss Hollow", "official" to 98))
-        sync.cards(
+        return sync.cards(
             card(
                 "en/moss1-001",
                 more =
@@ -39,6 +41,7 @@ class CardCorrectionPageTest {
                         "versions" to listOf("normal"),
                         "rarity" to "Common",
                         "position" to 1,
+                        *more,
                     ),
             ),
         )
@@ -47,6 +50,8 @@ class CardCorrectionPageTest {
     private fun cardAddress() = "/backoffice/cards/en/card/moss1-001"
 
     private fun saveAddress() = "${cardAddress()}/corrections"
+
+    private fun takeBackAddress() = "${saveAddress()}/take-back"
 
     /** The form on the card page, with the fields as the page has them, changed by [change]. */
     private fun Browser.form(vararg change: Pair<String, String>): Pair<Page, Map<String, String>> {
@@ -66,6 +71,17 @@ class CardCorrectionPageTest {
         val cards = answer.json.get("cards")
         return cards.values().first { it.get("id").asString() == "en/moss1-001" }.toString()
     }
+
+    /** The number of the last change in the feed of the cards. */
+    private fun feedRevision(): Long =
+        server.jdbcTemplate.queryForObject("SELECT rev FROM feed WHERE name = 'cards'", Long::class.java)!!
+
+    private fun cursorOf(user: Client): String =
+        user
+            .get("/changes/cards")
+            .json
+            .get("cursor")
+            .asString()
 
     @Nested
     inner class Correcting {
@@ -109,21 +125,7 @@ class CardCorrectionPageTest {
             val browser = browser()
             browser.save("name" to "Pebblit II", "rarity" to "Rare")
 
-            val again =
-                sync.cards(
-                    card(
-                        "en/moss1-001",
-                        more =
-                            arrayOf(
-                                "name" to "Pebblit",
-                                "number" to "001",
-                                "printed" to "1/98",
-                                "versions" to listOf("normal"),
-                                "rarity" to "Common",
-                                "position" to 1,
-                            ),
-                    ),
-                )
+            val again = deliverCard()
             assertThat(again.counts()).containsExactly(0, 0, 1, 0)
 
             val page = browser.get(cardAddress())
@@ -131,35 +133,58 @@ class CardCorrectionPageTest {
         }
 
         @Test
-        fun `a delivery that changes the card keeps the correction and follows it in the other fields`() {
+        fun `a delivery that changes the card keeps the correction, and the page says the source says something new`() {
             deliverCard()
             val anna = server.signedIn("anna")
             val browser = browser()
             browser.save("name" to "Pebblit II")
 
-            sync.cards(
-                card(
-                    "en/moss1-001",
-                    more =
-                        arrayOf(
-                            "name" to "Pebblit",
-                            "number" to "001",
-                            "printed" to "1/98",
-                            "versions" to listOf("normal", "reverse"),
-                            "rarity" to "Uncommon",
-                            "position" to 1,
-                        ),
-                ),
+            deliverCard(
+                "name" to "Pebblit III",
+                "printed" to "2/98",
+                "rarity" to "Uncommon",
+                "versions" to listOf("normal", "reverse"),
             )
 
             val card = phoneCard(anna)
             assertThat(card).contains("Pebblit II").contains("Uncommon").contains("reverse")
-            // The source says something new after the correction: the page shows it.
+            // The source says something new since the correction was made: the page says so, with both values.
             val page = browser.get(cardAddress())
-            assertThat(page.text).contains("The source says: Pebblit").doesNotContain("The source says: Pebblit II")
+            assertThat(page.text)
+                .contains("The source says: Pebblit III")
+                .contains("The source said 'Pebblit' when this was corrected, and says 'Pebblit III' now.")
             // The program that delivers still gets what was delivered, without the correction.
             val ingest = sync.get("/ingest/cards")
-            assertThat(ingest.text).contains("\"name\":\"Pebblit\"").doesNotContain("Pebblit II")
+            assertThat(ingest.text).contains("\"name\":\"Pebblit III\"").doesNotContain("\"name\":\"Pebblit II\"")
+        }
+
+        @Test
+        fun `saving again keeps the correction and takes the source's present value as the new starting point`() {
+            deliverCard()
+            val anna = server.signedIn("anna")
+            val browser = browser()
+            browser.save("name" to "Pebblit II")
+            deliverCard("name" to "Pebblit III")
+            val cursor = cursorOf(anna)
+            assertThat(browser.get(cardAddress()).text).contains("The source said 'Pebblit' when this was corrected")
+            val before = feedRevision()
+
+            // The administrator saves the form again without changing a value: keep the correction.
+            val answer = browser.save()
+
+            assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
+            assertThat(answer.location).isEqualTo("${cardAddress()}?done=corrections-kept")
+            // The card the phones get is as it was: no new number, and the phone hears of nothing.
+            assertThat(feedRevision()).isEqualTo(before)
+            val heard = anna.get("/changes/cards?cursor=$cursor").json
+            assertThat(heard.get("cards").size()).isZero()
+            assertThat(heard.get("removedCards").size()).isZero()
+            // The notice is gone, and the correction is still there, with the source's present value.
+            val page = browser.get(cardAddress())
+            assertThat(page.text)
+                .contains("Pebblit II")
+                .contains("The source says: Pebblit III")
+                .doesNotContain("The source said")
         }
 
         @Test
@@ -171,30 +196,46 @@ class CardCorrectionPageTest {
             assertThat(phoneCard(anna)).contains("Pebblit II")
 
             // The source moves on while the correction is there.
-            sync.cards(
-                card(
-                    "en/moss1-001",
-                    more =
-                        arrayOf(
-                            "name" to "Pebblit",
-                            "number" to "001",
-                            "printed" to "2/98",
-                            "versions" to listOf("normal"),
-                            "rarity" to "Uncommon",
-                            "position" to 1,
-                        ),
-                ),
-            )
+            deliverCard("printed" to "2/98", "rarity" to "Uncommon")
             assertThat(phoneCard(anna)).contains("Pebblit II").contains("2/98").contains("Uncommon")
 
             val page = browser.get(cardAddress())
-            val takeBack = page.form("${cardAddress()}/corrections/take-back")
-            val answer = browser.post("${cardAddress()}/corrections/take-back", takeBack + ("field" to "name"))
+            val takeBack = page.form(takeBackAddress())
+            val answer = browser.post(takeBackAddress(), takeBack + ("field" to "name"))
 
             assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
+            assertThat(answer.location).isEqualTo("${cardAddress()}?done=correction-taken-back")
             val phone = phoneCard(anna)
             assertThat(phone).contains("\"name\":\"Pebblit\"").contains("2/98").doesNotContain("Pebblit II")
             assertThat(browser.get(cardAddress()).text).doesNotContain("What is corrected now")
+        }
+
+        @Test
+        fun `taking back a correction the source agrees with gives no new number, and the phone hears of nothing`() {
+            deliverCard()
+            val anna = server.signedIn("anna")
+            val browser = browser()
+            browser.save("name" to "Pebblit II")
+            // The source catches up, so the correction is no longer needed.
+            deliverCard("name" to "Pebblit II")
+            val cursor = cursorOf(anna)
+            assertThat(browser.get(cardAddress()).text).contains("no longer needed")
+            val before = feedRevision()
+
+            val page = browser.get(cardAddress())
+            val answer = browser.post(takeBackAddress(), page.form(takeBackAddress()) + ("field" to "name"))
+
+            assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
+            assertThat(answer.location).isEqualTo("${cardAddress()}?done=taken-back-unchanged")
+            assertThat(feedRevision()).isEqualTo(before)
+            val heard = anna.get("/changes/cards?cursor=$cursor").json
+            assertThat(heard.get("cards").size()).isZero()
+            assertThat(heard.get("removedCards").size()).isZero()
+            // The correction is gone, and the card is as the source has it.
+            assertThat(browser.get(cardAddress()).text).doesNotContain("What is corrected now")
+            assertThat(phoneCard(anna)).contains("\"name\":\"Pebblit II\"")
+            // What was done is in the list of what administrators did.
+            assertThat(browser.get("/backoffice/maintenance").text).contains("name taken back")
         }
 
         @Test
@@ -203,22 +244,13 @@ class CardCorrectionPageTest {
             val anna = server.signedIn("anna")
             phoneCard(anna) // the phone has the card now
             val browser = browser()
-            val before =
-                server.jdbcTemplate.queryForObject(
-                    "SELECT rev FROM feed WHERE name = 'cards'",
-                    Long::class.java,
-                )
+            val before = feedRevision()
 
             val answer = browser.save()
 
             assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
             assertThat(answer.location).isEqualTo("${cardAddress()}?done=nothing-changed")
-            val after =
-                server.jdbcTemplate.queryForObject(
-                    "SELECT rev FROM feed WHERE name = 'cards'",
-                    Long::class.java,
-                )
-            assertThat(after).isEqualTo(before)
+            assertThat(feedRevision()).isEqualTo(before)
             assertThat(
                 server.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM card_correction", Long::class.java),
             ).isZero()
@@ -275,6 +307,22 @@ class CardCorrectionPageTest {
         }
 
         @Test
+        fun `a hand-made form with text where a number belongs is a bad request, not a fault of the server`() {
+            deliverCard()
+            val browser = browser()
+            browser.save("name" to "Pebblit II")
+
+            val saved = browser.post(saveAddress(), browser.form().second + ("seen" to "abc"))
+            assertThat(saved.status).describedAs(saved.text).isEqualTo(400)
+            val page = browser.get(cardAddress())
+            val takenBack = browser.post(takeBackAddress(), page.form(takeBackAddress()) + ("seen" to "abc"))
+            assertThat(takenBack.status).describedAs(takenBack.text).isEqualTo(400)
+
+            // Nothing was changed by either.
+            assertThat(browser.get(cardAddress()).text).contains("Pebblit II")
+        }
+
+        @Test
         fun `two administrators do not overwrite each other unseen`() {
             deliverCard()
             val first = browser()
@@ -292,24 +340,61 @@ class CardCorrectionPageTest {
         }
 
         @Test
+        fun `a removed card keeps its corrections, but cannot be corrected`() {
+            deliverCard()
+            val anna = server.signedIn("anna")
+            val browser = browser()
+            browser.save("name" to "Pebblit II")
+            // Forms opened while the card was still there.
+            val staleSave = browser.form("name" to "Pebblit III").second
+            val staleTakeBack = browser.get(cardAddress()).form(takeBackAddress()) + ("field" to "name")
+
+            sync.cards(removed("en/moss1-001"))
+            val cursor = cursorOf(anna)
+            val removedPage = browser.get(cardAddress())
+            val removedOn = removedPage.text.substringAfter("was removed on ").take(30)
+
+            // The page still shows the corrections, says why there is no form, and has none.
+            assertThat(removedPage.text)
+                .contains("What is corrected now")
+                .contains("Pebblit II")
+                .contains("This card was removed, so its corrections can't be changed here")
+            assertThat(removedPage.html).doesNotContain("Save corrections").doesNotContain("Take back")
+
+            // A posted form is refused politely, and changes nothing.
+            val saved = browser.post(saveAddress(), staleSave)
+            assertThat(saved.status).describedAs(saved.text).isEqualTo(400)
+            assertThat(saved.text).contains("This card was removed")
+            val takenBack = browser.post(takeBackAddress(), staleTakeBack)
+            assertThat(takenBack.status).describedAs(takenBack.text).isEqualTo(400)
+            assertThat(takenBack.text).contains("This card was removed")
+
+            // The removal date is as it was, and the phone does not hear of the removal again.
+            assertThat(
+                browser
+                    .get(cardAddress())
+                    .text
+                    .substringAfter("was removed on ")
+                    .take(30),
+            ).isEqualTo(removedOn)
+            val heard = anna.get("/changes/cards?cursor=$cursor").json
+            assertThat(heard.get("cards").size()).isZero()
+            assertThat(heard.get("removedCards").size()).isZero()
+
+            // Delivered again, the corrections hold, and the form is there again.
+            deliverCard()
+            val back = browser.get(cardAddress())
+            assertThat(back.text).contains("Pebblit II").contains("Save corrections")
+        }
+
+        @Test
         fun `a card that is removed and comes back keeps its corrections`() {
             deliverCard()
             val browser = browser()
             browser.save("name" to "Pebblit II")
 
             sync.cards(removed("en/moss1-001"))
-            sync.cards(
-                card(
-                    "en/moss1-001",
-                    more =
-                        arrayOf(
-                            "name" to "Pebblit",
-                            "number" to "001",
-                            "versions" to listOf("normal"),
-                            "position" to 1,
-                        ),
-                ),
-            )
+            deliverCard()
 
             assertThat(browser.get(cardAddress()).text).contains("Pebblit II")
         }
@@ -328,10 +413,10 @@ class CardCorrectionPageTest {
             assertThat(phoneCard(anna)).contains("holo")
 
             val page = browser.get(cardAddress())
-            val form = page.form("${cardAddress()}/corrections/take-back")
+            val form = page.form(takeBackAddress())
             val answer =
                 browser.post(
-                    "${cardAddress()}/corrections/take-back",
+                    takeBackAddress(),
                     form + ("field" to "versions") + ("version" to "holo"),
                 )
             assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
@@ -342,34 +427,65 @@ class CardCorrectionPageTest {
         fun `what was done is in the list of administrators, and the corrected cards list finds the needless ones`() {
             deliverCard()
             val browser = browser()
-            browser.save("name" to "Pebblit II")
+            browser.save("name" to "Pebblit II", "rarity" to "Rare")
 
             val maintenance = browser.get("/backoffice/maintenance")
             assertThat(maintenance.text).contains("Corrected the card").contains("mira").contains("en/moss1-001")
 
             val list = browser.get("/backoffice/corrections")
-            assertThat(list.text).contains("Pebblit II").contains("Name")
-            assertThat(list.text).doesNotContain("The source says the same now")
+            assertThat(list.text).contains("Pebblit II").contains("Name, Rarity")
+            assertThat(list.text).doesNotContain("No longer needed:").doesNotContain("The source changed:")
 
-            // The source catches up: the correction is no longer needed, and easy to find.
-            sync.cards(
-                card(
-                    "en/moss1-001",
-                    more =
-                        arrayOf(
-                            "name" to "Pebblit II",
-                            "number" to "001",
-                            "printed" to "1/98",
-                            "versions" to listOf("normal"),
-                            "rarity" to "Common",
-                            "position" to 1,
-                        ),
-                ),
-            )
+            // The source catches up with the name only: the card is found under no longer needed, with which one.
+            deliverCard("name" to "Pebblit II")
             val caughtUp = browser.get("/backoffice/corrections")
-            assertThat(caughtUp.text).contains("The source says the same now")
+            assertThat(caughtUp.text).contains("No longer needed: Name")
             val onlyNeedless = browser.get("/backoffice/corrections?show=unneeded")
-            assertThat(onlyNeedless.text).contains("Pebblit II")
+            assertThat(onlyNeedless.text).contains("Pebblit II").contains("No longer needed: Name")
+
+            // The source says something new about the rarity: the list shows it, and can find the card.
+            deliverCard("name" to "Pebblit II", "rarity" to "Ultra rare")
+            val changed = browser.get("/backoffice/corrections")
+            assertThat(changed.text)
+                .contains("No longer needed: Name")
+                .contains("The source changed: Rarity")
+            val onlyChanged = browser.get("/backoffice/corrections?show=source-changed")
+            assertThat(onlyChanged.text).contains("Pebblit II").contains("The source changed: Rarity")
+            // The card's page says both, with the values.
+            assertThat(browser.get(cardAddress()).text)
+                .contains("The source says the same now, so this correction is no longer needed.")
+                .contains("The source said 'Common' when this was corrected, and says 'Ultra rare' now.")
+        }
+
+        @Test
+        fun `a phone that missed a correction while an older image ran gets it by fetching everything again`() {
+            deliverCard()
+            val anna = server.signedIn("anna")
+            val cursor = cursorOf(anna) // the phone has the card as delivered, and a cursor past its number
+            // What going back to an older image leaves: a correction the card's number doesn't tell about.
+            // The older image ignores card_correction, so a phone that synced while it ran has what was
+            // delivered. Written here as that leaves the database.
+            server.jdbcTemplate.update(
+                "INSERT INTO card_correction (card_id, fields, rev, updated_at) VALUES ('en/moss1-001', ?, 0, 0)",
+                """{"name":{"value":"Pebblit II","who":"mira","at":1,"source":"Pebblit"}}""",
+            )
+
+            // The phone hears of nothing: the card's number hasn't moved past its cursor.
+            val quiet = anna.get("/changes/cards?cursor=$cursor").json
+            assertThat(quiet.get("cards").size()).isZero()
+
+            // Fetch again on the maintenance page: every cursor expires, and beginning again gives the corrected card.
+            val browser = browser()
+            val ask = browser.get("/backoffice/maintenance/fetch-again")
+            val answer =
+                browser.post(
+                    "/backoffice/maintenance/fetch-again",
+                    ask.form("/backoffice/maintenance/fetch-again"),
+                )
+            assertThat(answer.status).describedAs(answer.text).isEqualTo(303)
+
+            assertThat(anna.get("/changes/cards?cursor=$cursor").status).isEqualTo(410)
+            assertThat(phoneCard(anna)).contains("Pebblit II")
         }
     }
 }

@@ -160,16 +160,29 @@ class CardPageService(
             buildList {
                 for (field in CORRECTABLE_FIELDS) {
                     if (fields?.has(field) == true) {
+                        val deliveredNow = delivered.get(field)?.takeIf { !it.isNull }?.asString()
                         add(
                             CorrectionRow(
                                 key = field,
                                 version = null,
                                 title = CardCorrections.FIELD_TITLES.getValue(field),
                                 value = fields.value(field),
-                                delivered = delivered.get(field)?.takeIf { !it.isNull }?.asString(),
+                                delivered = deliveredNow,
                                 who = fields.who(field).orEmpty(),
                                 at = fields.at(field) ?: 0L,
-                                isRedundant = fields.isRedundant(field, delivered),
+                                redundantNotice =
+                                    if (fields.isRedundant(field, delivered)) {
+                                        "The source says the same now, so this correction is no longer needed."
+                                    } else {
+                                        null
+                                    },
+                                sourceNotice =
+                                    if (fields.isSourceChanged(field, delivered)) {
+                                        "The source said ${quoted(fields.source(field))} when this was corrected, " +
+                                            "and says ${quoted(deliveredNow)} now."
+                                    } else {
+                                        null
+                                    },
                             ),
                         )
                     }
@@ -181,10 +194,22 @@ class CardPageService(
                             version = added.version,
                             title = "Version",
                             value = added.version,
-                            delivered = added.version.takeIf { it in deliveredVersions },
+                            delivered = deliveredVersions.joinToString(", ").ifEmpty { null },
                             who = added.who,
                             at = added.at,
-                            isRedundant = added.version in deliveredVersions,
+                            redundantNotice =
+                                if (added.version in deliveredVersions) {
+                                    "The source has it now, so this addition is no longer needed."
+                                } else {
+                                    null
+                                },
+                            sourceNotice =
+                                if (fields?.isSourceChanged(added, deliveredVersions) == true) {
+                                    "The source had ${quoted(added.source?.joinToString(", "))} when this was added, " +
+                                        "and has ${quoted(deliveredVersions.joinToString(", "))} now."
+                                } else {
+                                    null
+                                },
                         ),
                     )
                 }
@@ -199,6 +224,9 @@ class CardPageService(
             listAddress = PageAddresses.CORRECTIONS,
         )
     }
+
+    /** A value as it is said in a sentence: nothing when there is none. */
+    private fun quoted(value: String?): String = if (value.isNullOrEmpty()) "nothing" else "'$value'"
 
     /** A chart for each version and source, of the days within [reach]. */
     fun drawCharts(

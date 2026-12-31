@@ -12,7 +12,7 @@
     <li>For cards that both have, the server's word counts. A card that was removed after the backup was made is there again.</li>
     <li>Nobody is signed out, and nothing is deleted.</li>
   </ul>
-  <p>It can't be undone once it is begun, and there is no reason to do it otherwise.</p>
+  <p>It can't be undone once it is begun. Besides a backup that was put back, it is the way after an older version of the server has run in between: a phone that got a card then keeps what was delivered, until it fetches everything again.</p>
   <form class="asked" method="post" th:action="@{/backoffice/maintenance/fetch-again}">
     <p class="buttons"><button type="submit" class="bad">Fetch everything again</button> <a class="button" th:href="${to.MAINTENANCE}">Don't</a></p>
   </form>

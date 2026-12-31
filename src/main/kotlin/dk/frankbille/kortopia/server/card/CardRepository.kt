@@ -23,9 +23,15 @@ interface CardRepository : JpaRepository<Card, String> {
     @Query("SELECT DISTINCT card.setId FROM Card card WHERE anyOf(card.setId, :setIds) AND card.isRemoved = FALSE")
     fun findSetIdsWithCards(setIds: Array<String>): Set<String>
 
-    /** The body as it was delivered, without loading the entity: a writer must not load what it changes with a query. */
-    @Query("SELECT card.body FROM Card card WHERE card.id = :id")
-    fun findBodyById(id: String): String?
+    /** The body as it was delivered, and whether the card is removed, without loading the entity: a writer must not load what it changes with a query. */
+    @Query(
+        """
+        SELECT new dk.frankbille.kortopia.server.card.DeliveredBody(card.body, card.isRemoved)
+        FROM Card card
+        WHERE card.id = :id
+        """,
+    )
+    fun findDeliveredBodyById(id: String): DeliveredBody?
 
     /** The first after a position that had changed by [lastRevision]. As delivered; corrections are applied above. */
     @Query(

@@ -16,6 +16,7 @@ import dk.frankbille.kortopia.server.card.CardNotFoundException
 import dk.frankbille.kortopia.server.card.CardSetNotFoundException
 import dk.frankbille.kortopia.server.card.correction.CardCorrectionWriteService
 import dk.frankbille.kortopia.server.card.correction.CorrectionInput
+import dk.frankbille.kortopia.server.card.correction.CorrectionOutcome
 import dk.frankbille.kortopia.server.card.correction.CorrectionOverwrittenException
 import dk.frankbille.kortopia.server.card.correction.SubmittedField
 import dk.frankbille.kortopia.server.card.isLanguage
@@ -218,13 +219,18 @@ class CardPageController(
                 addVersion = addVersion,
                 seen = seen,
             )
-        val changed =
+        val outcome =
             try {
                 cardCorrectionWriteService.correct(administrator, cardId, input)
             } catch (overwritten: CorrectionOverwrittenException) {
                 return buildCardPage(cardId, null, problem = overwritten.detail, status = HttpStatus.CONFLICT)
             }
-        val notice = if (changed) Notice.CARD_CORRECTED else Notice.NOTHING_CHANGED
+        val notice =
+            when (outcome) {
+                CorrectionOutcome.CARD_CHANGED -> Notice.CARD_CORRECTED
+                CorrectionOutcome.CARD_UNCHANGED -> Notice.CORRECTIONS_KEPT
+                CorrectionOutcome.NOTHING_CHANGED -> Notice.NOTHING_CHANGED
+            }
         return notice.redirectTo(PageAddresses.card(cardId))
     }
 
@@ -239,12 +245,15 @@ class CardPageController(
         @AuthenticationPrincipal administrator: BackofficeAdministrator,
     ): Any {
         val cardId = joinCatalogId(language, cardPart) ?: throw CardNotFoundException()
-        try {
-            cardCorrectionWriteService.takeBack(administrator, cardId, field, version?.ifEmpty { null }, seen)
-        } catch (overwritten: CorrectionOverwrittenException) {
-            return buildCardPage(cardId, null, problem = overwritten.detail, status = HttpStatus.CONFLICT)
-        }
-        return Notice.CORRECTION_TAKEN_BACK.redirectTo(PageAddresses.card(cardId))
+        val outcome =
+            try {
+                cardCorrectionWriteService.takeBack(administrator, cardId, field, version?.ifEmpty { null }, seen)
+            } catch (overwritten: CorrectionOverwrittenException) {
+                return buildCardPage(cardId, null, problem = overwritten.detail, status = HttpStatus.CONFLICT)
+            }
+        val notice =
+            if (outcome == CorrectionOutcome.CARD_CHANGED) Notice.CORRECTION_TAKEN_BACK else Notice.TAKEN_BACK_UNCHANGED
+        return notice.redirectTo(PageAddresses.card(cardId))
     }
 
     private fun buildCardPage(

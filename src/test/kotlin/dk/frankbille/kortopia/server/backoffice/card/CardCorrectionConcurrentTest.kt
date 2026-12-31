@@ -1,7 +1,7 @@
 package dk.frankbille.kortopia.server.backoffice.card
 
 import dk.frankbille.kortopia.server.backoffice.Backoffice
-import dk.frankbille.kortopia.server.backoffice.Browser
+import dk.frankbille.kortopia.server.card.index.CardIndexService
 import dk.frankbille.kortopia.server.fixture.card
 import dk.frankbille.kortopia.server.fixture.cards
 import dk.frankbille.kortopia.server.fixture.set
@@ -9,12 +9,9 @@ import dk.frankbille.kortopia.server.fixture.sets
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** A correction and a delivery at the same moment: neither may be lost. */
+/** A correction and a delivery at the same moment: neither may be lost, and the search index stays right. */
 class CardCorrectionConcurrentTest {
 
     private val server get() = Backoffice.server
@@ -27,14 +24,15 @@ class CardCorrectionConcurrentTest {
 
     private fun saveAddress() = "${cardAddress()}/corrections"
 
-    private fun delivered(printed: String) =
+    /** The card as the source delivers it in [round]: a new number and printed number each time. */
+    private fun delivered(round: Int) =
         card(
             "en/moss1-001",
             more =
                 arrayOf(
                     "name" to "Pebblit",
-                    "number" to "001",
-                    "printed" to printed,
+                    "number" to "%03d".format(round),
+                    "printed" to "$round/98",
                     "versions" to listOf("normal"),
                     "rarity" to "Common",
                     "position" to 1,
@@ -42,83 +40,43 @@ class CardCorrectionConcurrentTest {
         )
 
     @Test
-    fun `a correction and a delivery at the same moment lose neither`() {
+    fun `a correction and a delivery at the same moment lose neither, and the index stays right`() {
         sync.sets(set("en/moss1", "name" to "Moss Hollow", "official" to 98))
-        sync.cards(delivered("1/98"))
+        sync.cards(delivered(1))
         val browser = Backoffice.signedIn()
         val anna = server.signedIn("anna")
-        anna.get("/changes/cards")
 
-        val rounds = 25
-        val start = CountDownLatch(1)
-        val done = CountDownLatch(2)
-        val failures = ConcurrentLinkedQueue<Throwable>()
+        for (round in 2..25) {
+            val form = browser.get(cardAddress()).form(saveAddress()).toMutableMap()
+            form["rarity"] = "Rare$round"
+            val delivery = thread(name = "delivery") { sync.cards(delivered(round)) }
+            val answer = browser.post(saveAddress(), form)
+            delivery.join()
 
-        val delivery =
-            thread(name = "delivery") {
-                try {
-                    start.await()
-                    for (round in 2..rounds) {
-                        sync.cards(delivered("$round/98"))
-                    }
-                } catch (failure: Throwable) {
-                    failures.add(failure)
-                } finally {
-                    done.countDown()
-                }
-            }
-        val correction =
-            thread(name = "correction") {
-                try {
-                    start.await()
-                    for (round in 1..rounds) {
-                        val page = browser.get(cardAddress())
-                        val form = page.form(saveAddress()).toMutableMap()
-                        form["rarity"] = "Rare$round"
-                        val answer = browser.post(saveAddress(), form)
-                        if (answer.status != 303) {
-                            failures.add(AssertionError("save $round: status ${answer.status}: ${answer.text}"))
-                        }
-                    }
-                } catch (failure: Throwable) {
-                    failures.add(failure)
-                } finally {
-                    done.countDown()
-                }
-            }
+            assertThat(answer.status).describedAs("round $round: ${answer.text}").isEqualTo(303)
+            // The search index is right after every round, not only at the end.
+            assertThat(server.bean<CardIndexService>().check()).describedAs("index after round $round").isZero()
+            // The card is the last delivery, with the last correction on top.
+            val card = anna.get("/cards/en/moss1-001").json
+            assertThat(card.get("number").asString()).describedAs("round $round").isEqualTo("%03d".format(round))
+            assertThat(card.get("rarity").asString()).describedAs("round $round").isEqualTo("Rare$round")
+        }
 
-        start.countDown()
-        check(done.await(120, TimeUnit.SECONDS)) { "Not done in time" }
-        delivery.join()
-        correction.join()
-        assertThat(failures).isEmpty()
-
-        // The last correction is there, and so is the last delivery, in the field nobody corrected.
-        val page = browser.get(cardAddress())
-        assertThat(page.text).contains("Rare$rounds")
-        val answer = anna.get("/changes/cards")
-        val card =
-            answer.json
-                .get("cards")
-                .values()
-                .first { it.get("id").asString() == "en/moss1-001" }
-        assertThat(card.get("rarity").asString()).isEqualTo("Rare$rounds")
-        assertThat(card.get("printed").asString()).isEqualTo("$rounds/98")
         // The delivery still says what it delivered, without the correction.
         val ingest = sync.get("/ingest/cards")
-        assertThat(ingest.text).contains("\"rarity\":\"Common\"").contains("\"printed\":\"$rounds/98\"")
+        assertThat(ingest.text).contains("\"rarity\":\"Common\"").contains("\"number\":\"025\"")
     }
 
     @Test
     fun `a no-op save while a delivery comes in makes no correction`() {
         sync.sets(set("en/moss1", "name" to "Moss Hollow", "official" to 98))
-        sync.cards(delivered("1/98"))
+        sync.cards(delivered(1))
         val browser = Backoffice.signedIn()
 
         // The page is opened, then the source changes the printed number, then the form is saved untouched.
         val page = browser.get(cardAddress())
         val form = page.form(saveAddress())
-        sync.cards(delivered("2/98"))
+        sync.cards(delivered(2))
 
         val answer = browser.post(saveAddress(), form)
 

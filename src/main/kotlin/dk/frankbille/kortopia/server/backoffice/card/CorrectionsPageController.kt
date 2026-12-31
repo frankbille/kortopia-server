@@ -23,11 +23,14 @@ class CorrectionsPageController(
         @RequestParam done: String?,
         request: HttpServletRequest,
     ): ModelAndView {
-        val onlyRedundant = show == "unneeded"
         val all = correctionsPageService.findAll()
-        val shown = if (onlyRedundant) all.filter { it.isRedundant } else all
+        val shown =
+            when (show) {
+                "unneeded" -> all.filter { it.unneededText != null }
+                "source-changed" -> all.filter { it.sourceChangedText != null }
+                else -> all
+            }
         val paging = Paging.of(request, shown.size.toLong())
-        val redundant = all.count { it.isRedundant }.toLong()
         val page =
             CorrectionsPage(
                 rows = shown.drop(paging.offset.toInt()).take(paging.size),
@@ -37,15 +40,25 @@ class CorrectionsPageController(
                         Choice(
                             title = "All corrected",
                             address = PageAddresses.page(PageAddresses.CORRECTIONS),
-                            isHere = !onlyRedundant,
+                            isHere = show != "unneeded" && show != "source-changed",
                             count = all.size.toLong(),
                         ),
                         Choice(
                             title = "No longer needed",
                             address =
                                 PageAddresses.page(PageAddresses.CORRECTIONS, QueryParameter("show", "unneeded")),
-                            isHere = onlyRedundant,
-                            count = redundant,
+                            isHere = show == "unneeded",
+                            count = all.count { it.unneededText != null }.toLong(),
+                        ),
+                        Choice(
+                            title = "The source changed",
+                            address =
+                                PageAddresses.page(
+                                    PageAddresses.CORRECTIONS,
+                                    QueryParameter("show", "source-changed"),
+                                ),
+                            isHere = show == "source-changed",
+                            count = all.count { it.sourceChangedText != null }.toLong(),
                         ),
                     ),
                 notice = Notice.findText(done),

@@ -12,6 +12,8 @@ data class CorrectionRow(
     val delivered: String?,
     val who: String,
     val at: Long,
-    /** The source says the same now, so the correction is no longer needed. */
-    val isRedundant: Boolean,
+    /** The source says the same now, so the correction is no longer needed. Said as a quiet note. */
+    val redundantNotice: String?,
+    /** The source says something new since the correction was made, with both values. It needs attention. */
+    val sourceNotice: String?,
 )

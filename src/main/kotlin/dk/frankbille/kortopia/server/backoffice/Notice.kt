@@ -20,8 +20,14 @@ enum class Notice(
     WITHDRAWN("The key is withdrawn, and no longer works."),
     FETCH_AGAIN("All apps fetch everything again the next time they sync."),
     CARD_CORRECTED("The corrections are saved. The apps get the card as it is now, the next time they sync."),
+    CORRECTIONS_KEPT(
+        "The corrections are kept as they are. The card doesn't change, so the apps hear of nothing.",
+    ),
     CORRECTION_TAKEN_BACK(
         "The correction is taken back. The apps get the card as the source has it now, the next time they sync.",
+    ),
+    TAKEN_BACK_UNCHANGED(
+        "The correction is taken back. The card was as the source has it already, so the apps hear of nothing.",
     ),
     NOTHING_CHANGED("Nothing was changed, and the apps hear of nothing."),
     ;

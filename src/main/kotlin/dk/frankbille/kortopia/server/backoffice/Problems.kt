@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.ErrorResponse
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.ModelAndView
 import org.thymeleaf.context.Context
 import org.thymeleaf.spring6.SpringTemplateEngine
@@ -39,6 +40,11 @@ class Problems(
         exception.headers.forEach(response::setHeader)
         return buildPage(exception.status, exception.detail)
     }
+
+    /** A hand-made form or address: a number that isn't one. Spring doesn't mark this as a client fault by itself. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun showTypeMismatch(exception: MethodArgumentTypeMismatchException): ModelAndView =
+        buildPage(HttpStatus.BAD_REQUEST, "This page can't be shown like that")
 
     @ExceptionHandler(Exception::class)
     fun showOtherError(

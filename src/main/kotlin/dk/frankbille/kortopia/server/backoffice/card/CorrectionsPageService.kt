@@ -7,6 +7,7 @@ import dk.frankbille.kortopia.server.card.CardRepository
 import dk.frankbille.kortopia.server.card.CorrectedFields
 import org.springframework.stereotype.Service
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 /**
@@ -36,6 +37,17 @@ class CorrectionsPageService(
             val fields = CorrectedFields(objectMapper.readTree(correction.fields) as ObjectNode)
             val delivered = objectMapper.readTree(content.body) as ObjectNode
             val effective = objectMapper.readTree(cardCorrectionService.effectiveBody(content.body, fields))
+            val deliveredVersions =
+                (delivered.get("versions") as? ArrayNode)?.values()?.map { it.asString() }.orEmpty()
+            val unneeded =
+                fields.redundantFields(delivered).map(::titleOf) +
+                    fields.addedVersions().filter { it.version in deliveredVersions }.map { "Version ${it.version}" }
+            val sourceChanged =
+                fields.sourceChangedFields(delivered).map(::titleOf) +
+                    fields
+                        .addedVersions()
+                        .filter { fields.isSourceChanged(it, deliveredVersions) }
+                        .map { "Version ${it.version}" }
             CorrectedCardRow(
                 id = correction.getId(),
                 name = effective.get("name")?.asString().orEmpty(),
@@ -45,8 +57,11 @@ class CorrectionsPageService(
                         CardCorrections.FIELD_TITLES.getOrElse(it) { it }
                     },
                 updatedAt = correction.updatedAt,
-                isRedundant = fields.isRedundantAgainst(delivered),
+                unneededText = unneeded.joinToString(", ").ifEmpty { null },
+                sourceChangedText = sourceChanged.joinToString(", ").ifEmpty { null },
             )
         }
     }
+
+    private fun titleOf(field: String): String = CardCorrections.FIELD_TITLES.getOrElse(field) { field }
 }

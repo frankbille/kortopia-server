@@ -8,6 +8,8 @@ data class CorrectedCardRow(
     /** The titles of the corrected fields, such as "Name, Rarity". */
     val fieldsText: String,
     val updatedAt: Long,
-    /** The source says the same as all the corrections now, so they are no longer needed. */
-    val isRedundant: Boolean,
+    /** The titles of the corrections the source has caught up with; null when there are none. */
+    val unneededText: String?,
+    /** The titles of the corrections where the source says something new; null when there are none. */
+    val sourceChangedText: String?,
 )
