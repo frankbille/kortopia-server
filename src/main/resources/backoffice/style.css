@@ -274,7 +274,8 @@ td form { margin: 0; }
 .bar { display: block; width: 100%; min-width: 3rem; height: .45rem; margin-top: .2rem; }
 .bar .right { fill: var(--chart); }
 .bar .wrong { fill: var(--chart-other); }
-.pictured { display: flex; align-items: center; gap: .75rem; margin: 0 0 .5rem; }
+.pair { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.pictured { display: flex; flex: 1 1 14rem; align-items: center; gap: .75rem; }
 .pictured p { margin: 0; }
 
 /* A phone */
@@ -305,6 +306,9 @@ td form { margin: 0; }
   .groups :is(th, td):nth-child(3), .groups :is(th, td):nth-child(4) { grid-column: span 3; }
   .groups :is(th, td):nth-child(3) { text-align: left; }
   .missing :is(th, td):first-child { grid-column: 1 / -1; }
+  .scans tr { display: flex; flex-wrap: wrap; padding: .25rem 0; }
+  .scans :is(th, td) { flex: 1 1 0; padding: .25rem .4rem; }
+  .scans :is(th, td):first-child { flex-basis: 100%; }
 
   /* A delivery is a line of its own, with what each number is above it. */
   .deliveries thead { display: none; }

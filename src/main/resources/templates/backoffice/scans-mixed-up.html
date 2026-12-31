@@ -23,14 +23,16 @@
         <tbody>
           <tr th:each="row : ${page.rows}">
             <td class="title">
-              <div class="pictured" th:each="card : ${row.cards}">
-                <img th:if="${card.picture != null}" th:src="${card.picture}" alt="" width="60" height="84" loading="lazy"><span class="nothing" th:if="${card.picture == null}">None</span>
-                <p><a th:href="${card.address}" th:text="${card.name}">Pebblit</a> <span class="more" th:text="${card.number} + ' · ' + ${card.setName} + ' · ' + ${format.language(card.language)}">004 · Moss Hollow · English</span></p>
+              <div class="pair">
+                <div class="pictured" th:each="card : ${row.cards}">
+                  <img th:if="${card.picture != null}" th:src="${card.picture}" alt="" width="60" height="84" loading="lazy"><span class="nothing" th:if="${card.picture == null}">None</span>
+                  <p><a th:href="${card.address}" th:text="${card.name}">Pebblit</a> <span class="more" th:text="${card.number} + ' · ' + ${card.setName} + ' · ' + ${format.language(card.language)}">004 · Moss Hollow · English</span></p>
+                </div>
               </div>
               <strong th:if="${row.pair.samePicture}">The same picture</strong>
             </td>
-            <td class="number" th:text="${format.count(row.pair.answered, 'time')}">12 times</td>
-            <td class="number" th:text="${format.count(row.pair.asked, 'time')}">3 times</td>
+            <td class="number" th:text="${format.number(row.pair.answered)}">12</td>
+            <td class="number" th:text="${format.number(row.pair.asked)}">3</td>
           </tr>
         </tbody>
       </table>
