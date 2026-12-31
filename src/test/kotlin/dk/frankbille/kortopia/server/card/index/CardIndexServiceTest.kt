@@ -80,4 +80,30 @@ class CardIndexServiceTest {
         assertThat(readRows().single()[1]).contains("peb blit", "cail lou")
         assertThat(index.check()).isZero()
     }
+
+    @Test
+    fun `the index made again follows a correction, not what was delivered`() {
+        sync.cards(card("en/moss1-001", more = arrayOf("name" to "Pebblit", "number" to "001")))
+        // A correction, as the backoffice writes it: the delivered body stays, the correction is beside it.
+        server.jdbcTemplate.update(
+            "INSERT INTO card_correction (card_id, fields, rev, updated_at) VALUES (?, ?, ?, ?)",
+            "en/moss1-001",
+            """{"name":{"value":"Pebblit II","who":"mira","at":1}}""",
+            1L,
+            1L,
+        )
+        server.jdbcTemplate.update("DELETE FROM card_index WHERE card_id = ?", "en/moss1-001")
+
+        assertThat(index.check()).isEqualTo(1)
+
+        val names =
+            server.jdbcTemplate.queryForObject(
+                "SELECT names FROM card_index WHERE card_id = 'en/moss1-001'",
+                String::class.java,
+            )
+        assertThat(names).contains("pebblit ii")
+        // And a delivery writes the index from the body with the correction applied.
+        sync.cards(card("en/moss1-001", more = arrayOf("name" to "Pebblit", "number" to "001", "rarity" to "Rare")))
+        assertThat(readRows().single()[1]).contains("pebblit ii")
+    }
 }
