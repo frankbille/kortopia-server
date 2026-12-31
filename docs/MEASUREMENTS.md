@@ -266,6 +266,29 @@ Another user's sync, with something new to send or not, each request by itself:
 - **At first the move back sometimes never ended**: it was stopped after ten minutes. The database didn't know yet that the user had so many rows, and compared each with each other. See `matchWithoutComparingAll`.
 - Not measured: a delivery during a move.
 
+## Scans
+
+31 December 2026, with `scripts/measure_scans.py`: 100,000 scans from 10 people, of 6,000 cards, with 3,000 of them tried again by two versions of the scanner. The server had 2 processors and 512 MB as a hard limit. The database was filled just before.
+
+| What | Time |
+|---|---|
+| 100 scans, 82 KB before they are compressed, with 5 sending at the same time | 31 ms |
+| 100 that the server has already | 14 ms |
+| 100 that are corrected | 22 ms |
+| 100 replays | 18 ms |
+| How many the user has | 3 ms |
+| The overview, however it is split | 250 ms |
+| Cards that are mixed up | 141 ms |
+| Limits, for any rule and measure | 249 ms |
+| Two versions | 15 ms |
+| A user deletes 10,000 scans | 73 ms |
+| 81,000 scans too many are deleted in the background | 2.0 s |
+
+- The first time after a start, the overview took 0.6 s, and 2 s on a machine that was busy.
+- While the 81,000 were deleted, one of the users they belonged to sent 27 scans. It took 12 ms each, and 111 ms at most.
+- With their indexes, 100,000 scans take 78 MB.
+- Most of the time for a page goes to counting different cards, which PostgreSQL does by sorting. Reading all the rows takes 20 to 50 ms.
+
 ## Asking the provider while the app is in use
 
 29 December 2026: `GET /me` from one program, one after the other, with the image, PostgreSQL and a Pocket ID on the same Mac.
