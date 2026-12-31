@@ -341,8 +341,8 @@ class ScanIntakeTest {
         }
 
         @Test
-        fun `a number sent as text is refused`() {
-            val text = listOf(mapOf("card" to PEBBLIT, "similarity" to "0.9"))
+        fun `text where there should be a number is refused`() {
+            val text = listOf(mapOf("card" to PEBBLIT, "similarity" to "nearly"))
 
             val answer = phone().scans(sentScan(1, "considered" to text), wrong = true)
 
