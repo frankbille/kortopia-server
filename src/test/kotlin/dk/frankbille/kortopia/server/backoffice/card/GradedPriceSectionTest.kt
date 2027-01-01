@@ -61,14 +61,14 @@ class GradedPriceSectionTest {
         )
 
         assertThat(gradedRows().map { it.take(2) }).containsExactly(
-            listOf("normal", "PSA 10"),
-            listOf("normal", "PSA 9"),
-            listOf("normal", "CGC Pristine 10"),
-            listOf("normal", "CGC 9"),
-            listOf("reverse", "PSA 9"),
+            listOf("normal slabsales", "PSA 10"),
+            listOf("normal slabsales", "PSA 9"),
+            listOf("normal slabsales", "CGC Pristine 10"),
+            listOf("normal slabsales", "CGC 9"),
+            listOf("reverse slabsales", "PSA 9"),
         )
         assertThat(gradedRows()[1])
-            .containsExactly("normal", "PSA 9", "3.00 USD", "2.50 USD", "slabsales", "14 June 2030")
+            .containsExactly("normal slabsales", "PSA 9", "3.00 USD", "2.50 USD", "14 June 2030")
     }
 
     @Test
@@ -92,7 +92,7 @@ class GradedPriceSectionTest {
         sync.gradedPrices("2030-06-14", gradedPrice("en/moss1-001", null))
 
         assertThat(gradedRows().single())
-            .containsExactly("normal", "PSA 9", "–", "–", "slabsales", "14 June 2030 The source has no price now")
+            .containsExactly("normal slabsales", "PSA 9", "–", "–", "14 June 2030 The source has no price now")
     }
 
     @Test

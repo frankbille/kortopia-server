@@ -43,21 +43,20 @@
         <h2>Prices for graded copies</h2>
         <div class="table" tabindex="0">
           <table>
-            <thead><tr><th>Version</th><th>Grade</th><th class="number">Usual price</th><th class="number">Lowest</th><th>Source</th><th class="number">Day</th></tr></thead>
+            <thead><tr><th>Version</th><th>Grade</th><th class="number">Usual price</th><th class="number">Lowest</th><th class="number">Day</th></tr></thead>
             <tbody>
               <tr th:each="price : ${page.details.gradedPrices}">
-                <td th:text="${price.version}">normal</td>
+                <td><span th:text="${price.version}">normal</span> <span class="more" th:text="${price.source}">slabsales</span></td>
                 <td th:text="${price.grade}">PSA 9</td>
                 <td class="number" th:text="${price.market == null ? '–' : format.amount(price.market, price.currency)}">12.00 USD</td>
                 <td class="number" th:text="${price.low == null ? '–' : format.amount(price.low, price.currency)}">9.00 USD</td>
-                <td th:text="${price.source}">slabsales</td>
                 <td class="number"><span th:text="${format.day(price.day)}">14 June 2030</span>
                   <strong class="gone" th:if="${price.market == null and price.low == null}">The source has no price now</strong></td>
               </tr>
             </tbody>
           </table>
         </div>
-        <p class="note">Graded copies count with these. A price is renewed every few days, so some days ago isn't old.</p>
+        <p class="note">The value of a graded copy comes from these. A price is renewed every few days, so some days ago isn't old.</p>
       </th:block>
 
       <h2>Linked products</h2>
