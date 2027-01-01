@@ -12,8 +12,8 @@ interface PortfolioValueWorkRepository : Repository<PortfolioValueWork, String> 
     @Modifying
     @Query(
         """
-        INSERT INTO PortfolioValueWork AS work (userId, revision, fromDay, marks)
-        VALUES (:userId, 0L, :day, 1L)
+        INSERT INTO PortfolioValueWork AS work (userId, revision, gradedRevision, fromDay, marks)
+        VALUES (:userId, 0L, 0L, :day, 1L)
         ON CONFLICT (userId) DO UPDATE
         SET marks = work.marks + 1, fromDay = CASE WHEN work.fromDay < :day THEN work.fromDay ELSE :day END
         """,
@@ -73,6 +73,9 @@ interface PortfolioValueWorkRepository : Repository<PortfolioValueWork, String> 
     @Query("SELECT work.revision FROM PortfolioValueWork work WHERE work.userId = :userId")
     fun findRevision(userId: String): Long?
 
+    @Query("SELECT work.gradedRevision FROM PortfolioValueWork work WHERE work.userId = :userId")
+    fun findGradedRevision(userId: String): Long?
+
     /** Changes nothing, and keeps the row until the transaction is over. */
     @Modifying
     @Query("UPDATE PortfolioValueWork work SET work.marks = work.marks WHERE work.userId = :userId")
@@ -80,7 +83,9 @@ interface PortfolioValueWorkRepository : Repository<PortfolioValueWork, String> 
 
     @Query(
         """
-        SELECT new dk.frankbille.kortopia.server.portfolio.value.PortfolioValueWorkState(work.revision, work.marks)
+        SELECT new dk.frankbille.kortopia.server.portfolio.value.PortfolioValueWorkState(
+            work.revision, work.gradedRevision, work.marks
+        )
         FROM PortfolioValueWork work
         WHERE work.userId = :userId
         """,
@@ -91,12 +96,13 @@ interface PortfolioValueWorkRepository : Repository<PortfolioValueWork, String> 
     @Query(
         """
         UPDATE PortfolioValueWork work
-        SET work.fromDay = NULL, work.revision = :revision
+        SET work.fromDay = NULL, work.revision = :revision, work.gradedRevision = :gradedRevision
         WHERE work.userId = :userId
         """,
     )
     fun finish(
         userId: String,
         revision: Long,
+        gradedRevision: Long,
     )
 }

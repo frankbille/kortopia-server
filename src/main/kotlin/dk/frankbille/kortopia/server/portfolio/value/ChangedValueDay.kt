@@ -12,7 +12,22 @@ class ChangedValueDay(
     val fromPrices: Long?,
     val fromCards: Long?,
     val revision: Long,
+    /** The graded parts as JSON, or null for a day without graded prices. */
+    val graded: String?,
 ) {
+
+    constructor(
+        source: String,
+        currency: String,
+        day: Int,
+        value: Long,
+        copies: Int,
+        unpriced: Int,
+        olderPrice: Int,
+        fromPrices: Long?,
+        fromCards: Long?,
+        revision: Long,
+    ) : this(source, currency, day, value, copies, unpriced, olderPrice, fromPrices, fromCards, revision, null)
 
     fun toValueDay() = ValueDay(source, currency, day, value, copies, unpriced, olderPrice, fromPrices, fromCards)
 }

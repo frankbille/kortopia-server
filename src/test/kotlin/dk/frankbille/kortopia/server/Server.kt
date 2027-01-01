@@ -82,6 +82,8 @@ class Server(
                 "graded_price_point",
                 "graded_price_series",
                 "price_source",
+                "graded_price_point",
+                "graded_price_series",
                 "card_image",
                 "card_fingerprint",
                 "card",

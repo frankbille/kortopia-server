@@ -2,7 +2,7 @@ package dk.frankbille.kortopia.server.portfolio.value
 
 import dk.frankbille.kortopia.server.portfolio.copy.CardCondition
 
-private const val WHOLE_PRICE = 100
+const val WHOLE_PRICE = 100
 
 /**
  * What one copy is worth, or null without a price: its [share] of the usual price, rounded up to a whole hundredth. The

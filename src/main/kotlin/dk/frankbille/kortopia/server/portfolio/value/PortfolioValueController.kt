@@ -17,7 +17,8 @@ class PortfolioValueController(
     fun getValues(
         @RequestParam cursor: String?,
         @RequestParam limit: Int?,
+        @RequestParam(defaultValue = "false") graded: Boolean,
         @AuthenticationPrincipal me: SignedInUser,
     ): PortfolioValuesResponse =
-        PortfolioValuesResponse(portfolioValueFeedService.findChanges(me.userId, cursor, limit))
+        PortfolioValuesResponse(portfolioValueFeedService.findChanges(me.userId, cursor, limit, graded))
 }

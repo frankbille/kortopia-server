@@ -15,6 +15,7 @@ private const val PARTS_OF_A_KEY = 3
 @Service
 class PortfolioValueFeedService(
     private val portfolioValueRepository: PortfolioValueRepository,
+    private val portfolioGradedValueRepository: PortfolioGradedValueRepository,
     private val portfolioValueWorkRepository: PortfolioValueWorkRepository,
     private val cursorService: CursorService,
 ) {
@@ -23,26 +24,24 @@ class PortfolioValueFeedService(
         userId: String,
         cursor: String?,
         limit: Int?,
+        isGraded: Boolean,
     ): PortfolioValueChanges {
         val most = limit ?: DAYS_IN_AN_ANSWER
         if (most !in 1..MOST_DAYS_IN_AN_ANSWER) {
             throw InvalidInputException("limit must be from 1 to $MOST_DAYS_IN_AN_ANSWER")
         }
-        val scope = "values $userId"
-        val lastRevision = portfolioValueWorkRepository.findRevision(userId) ?: 0
+        // The two views have scopes of their own: a cursor is only good for the one it came from.
+        val scope = if (isGraded) "graded values $userId" else "values $userId"
+        val lastRevision =
+            if (isGraded) {
+                portfolioValueWorkRepository.findGradedRevision(userId)
+            } else {
+                portfolioValueWorkRepository.findRevision(userId)
+            } ?: 0
         val from = cursorService.read(scope, cursor, lastRevision)
         val after = readKey(from.key)
-        val rows =
-            portfolioValueRepository.findChanges(
-                userId = userId,
-                lastRevision = lastRevision,
-                revision = from.revision,
-                day = after.day,
-                source = after.source,
-                currency = after.currency,
-                // One more, to know whether there is more.
-                limit = Limit.of(most + 1),
-            )
+        // One more, to know whether there is more.
+        val rows = findRows(isGraded, userId, lastRevision, from.revision, after, Limit.of(most + 1))
         val page = rows.take(most)
         val isMore = rows.size > page.size
         val next =
@@ -54,9 +53,39 @@ class PortfolioValueFeedService(
         return PortfolioValueChanges(
             cursor = cursorService.write(scope, next),
             isMore = isMore,
-            days = page.map { it.toValueDay() },
+            days = page,
         )
     }
+
+    private fun findRows(
+        isGraded: Boolean,
+        userId: String,
+        lastRevision: Long,
+        revision: Long,
+        after: ValueKey,
+        limit: Limit,
+    ): List<ChangedValueDay> =
+        if (isGraded) {
+            portfolioGradedValueRepository.findChanges(
+                userId,
+                lastRevision,
+                revision,
+                after.day,
+                after.source,
+                after.currency,
+                limit,
+            )
+        } else {
+            portfolioValueRepository.findChanges(
+                userId,
+                lastRevision,
+                revision,
+                after.day,
+                after.source,
+                after.currency,
+                limit,
+            )
+        }
 
     private fun positionOf(day: ChangedValueDay) = Position(day.revision, "${day.day}.${day.source}.${day.currency}")
 
