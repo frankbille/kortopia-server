@@ -10,6 +10,7 @@ enum class DeliveryKind(
     PRICES,
     IMAGES(isInParts = true),
     FINGERPRINTS(isInParts = true),
+    GRADED_PRICES,
     ;
 
     val id: String = name.lowercase()

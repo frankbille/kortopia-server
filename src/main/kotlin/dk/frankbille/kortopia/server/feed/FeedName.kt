@@ -5,6 +5,7 @@ enum class FeedName {
     CARDS,
     PRICES,
     FINGERPRINTS,
+    GRADED_PRICES,
     ;
 
     val id: String = name.lowercase()
