@@ -16,6 +16,7 @@ in the same pull request.
 | Portfolio | One row per physical copy, with an id made on the phone | Two phones can't lose or double a card, and a copy can get a condition later |
 | Price for a condition | A fixed share of the usual price for each step | Nobody gives prices by condition away, and this is close for most cards |
 | Graded copies | One field with company, grade and number, and the list of companies in every answer to a sync | A new company needs no new app, and an old app can't lose a grading |
+| Prices for graded cards | In tables and at addresses of their own, and only for the cards a user has | No app that is out can take one for an ordinary price, and nobody sees what others have graded |
 | Scans | Each has an id and a revision from the phone, and is judged when it arrives | It can be sent twice, late and in any order, and 100,000 of them can be counted in a moment |
 | Exchange rates | The server fetches the European Central Bank's, once a day | Free and without a key, and a server has them without another program |
 | Sign-in | Our own sessions, stored hashed. OIDC goes through the server | A session can be ended at once, and the app needs no knowledge of the provider |
@@ -330,12 +331,12 @@ Looked up on 31 December 2026. A company judges a card, gives it a grade and sea
   corrects the grade, one of the two has to be done again.
 - **Left out means "not touched", and an empty company means "not graded".** An app from before gradings leaves it out, so nothing gets lost. `null` can't be the one that takes it away: many programs leave out what is `null`, and then the two would look the same. `{}` is refused, as it is most likely a mistake.
 - **The list comes with `/portfolio/sync`**, as the shares for the conditions do. A copy with a company that is new to the app then always comes with the name of it, in one transaction. The other list, of conditions, isn't given out because an app has to explain each step in its own language. A grade needs none: it is shown as it is printed.
-- **A grade's code is text**: `9`, `8.5`, `pristine-10`, `authentic`. A number couldn't hold two kinds of 10, or none at all. A company and a grade together are exactly one thing, so a price can be saved for it later.
+- **A grade's code is text**: `9`, `8.5`, `pristine-10`, `authentic`. A number couldn't hold two kinds of 10, or none at all. A company and a grade together are exactly one thing, and that is what [a price](#prices-for-graded-cards) is for.
 - **The same words can be another grade.** `10` is always the one that the company calls Gem Mint, but Beckett's Gem Mint is `9.5`, and Beckett has no `10` without more words.
 - **CGC's old labels**: a card that says Gem Mint 9.5 is a Gem Mint 10 today, and CGC shows it so when it is looked up. It is chosen as `10`. The `9.5` in the list is Mint+, which is another and lower grade, and the title says so. Perfect 10 isn't given any more, but CGC says that it keeps its status, so it has a code of its own.
 - **We are generous with the number.** A real one that is refused can't be added at all, and a wrong one that is taken does little harm. So the shortest and longest are further out than what was seen, but for AP, where it is known. The pattern only becomes wider, or a number that is saved would suddenly be wrong.
 - **The same number twice is taken**: refusing it would stop somebody who corrects two mixed up slabs, one at a time. The app warns.
-- **A graded copy counts with the whole ordinary price**, also when that is far off. **It counts so from the day it was graded, and the days before stay**, as with a condition: that is what the user saw then. The same when a grading is taken away.
+- **A graded copy without a price for its company and grade counts with the whole ordinary price**, also when that is far off. **It counts so from the day it was graded, and the days before stay**, as with a condition: that is what the user saw then. The same when a grading is taken away.
 - **The number isn't in what is remembered of a copy** (`portfolio_copy_past`), as no price depends on it, and there is then one place less that says who owns which slab.
 - **The database doesn't have the list**, other than for the conditions. A code from a newer version must be possible to read after going back to an older one, and adding a company then takes no migration.
 
@@ -347,6 +348,29 @@ Turned down:
 - **PSA's and ACE's marks for a single fault**, such as OC for a picture that isn't in the middle. They come beside the grade. That would be one more field in the grading, and can be added.
 - **CGC's Authentic ART**, for cards that somebody has painted on.
 - **An address of its own for the list**: one more request each time, or a list that is older than the copies.
+
+## Prices for graded cards
+
+Decided on 1 January 2027. The research is in [kortopia-sync](https://github.com/frankbille/kortopia-sync/blob/main/docs/graded-prices.md): a source with prices from real sales by company and grade, in US dollars, that allows 500 lookups a month.
+How it is built is in [ARCHITECTURE.md](ARCHITECTURE.md#prices-for-graded-cards), and how it is used in [API.md](API.md#prices-for-graded-copies).
+
+- **Only the price for that very company and grade.** The research compared them: a CGC 9 sold for about half of a PSA 9 of the same card. So without one, it is the ordinary price, as before, and never the price of a neighbour.
+- **In tables and at addresses of their own.** An app that is out saves a price by card, version, source and currency, and draws all the days it gets as one line. One graded price among the ordinary ones would be shown as the price of any copy there, and a day in dollars would bend the line.
+  Turned down: **two more columns in `price_series`**. Every query would have to leave them out, now and later, and an older version of the server that is put back would give them out as ordinary prices.
+- **A user only gets the prices of the cards they have.** The server has such prices only for cards that somebody has as graded. If everybody got all of them, then each user of a small server could see what the others have graded, and so could anybody at all with
+  `KORTOPIA_PUBLIC_CATALOG`. Who has what is never shown to others.
+  - **What it costs**: in trade mode, a graded card that the other person gives has no price for its grade before it is in one's own portfolio. The app shows the ordinary price there, and has to say so. Little is lost: for most cards that come in there would be no price either way, as
+    nobody here had them as graded.
+  - **What it can't hide**: somebody who adds a card, and sees that it has such a price, knows that somebody has or had that card graded. They can try one card at a time. They don't see who or how many.
+- **The list for the sync says what is needed and nothing else.** It is made for a program that asks a source on the internet about it. So it is ordered by card, and has no times and no numbers. Cards that the server doesn't know aren't in it, as no price could be delivered for them.
+- **A new day is a change**, other than for ordinary prices. Those come every day, and one day is said for all of them. These are renewed every few days, each on its own day, and the app says which. They are few, so sending them again costs little.
+- **The value of a day has two parts that are never added up here**, one in the currency of the ordinary prices and one in that of the graded ones. The server never converts a price, and the app has the rates and knows which currency the user wants. An app that asks as before gets the same as
+  before, down to the cursor. Turned down: **converting to euro here** (the value would follow our rates and no longer be what the sources said), **days of their own for the dollars** (an app that is out would draw them into its line), and **a new field for all**
+  (an app that is out would get days again that are the same to it).
+- **Both ways of counting are stored**, as rows for each day. It is a few hundred rows a year for each user. The days that were there were copied, and not worked out again.
+- **Each copy counts once.** If two sources have a price for it, the first by name is used. There is only one source today, so nobody has had to say which is better.
+- **The backoffice says roughly what a portfolio is worth with ordinary prices only**, and says so. What the graded copies are worth would be about few cards, and an amount for few cards tells which ones they are.
+- **The list of graded cards without a price says which cards, but not who has them or how many.** It is the only page that shows something of what is in the portfolios. The owner asked for it, to see what the source lacks.
 
 ## Scans
 

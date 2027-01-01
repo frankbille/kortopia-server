@@ -49,6 +49,16 @@ def call(method, path, body=None, key=None, kind="application/json"):
     return json.loads(data) if data else None, seconds, wire, len(body or b"")
 
 
+def call_lines(path, key):
+    """How many lines of JSON, seconds, and bytes on the wire."""
+    start = time.perf_counter()
+    with urllib.request.urlopen(urllib.request.Request(f"http://localhost:{PORT}/api/v1{path}", headers={"Accept-Encoding": "gzip", "Authorization": "Bearer " + key}), timeout=300) as answer:
+        data = answer.read()
+        seconds, wire = time.perf_counter() - start, len(data)
+        if answer.headers.get("Content-Encoding") == "gzip": data = gzip.decompress(data)
+    return len(data.splitlines()), seconds, wire
+
+
 def report(what, seconds, size=None, note=""):
     print(f"| {what} | {f'{seconds:.1f} s' if seconds >= 1 else f'{seconds * 1000:.0f} ms'} | {'' if size is None else f'{size:,} B' if size < 1000 else f'{size / 1000:,.0f} KB'} | {note} |", flush=True)
 
@@ -180,20 +190,29 @@ def fill(held):
     print(f"\n{what}: {rows:,} rows, {size / 1e9:.2f} GB on disk, {size / rows:.0f} bytes a row\n\n| What | Time | Sent | |\n|---|---|---|---|")
 
 
-def all_values(key, cursor=""):
+def fill_graded():
+    """A year of the prices for graded cards that are there, one every third day."""
+    psql("INSERT INTO graded_price_point SELECT s.id, d.day, (CAST(s.market AS BIGINT) * (80 + ((s.id * 7 + d.day * 13) % 40)) / 100), NULL "
+         f"FROM generate_series({TODAY - DAYS}, {TODAY - 4}, 3) d(day) CROSS JOIN graded_price_series s", "VACUUM ANALYZE graded_price_point", "VACUUM ANALYZE graded_price_series",
+         "UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1")
+    rows, size = map(int, psql("SELECT count(*), pg_total_relation_size('graded_price_point') FROM graded_price_point").strip().split("|"))
+    report("A year of prices for 500 graded cards, straight into the database", 0, note=f"{rows:,} rows, {size / 1e6:.0f} MB on disk")
+
+
+def all_values(key, cursor="", more=""):
     """The days that are new or changed, seconds, bytes and the next cursor."""
     days, seconds, size = [], 0, 0
     while True:
-        page, took, wire, _ = call("GET", f"/portfolio/values?cursor={cursor}", key=key)
+        page, took, wire, _ = call("GET", f"/portfolio/values?cursor={cursor}{more}", key=key)
         days, seconds, size, cursor = days + page["days"], seconds + took, size + wire, page["cursor"]
         if not page["more"]: return days, seconds, size, cursor
 
 
-def wait_values(key, cursor="", there=bool):
+def wait_values(key, cursor="", there=bool, more=""):
     """Asks until the days are [there], as they are worked out after the answer. The seconds it took, and the days."""
     begin = time.perf_counter()
     while True:
-        days = all_values(key, cursor)[0]
+        days = all_values(key, cursor, more)[0]
         if there(days): return time.perf_counter() - begin, days
         if time.perf_counter() - begin > 300: sys.exit("The value of the days never came: " + sh("docker", "logs", "--tail", "50", APP))
         time.sleep(0.02)
@@ -294,6 +313,40 @@ try:
     days, seconds, size, cursor = all_values(admin)
     report("A phone's first sync: the value of all days", seconds, size, f"{len(days):,} days")
     move()
+    # 300 of the copies were graded along the way. There are prices for 500 cards, each for 12 grades.
+    graded_copies = [c for c in copies if c not in changed_copies and c not in removed_copies][:300]
+    gradings = [{"id": str(uuid.uuid4()), "type": "change", "copy": c["copy"], "grading": {"company": "psa", "grade": "9"}, "at": later(c, 10)} for c in graded_copies]
+    answer, seconds, _, size = call("POST", "/portfolio/sync", {"changes": gradings, "cursor": mine["cursor"]}, admin)
+    assert not answer["refused"], answer["refused"]
+    report("Grade 300 copies", seconds, size)
+    mine, has_graded = answer, has_table("graded_price_series")
+    time.sleep(3)  # Until the days are worked out: most of them stay the same, so there is nothing to wait for.
+    if has_graded:
+        priced_cards = [c["card"]["id"] for c in graded_copies] + [c["id"] for c in cards if c["id"] not in {h["id"] for h in held}][:200]
+        version_of = {c["id"]: c["versions"][0] for c in cards}
+        def graded_prices(by): return [{"card": c, "version": version_of[c], "company": company, "grade": grade, "market": amounts[c, version_of[c]] * (n + 2) + by}
+                                       for c in priced_cards for n, (company, grade) in enumerate((company, grade) for company in ("psa", "cgc") for grade in ("10", "9", "8", "7", "6", "5"))]
+        graded_path = "/ingest/graded-prices?source=slabsales&currency=USD&day="
+        deliver("Deliver prices for 500 graded cards, 12 grades each", graded_path + day(-3), graded_prices(0))
+        wait_values(admin, there=lambda days: any(part["copies"] == 300 for part in days[-1]["graded"]), more="&graded=true")
+        graded_cursor = all_values(admin, more="&graded=true")[3]
+        fill_graded()
+        deliver("Another day of them", graded_path + day(-1), graded_prices(1))
+        report(f"The value of all {DAYS:,} days with them, after the delivery's answer", wait_values(admin, graded_cursor, lambda days: any(d["day"] < day(-100) for d in days), "&graded=true")[0])
+        deliver("The same again", graded_path + day(-1), graded_prices(1))
+        lines = call_lines("/ingest/graded-cards", sync)
+        report("The list of which graded cards need a price", lines[1], lines[2], f"{lines[0]:,} lines")
+        days, seconds, size, _ = all_values(admin, more="&graded=true")
+        report("A phone's first sync: the value of all days, with graded=true", seconds, size, f"{len(days):,} days")
+        answer, seconds, size, _ = call("GET", "/portfolio/graded-prices", key=admin)
+        report("A phone's first sync: prices for graded copies", seconds, size, f"{len(answer['prices']):,} prices")
+        times = sorted(call("GET", "/portfolio/graded-prices?cursor=" + answer["cursor"], key=admin)[1:3] for _ in range(50))
+        report("Daily sync: prices for graded copies, when nothing changed (median of 50)", *times[25])
+        one = {"id": str(uuid.uuid4()), "type": "change", "copy": graded_copies[0]["copy"], "condition": "good", "at": noon(1)}
+        mine = call("POST", "/portfolio/sync", {"changes": [one], "cursor": mine["cursor"]}, admin)[0]
+        found, seconds, size, _ = call("GET", "/portfolio/graded-prices?cursor=" + answer["cursor"], key=admin)
+        report("The same after one copy changed", seconds, size, f"{len(found['prices'])} prices")
+    days, _, _, cursor = all_values(admin)
     deliver("The next day's prices, with a year in the database" if DAYS == 365 else f"The next day's prices, with {DAYS:,} days in the database", path + day(0), prices())
     report("The value of the new day, after the delivery's answer", wait_values(admin, cursor, held_on(day(0), 970))[0])
     days, seconds, size, cursor = all_values(admin, cursor)
@@ -358,6 +411,7 @@ try:
         "cards without a picture": "/missing/pictures", "cards without a price": "/missing/prices", "all cards without a price, last page": "/missing/prices?show=all&page=9999",
         "sets where no card has a price": "/missing/prices?show=sets", "sets without cards": "/missing/sets", "removed cards": "/missing/removed",
     }
+    if has_graded: pages |= {"graded cards without a price": "/missing/graded", "a card with prices for grades": f"/cards/{priced_cards[0].split('/')[0]}/card/{priced_cards[0].split('/', 1)[1]}"}
     if priced:
         pages |= {
             "prices": "/prices", "prices over all days": "/prices?period=all", "prices day by day": "/prices/days", "largest changes": "/prices/changes",

@@ -50,9 +50,36 @@ The order is sets, cards, and then prices, pictures and fingerprints. One card i
 - **`GET /ingest/cards` gives what was delivered**, without the corrections an administrator has made in the backoffice. Those are applied when the app reads the cards, so compare and deliver what the source says.
 - **Prices** are for one source, currency and day. Send a day again to correct it; other days aren't touched. A line without amounts says that there no longer is a price.
 - **Work out first which price belongs to which version.** What was learned about Cardmarket's file and TCGdex's references is in [DECISIONS.md](DECISIONS.md#what-the-real-sources-look-like).
+- **Prices for graded cards** have an address of their own, [below](#prices-for-graded-cards).
 - **Each delivery is remembered** for a year, also when nothing was saved, and is under **Deliveries** in the backoffice with the first 100 refused lines. So don't put anything secret in an id.
 - **Pictures**: `GET /ingest/images` lists what the server has, with SHA-256 checksums. Send what is missing or different, up to 200 files and 64 MB at a time. If you have
   a small one too, send it as `small:<card>`. Otherwise the server makes it from the large one.
+
+### Prices for graded cards
+
+A price for a card, a version, **a company and a grade**. They are delivered in the same way as the ordinary ones, at an address of their own:
+
+```sh
+curl https://cards.example.org/api/v1/ingest/graded-cards -H "$S"     # which ones are needed
+# {"card":"en/moss1-001","version":"normal","company":"psa","grade":"9"}
+# {"card":"en/moss1-002","version":"holo","company":"cgc","grade":"pristine-10"}
+
+cat > graded <<EOF
+{"card": "en/moss1-001", "version": "normal", "company": "psa", "grade": "9", "market": 4200}
+{"card": "en/moss1-001", "version": "normal", "company": "psa", "grade": "10", "market": 15000}
+{"card": "en/moss1-002", "version": "holo", "company": "cgc", "grade": "pristine-10"}
+EOF
+gzip -c graded | curl "https://cards.example.org/api/v1/ingest/graded-prices?source=slabsales&currency=USD&day=2030-06-15" -H "$S" -H "$N" -H 'Content-Encoding: gzip' --data-binary @-
+```
+
+- **The list** has what somebody has in their portfolio now, each card, version, company and grade once. It never says who, how many, or the number on a label. What nobody has any more leaves it, and keeps the prices it got. Cards that the server doesn't have aren't
+  in it, and neither are codes it doesn't know. Only a sync key can read it.
+- **Send what you have**: a price may also be for a grade that isn't in the list, such as the other grades that came with the same lookup. It is there at once when somebody gets that one.
+- **The codes are the server's own**, the same as in `gradingCompanies` [below](#graded-copies). A line with a company or a grade that it doesn't know is refused with `invalid`. Leave out what can't be matched with certainty: with more than 10% refused, nothing is saved.
+- **Each delivery is for one source, currency and day**, as with the others: a day that is sent again is corrected, a line without amounts says that there no longer is a price, and what isn't mentioned stays. So send only the cards that were looked up that day.
+- **A price counts until there is another**, however long that takes. Send a line without amounts when it is no longer to be believed.
+- **Send the same price again when it was renewed.** The new day reaches the phones, which show what day a price is from.
+- An older server answers `404`.
 
 ### Fingerprints
 
@@ -284,7 +311,36 @@ device, without seeing it, and they don't come again by themselves.
 So take what was read as text, and only ever take a number out of it. If all of it matches the `numberPattern` of the company that is chosen, that is the number. If it is an address, the host (also with `www.` in front) says which company it is, and the number is the
 part of the path, or the value in the query, that matches the pattern of that company. Anything else isn't from a grading company. A bare number says nothing about the company, as many fit more than one. Never open the address: use `page`.
 
-**What it is worth** is the price as it is, `market` or else `low`, without a share for the condition. That is the price of a card that isn't graded, and the app should say so. There are no prices for graded cards yet.
+**What it is worth** is the price for its company and grade, `market` or else `low`, without a share for the condition. **When there is none, it is the ordinary price as it is**, and the app should say that it is for a card that isn't graded. Never use the price of another
+grade, another company or another version. An app that knows nothing of these prices uses the ordinary one, as before.
+
+### Prices for graded copies
+
+```
+GET /portfolio/graded-prices               -> {"cursor": "abc", "more": false, "prices": [
+  {"card": "en/moss1-001", "version": "normal", "company": "psa", "grade": "9", "source": "slabsales", "currency": "USD", "day": "2030-06-15", "market": 4200},
+  {"card": "en/moss1-001", "version": "normal", "company": "psa", "grade": "10", "source": "slabsales", "currency": "USD", "day": "2030-06-15", "market": 15000}]}
+GET /portfolio/graded-prices?cursor=abc    -> only what is new since
+```
+
+**What the phone is sent**
+
+- All such prices of **the cards that are in the user's portfolio now**, whatever the company and grade, and also when no copy of the card is graded. So when a copy is graded or its grade is changed, the phone mostly has the price already.
+- After that, what is new or another. A price that was renewed comes too, when only its day is new.
+- **All prices of a card when a copy of it was added, brought back or changed**, also if they are old. So ask after each `/portfolio/sync`, and a copy that is new gets its price then.
+- Nothing about other cards. In trade mode, a graded card that the other person gives has no such price before it is in the user's portfolio. Show the ordinary price until then, and say so.
+- These prices always need a signed-in user, also where `KORTOPIA_PUBLIC_CATALOG` is on.
+
+**What the phone may keep**
+
+- Save each by `card`, `version`, `company`, `grade`, `source` and `currency`, in the same transaction as the cursor. One that comes again replaces the old one, and one without amounts is gone.
+- **Nothing is said when a card leaves the portfolio.** Its prices can be deleted or kept. If the card comes back, they all come again at the next sync, and until then a kept one may be too old.
+- **The days before need no prices.** What the portfolio was worth is in `/portfolio/values`, where a card that is gone still counts in the days when it was there.
+- On `410`, begin without a cursor, and delete those that don't come.
+
+`day` is when the source last gave the price. It is renewed every few days, so some days ago isn't old. If more than one source has a price for the same copy, use the first by the name of the source, and then by currency, as the server does.
+
+**An older server** answers `404`. Then there are no such prices, and a graded copy has the ordinary one. Ask again another day.
 
 ### The value of each day
 
@@ -307,6 +363,30 @@ It works as `/changes/prices`. Save each day by `source`, `currency` and `day`; 
 - The days begin when a copy first had a price, so there may be none. They end with the newest delivery; the app knows the value now by itself.
 - Ask after `/portfolio/sync`. The days are worked out just after the answer, so what was sent a moment ago may first be there next time.
 - Send `at` with a `change` too. Without it, a version that was changed offline counts from the day it reached the server.
+
+**With the prices for graded copies**
+
+Without more in the request, the answer is as it always was: a graded copy counts with the ordinary price, and no day comes again because of a price for a grade. **That is what an app from before sees**: one line in one currency, where each graded copy is worth what
+that app shows for it.
+
+An app that knows these prices asks with `graded=true`:
+
+```
+GET /portfolio/values?graded=true    -> {"cursor": "abc", "more": false, "days": [
+  {"day": "2030-06-15", "source": "cardmarket", "currency": "EUR", "value": 1810, "copies": 5, "unpriced": 1, "olderPrice": 0, "fromPrices": 60, "fromCards": -1250,
+   "graded": [{"source": "slabsales", "currency": "USD", "value": 4200, "copies": 1, "fromPrices": 0, "fromCards": 4200}]}]}
+```
+
+- **Each copy is in one place only.** One with a price for its grade that day is in `graded`, and not in `value`, `unpriced`, `olderPrice`, `fromPrices` or `fromCards` of the day. All others are there as before. `copies` is all of them.
+- **To show one line**, convert `value` and each `value` in `graded` to the currency the user has chosen, with the rates of that day, and add them up. The same goes for `fromPrices` and `fromCards`. The server never converts anything. Above, with 1.25 USD for a euro: 18.10 + 42.00 / 1.25 = 51.70 EUR.
+- When the amounts are in more than one currency, the line also moves with the rates. That is what is left of a change after `fromPrices` and `fromCards`.
+- **Without rates**, the two can't be added up. Then there is no line to show but the one without `graded=true`.
+- A price for a grade counts from the first day there is one, until there is another or it is taken away. The days before stay as they were. It is never `olderPrice`, however many days ago it came.
+- On the day a copy gets its first one, the ordinary price goes out of the day's `fromCards`, and the new one comes into that of `graded`. So it isn't taken for a rise in prices.
+- `graded` is always there, and is `[]` when nothing counts with such a price. A part with 0 copies says what went that day.
+- The days of a source begin when a copy first had a price from it, or one for its grade. So they can begin earlier than without `graded=true`.
+- **The cursors are two different ones.** One from the other kind of request gives a `410`. So an app that is updated sends the one it has, gets a `410`, and begins again, as it does after any other.
+- **An older server** pays no attention to `graded=true`. The days then come without `graded`, and `value` is all there is.
 
 ### What came of scans
 
