@@ -191,12 +191,12 @@ def fill(held):
 
 
 def fill_graded():
-    """A year of the prices for graded cards that are there, one every third day."""
+    """One every third day for the graded cards there are prices for."""
     psql("INSERT INTO graded_price_point SELECT s.id, d.day, (CAST(s.market AS BIGINT) * (80 + ((s.id * 7 + d.day * 13) % 40)) / 100), NULL "
          f"FROM generate_series({TODAY - DAYS}, {TODAY - 4}, 3) d(day) CROSS JOIN graded_price_series s", "VACUUM ANALYZE graded_price_point", "VACUUM ANALYZE graded_price_series",
          "UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1")
     rows, size = map(int, psql("SELECT count(*), pg_total_relation_size('graded_price_point') FROM graded_price_point").strip().split("|"))
-    report("A year of prices for 500 graded cards, straight into the database", 0, note=f"{rows:,} rows, {size / 1e6:.0f} MB on disk")
+    print(f"| One every third day for them, straight into the database | | | {rows:,} rows, {size / 1e6:.0f} MB on disk |", flush=True)
 
 
 def all_values(key, cursor="", more=""):
@@ -332,7 +332,7 @@ try:
         graded_cursor = all_values(admin, more="&graded=true")[3]
         fill_graded()
         deliver("Another day of them", graded_path + day(-1), graded_prices(1))
-        report(f"The value of all {DAYS:,} days with them, after the delivery's answer", wait_values(admin, graded_cursor, lambda days: any(d["day"] < day(-100) for d in days), "&graded=true")[0])
+        report(f"The value of all {DAYS:,} days with them, after the delivery's answer", wait_values(admin, graded_cursor, lambda days: any(d["day"] < day(-min(100, DAYS // 4)) for d in days), "&graded=true")[0])
         deliver("The same again", graded_path + day(-1), graded_prices(1))
         lines = call_lines("/ingest/graded-cards", sync)
         report("The list of which graded cards need a price", lines[1], lines[2], f"{lines[0]:,} lines")
