@@ -404,6 +404,38 @@ table delivery
     refused: 0
   a row
     id: <an id>
+    kind: graded_prices
+    about: slabsales, USD, 2024-06-10
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 2
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
+    kind: graded_prices
+    about: slabsales, USD, 2024-06-11
+    key_id: <an id>
+    key_name: Moss delivery
+    began_at: <now>
+    ended_at: <now>
+    requests: 1
+    outcome: saved
+    note: -
+    added: 1
+    changed: 0
+    unchanged: 0
+    removed: 0
+    refused: 0
+  a row
+    id: <an id>
     kind: images
     about: -
     key_id: <an id>
@@ -560,8 +592,54 @@ table feed
     name: fingerprints
     rev: 2
   a row
+    name: graded_prices
+    rev: 2
+  a row
     name: prices
     rev: 5
+
+table graded_price_point
+  a row
+    series_id: 1
+    day: 19884
+    market: 4200
+    low: 4000
+  a row
+    series_id: 2
+    day: 19884
+    market: 7000
+    low: -
+  a row
+    series_id: 2
+    day: 19885
+    market: -
+    low: -
+
+table graded_price_series
+  a row
+    id: 1
+    card_id: en/moss1-001
+    version: normal
+    company: psa
+    grade: 8.5
+    source: slabsales
+    currency: USD
+    day: 19884
+    market: 4200
+    low: 4000
+    rev: 1
+  a row
+    id: 2
+    card_id: en/moss1-001
+    version: normal
+    company: cgc
+    grade: pristine-10
+    source: slabsales
+    currency: USD
+    day: 19885
+    market: -
+    low: -
+    rev: 2
 
 table identity
   a row
@@ -588,6 +666,9 @@ table last_delivery
     at: <now>
   a row
     kind: fingerprints
+    at: <now>
+  a row
+    kind: graded_prices
     at: <now>
   a row
     kind: images
@@ -853,6 +934,177 @@ table portfolio_copy_past
     grading_company: psa
     grading_grade: 9
 
+table portfolio_graded_value
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19884
+    value: 935
+    copies: 6
+    unpriced: 0
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    graded: []
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19885
+    value: 975
+    copies: 7
+    unpriced: 0
+    older_price: 0
+    from_prices: 100
+    from_cards: -60
+    graded: []
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19886
+    value: 825
+    copies: 7
+    unpriced: 1
+    older_price: 6
+    from_prices: 0
+    from_cards: -150
+    graded: []
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    value: 643
+    copies: 7
+    unpriced: 1
+    older_price: 0
+    from_prices: -17
+    from_cards: -165
+    graded: []
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: tcgplayer
+    currency: USD
+    day: 19885
+    value: 770
+    copies: 7
+    unpriced: 2
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    graded: []
+    rev: 2
+  a row
+    user_id: <Anna's id>
+    source: tcgplayer
+    currency: USD
+    day: 19886
+    value: 30600
+    copies: 7
+    unpriced: 3
+    older_price: 0
+    from_prices: 30005
+    from_cards: -175
+    graded: []
+    rev: 2
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19884
+    value: 125
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    graded: [{"source":"slabsales","currency":"USD","value":7000,"copies":1}]
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19885
+    value: 150
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: 25
+    from_cards: 0
+    graded: [{"source":"slabsales","currency":"USD","value":4200,"copies":1,"fromPrices":0,"fromCards":-2800}]
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19886
+    value: 150
+    copies: 2
+    unpriced: 0
+    older_price: 1
+    from_prices: 0
+    from_cards: 0
+    graded: [{"source":"slabsales","currency":"USD","value":4200,"copies":1,"fromPrices":0,"fromCards":0}]
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: cardmarket
+    currency: EUR
+    day: 19887
+    value: 145
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: -5
+    from_cards: 0
+    graded: [{"source":"slabsales","currency":"USD","value":4200,"copies":1,"fromPrices":0,"fromCards":0}]
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: tcgplayer
+    currency: USD
+    day: 19884
+    value: 0
+    copies: 2
+    unpriced: 1
+    older_price: 0
+    from_prices: -
+    from_cards: -
+    graded: [{"source":"slabsales","currency":"USD","value":7000,"copies":1}]
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: tcgplayer
+    currency: USD
+    day: 19885
+    value: 175
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: 0
+    from_cards: 175
+    graded: [{"source":"slabsales","currency":"USD","value":4200,"copies":1,"fromPrices":0,"fromCards":-2800}]
+    rev: 1
+  a row
+    user_id: <Mira's id>
+    source: tcgplayer
+    currency: USD
+    day: 19886
+    value: 9000
+    copies: 2
+    unpriced: 0
+    older_price: 0
+    from_prices: 8825
+    from_cards: 0
+    graded: [{"source":"slabsales","currency":"USD","value":4200,"copies":1,"fromPrices":0,"fromCards":0}]
+    rev: 1
+
 table portfolio_value
   a row
     user_id: <Anna's id>
@@ -1005,11 +1257,13 @@ table portfolio_value_work
     rev: 2
     from_day: -
     marks: <a number>
+    graded_rev: 2
   a row
     user_id: <Mira's id>
     rev: 1
     from_day: -
     marks: <a number>
+    graded_rev: 1
 
 table price_day
   a row

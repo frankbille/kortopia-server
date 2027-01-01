@@ -1,0 +1,11 @@
+GET /api/v1/portfolio/graded-prices
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Bera's graded prices>.2.0",
+  "more": false,
+  "prices": []
+}

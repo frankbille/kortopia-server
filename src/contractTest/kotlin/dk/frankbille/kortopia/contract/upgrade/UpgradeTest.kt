@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Order
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestClassOrder
 import tools.jackson.databind.JsonNode
+import tools.jackson.databind.node.ObjectNode
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.isRegularFile
@@ -80,8 +81,9 @@ class UpgradeTest {
             assertThat(rowsAfterTheStart.keys).containsAll(rowsBefore.keys)
             for ((table, rows) in rowsBefore) {
                 val expected = when (table) {
-                    // A later version has a feed of its own for the fingerprints, where nothing has happened.
-                    "feed" -> rows + mapOf("name" to "fingerprints", "rev" to 0L)
+                    // A later version has a feed of its own for the fingerprints, and one for the prices of graded cards,
+                    // where nothing has happened.
+                    "feed" -> rows + listOf("fingerprints", "graded_prices").map { mapOf("name" to it, "rev" to 0L) }
 
                     // And one after that remembers where a picture is, once the provider has said it.
                     "identity", "oidc_attempt" -> rows.map { it + ("picture" to null) }
@@ -120,6 +122,17 @@ class UpgradeTest {
                 "2024-06-12 tcgplayer 30600 9 5 0 30005 -175", // was 36000, of which 35300 from prices
                 "2024-06-13 cardmarket 653 9 1 0 -17 -165", // was 740, of which -20 from prices
             )
+        }
+
+        /** There are no prices for graded copies yet, so an app that asks for them gets the same numbers. */
+        @Test
+        fun `the days with graded prices are the days without`() {
+            val days = world.anna.get("/portfolio/values").expect(200).json.get("days").values().toList()
+            val graded = world.anna.get("/portfolio/values?graded=true").expect(200).json.get("days").values().toList()
+
+            assertThat(days).isNotEmpty()
+            assertThat(graded).allSatisfy { assertThat(it.get("graded")).isEmpty() }
+            assertThat(graded.map { (it.deepCopy() as ObjectNode).apply { remove("graded") } }).isEqualTo(days)
         }
 
         @Test
@@ -436,7 +449,7 @@ class UpgradeTest {
         StoredRows(server.database).byTable().mapValues { (table, rows) ->
             when (table) {
                 "portfolio_value" -> rows.map { it - setOf("value", "from_prices", "from_cards", "rev") }
-                "portfolio_value_work" -> rows.map { it - setOf("marks", "rev") }
+                "portfolio_value_work" -> rows.map { it - setOf("marks", "rev", "graded_rev") }
                 "price_day_work" -> rows.map { it - setOf("marks", "done_at") }
                 "oidc_attempt" -> rows.map { it - "expires_at" }
                 else -> rows

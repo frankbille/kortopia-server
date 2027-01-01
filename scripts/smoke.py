@@ -162,6 +162,32 @@ ungraded = saved(change(grading={"company": ""}))
 assert "grading" not in ungraded and ungraded["condition"] == "poor", ungraded
 step("a graded card, that an older app changed without losing the grading, and that isn't graded any more")
 
+# Prices for graded copies are kept apart from the ordinary ones. A copy of its own, from two days ago, so that it is graded on DAY too.
+call("POST", "/portfolio/sync", {"changes": [{**add(3), "grading": grading}]}, phone)
+slab = {"card": "en/smoke-003", "version": "normal", "company": "psa", "grade": grading["grade"]}
+assert slab in map(json.loads, call("GET", "/ingest/graded-cards", key=sync["key"])[0].splitlines())
+ordinary = call("GET", "/changes/prices", key=phone)[0]
+graded_prices = f"/ingest/graded-prices?source=smokeslabs&currency=USD&day={DAY}"
+first, second = [deliver(graded_prices, [{**slab, "market": 4200}], sync["key"]) for _ in range(2)]
+assert first["refusedCount"] == 0 and (second["unchanged"], second["added"], second["changed"]) == (1, 0, 0), (first, second)
+def graded_price(): return [(p["source"], p.get("market")) for p in call("GET", "/portfolio/graded-prices", key=phone)[0]["prices"] if all(p[k] == v for k, v in slab.items()) and p["source"] == "smokeslabs"]
+assert graded_price() == [("smokeslabs", 4200)], graded_price()
+assert call("GET", "/changes/prices?cursor=" + ordinary["cursor"], key=phone)[0]["prices"] == []
+def graded_today():
+    days = call("GET", "/portfolio/values?graded=true", key=phone)[0]["days"]
+    return [(g["value"], g["copies"]) for d in days if (d["day"], d["source"]) == (DAY, "smoke") for g in d["graded"] if g["source"] == "smokeslabs"]
+def wait_for(expected):
+    for _ in range(100):
+        if graded_today() == expected: return
+        time.sleep(0.1)
+    sys.exit(f"The graded value of {DAY} is {graded_today()}, not {expected}")
+wait_for([(4200, 1)])
+step("a price for a graded copy, delivered twice, in the value with graded=true and not among the ordinary prices")
+deliver(graded_prices, [slab], sync["key"])
+assert graded_price() == [("smokeslabs", None)], graded_price()
+wait_for([])
+step("and it is taken away again")
+
 mine = call("GET", "/me/scans", key=phone)[0]
 if info["scanResults"]:
     def scan(revision, truth, card=None, **more): return {"id": name_of_scan, "revision": revision, "at": int(time.time() * 1000) - 60_000, "app": "1.0 (1)", "system": "26.0", "device": "iPhone18,1", "data": "vision2-crop1/3", "answer": "card",

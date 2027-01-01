@@ -1,0 +1,8 @@
+GET /api/v1/ingest/graded-cards
+
+200
+cache-control: no-store
+content-type: application/x-ndjson;charset=UTF-8
+
+{"card":"en/moss1-001","version":"normal","company":"psa","grade":"10"}
+{"card":"en/moss1-001","version":"normal","company":"psa","grade":"9"}

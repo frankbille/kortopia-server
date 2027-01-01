@@ -1,0 +1,11 @@
+POST /api/v1/ingest/graded-prices?source=Slab_Sales&currency=USD&day=2024-06-10
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "'source' may have a-z, 0-9 and -"
+}

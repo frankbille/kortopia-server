@@ -1,0 +1,11 @@
+GET /api/v1/portfolio/graded-prices?cursor=moss
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "The cursor isn't one from this server"
+}

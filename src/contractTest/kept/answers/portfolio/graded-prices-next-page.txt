@@ -1,0 +1,21 @@
+GET /api/v1/portfolio/graded-prices?limit=1&cursor=<epoch>.<Astri's graded prices>.0.0.1.2.1
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Astri's graded prices>.0.0.2.2.1",
+  "more": true,
+  "prices": [
+    {
+      "card": "en/moss1-001",
+      "version": "normal",
+      "company": "psa",
+      "grade": "10",
+      "source": "slabsales",
+      "currency": "USD",
+      "day": "2024-06-11"
+    }
+  ]
+}

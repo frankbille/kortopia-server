@@ -36,6 +36,8 @@ class KeptAnswers(
         disguise.call(id, "$name's id")
         disguise.call(scope("portfolio $id"), "$name's portfolio")
         disguise.call(scope("values $id"), "$name's values")
+        disguise.call(scope("graded values $id"), "$name's graded values")
+        disguise.call(scope("graded prices $id"), "$name's graded prices")
     }
 
     /**

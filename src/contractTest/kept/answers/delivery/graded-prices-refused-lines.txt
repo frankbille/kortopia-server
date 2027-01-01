@@ -1,0 +1,109 @@
+POST /api/v1/ingest/graded-prices?source=refused&currency=USD&day=2024-06-10
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 171,
+  "changed": 0,
+  "unchanged": 0,
+  "removed": 0,
+  "refusedCount": 16,
+  "refused": [
+    {
+      "line": 1,
+      "code": "invalid",
+      "detail": "The line isn't a JSON object"
+    },
+    {
+      "line": 2,
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 3,
+      "code": "invalid",
+      "detail": "An id is a language, a slash and the source's id, without spaces"
+    },
+    {
+      "line": 4,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'version' is missing"
+    },
+    {
+      "line": 5,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'company' is missing"
+    },
+    {
+      "line": 6,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'company' must be one of psa, cgc, bgs, tag, ace, ap"
+    },
+    {
+      "line": 7,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'company' must be one of psa, cgc, bgs, tag, ace, ap"
+    },
+    {
+      "line": 8,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'grade' is missing"
+    },
+    {
+      "line": 9,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'grade' isn't one that PSA gives"
+    },
+    {
+      "line": 10,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'grade' doesn't have the right kind of value"
+    },
+    {
+      "line": 11,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "There is no field called 'number'"
+    },
+    {
+      "line": 12,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "'market' doesn't have the right kind of value"
+    },
+    {
+      "line": 13,
+      "id": "en/moss1-001",
+      "code": "invalid",
+      "detail": "An amount is from 0 to 2000000000, in hundredths"
+    },
+    {
+      "line": 14,
+      "id": "en/moss1-999",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    },
+    {
+      "line": 15,
+      "id": "ja/koke1-001",
+      "code": "unknown_card",
+      "detail": "There is no such card"
+    },
+    {
+      "line": 17,
+      "id": "en/moss1-001",
+      "code": "duplicate",
+      "detail": "This is in the delivery already"
+    }
+  ]
+}

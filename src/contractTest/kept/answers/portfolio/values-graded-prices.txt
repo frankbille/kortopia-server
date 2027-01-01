@@ -1,0 +1,130 @@
+GET /api/v1/portfolio/values?graded=true
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Astri's graded values>.2.",
+  "more": false,
+  "days": [
+    {
+      "day": "2024-06-10",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 310,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 0,
+      "graded": [
+        {
+          "source": "slabsales",
+          "currency": "USD",
+          "value": 4200,
+          "copies": 1
+        }
+      ]
+    },
+    {
+      "day": "2024-06-10",
+      "source": "tcgplayer",
+      "currency": "USD",
+      "value": 0,
+      "copies": 2,
+      "unpriced": 1,
+      "olderPrice": 0,
+      "graded": [
+        {
+          "source": "slabsales",
+          "currency": "USD",
+          "value": 4200,
+          "copies": 1
+        }
+      ]
+    },
+    {
+      "day": "2024-06-11",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 310,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 0,
+      "fromPrices": 0,
+      "fromCards": 0,
+      "graded": [
+        {
+          "source": "slabsales",
+          "currency": "USD",
+          "value": 4200,
+          "copies": 1,
+          "fromPrices": 0,
+          "fromCards": 0
+        }
+      ]
+    },
+    {
+      "day": "2024-06-11",
+      "source": "tcgplayer",
+      "currency": "USD",
+      "value": 0,
+      "copies": 2,
+      "unpriced": 1,
+      "olderPrice": 0,
+      "fromPrices": 0,
+      "fromCards": 0,
+      "graded": [
+        {
+          "source": "slabsales",
+          "currency": "USD",
+          "value": 4200,
+          "copies": 1,
+          "fromPrices": 0,
+          "fromCards": 0
+        }
+      ]
+    },
+    {
+      "day": "2024-06-12",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 310,
+      "copies": 2,
+      "unpriced": 0,
+      "olderPrice": 1,
+      "fromPrices": 0,
+      "fromCards": 0,
+      "graded": [
+        {
+          "source": "slabsales",
+          "currency": "USD",
+          "value": 4200,
+          "copies": 1,
+          "fromPrices": 0,
+          "fromCards": 0
+        }
+      ]
+    },
+    {
+      "day": "2024-06-13",
+      "source": "cardmarket",
+      "currency": "EUR",
+      "value": 0,
+      "copies": 2,
+      "unpriced": 1,
+      "olderPrice": 0,
+      "fromPrices": 0,
+      "fromCards": -310,
+      "graded": [
+        {
+          "source": "slabsales",
+          "currency": "USD",
+          "value": 4200,
+          "copies": 1,
+          "fromPrices": 0,
+          "fromCards": 0
+        }
+      ]
+    }
+  ]
+}

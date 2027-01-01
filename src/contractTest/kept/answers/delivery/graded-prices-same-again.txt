@@ -1,0 +1,15 @@
+POST /api/v1/ingest/graded-prices?source=twice&currency=USD&day=2024-06-10
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "saved": true,
+  "added": 0,
+  "changed": 0,
+  "unchanged": 1,
+  "removed": 0,
+  "refusedCount": 0,
+  "refused": []
+}
