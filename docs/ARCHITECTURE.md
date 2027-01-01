@@ -249,6 +249,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **The pages about cards are in `backoffice.card`, and those about what is missing in `backoffice.missing`.** What both show is in `backoffice`: `CatalogStatisticsService` (sets, with what there is of their cards), `CardRowService` (lines of cards)
   and `PriceConditions` (the JPQL for "has a price" and "has had one"). Nothing that is counted is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
+- **`/backoffice/missing/graded` is the only one that reads portfolios**, through `GradedCardService`, which gives a card, a version, a company and a grade, and nothing else. It never shows who or how many.
 - **Only the counting over all cards is SQL** (`CatalogStatisticsRepository`), and the lists are JPQL. The search is built with JPA's criteria (`CardSearchRepository`), as the number of words differs.
   `HAS_HAD_PRICE` is `IN` and not `EXISTS` on purpose: with `EXISTS` the list of cards without a price took several times as long.
 - **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, from the body with any corrections applied, and compares all of it with the cards each time the server starts.

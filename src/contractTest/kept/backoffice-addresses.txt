@@ -106,6 +106,14 @@ GET /backoffice/missing/removed/csv
     nobody: 303 -> /backoffice/sign-in
     a signed-in administrator: 200 text/csv;charset=UTF-8
     an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/graded
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/html;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
+GET /backoffice/missing/graded/csv
+    nobody: 303 -> /backoffice/sign-in
+    a signed-in administrator: 200 text/csv;charset=UTF-8
+    an app administrator's key: 303 -> /backoffice/sign-in
 GET /backoffice/missing/nothing
     nobody: 303 -> /backoffice/sign-in
     a signed-in administrator: 404 text/html;charset=UTF-8

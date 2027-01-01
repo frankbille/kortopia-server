@@ -378,6 +378,7 @@ GET /portfolio/values?graded=true    -> {"cursor": "abc", "more": false, "days":
 ```
 
 - **Each copy is in one place only.** One with a price for its grade that day is in `graded`, and not in `value`, `unpriced`, `olderPrice`, `fromPrices` or `fromCards` of the day. All others are there as before. `copies` is all of them.
+- Each source of ordinary prices has days of its own, and the same graded copies are in all of them. So show one source at a time, as before, and never add two together.
 - **To show one line**, convert `value` and each `value` in `graded` to the currency the user has chosen, with the rates of that day, and add them up. The same goes for `fromPrices` and `fromCards`. The server never converts anything. Above, with 1.25 USD for a euro: 18.10 + 42.00 / 1.25 = 51.70 EUR.
 - When the amounts are in more than one currency, the line also moves with the rates. That is what is left of a change after `fromPrices` and `fromCards`.
 - **Without rates**, the two can't be added up. Then there is no line to show but the one without `graded=true`.

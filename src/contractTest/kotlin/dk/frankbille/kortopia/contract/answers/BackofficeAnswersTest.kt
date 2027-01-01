@@ -110,6 +110,8 @@ class BackofficeAnswersTest {
             "/backoffice/missing/sets/csv",
             "/backoffice/missing/removed",
             "/backoffice/missing/removed/csv",
+            "/backoffice/missing/graded",
+            "/backoffice/missing/graded/csv",
             "/backoffice/missing/nothing",
             "/backoffice/prices",
             "/backoffice/prices/days",
