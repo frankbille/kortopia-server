@@ -37,7 +37,7 @@ class WhoSeesCardsTest {
             "/backoffice/cards/en/card/moss1-001",
             "/backoffice/missing",
         ) +
-            listOf("pictures", "prices", "sets", "removed").flatMap {
+            listOf("pictures", "prices", "sets", "removed", "graded").flatMap {
                 listOf("/backoffice/missing/$it", "/backoffice/missing/$it/csv")
             }
 

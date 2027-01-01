@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{backoffice/layout :: page('Graded cards without a price', ~{::main})}">
+<body>
+<main>
+  <header class="head">
+    <nav class="path" aria-label="Where this is"><a th:href="${to.MISSING}">Missing</a></nav>
+    <h1>Graded cards without a price</h1>
+    <p>Cards that somebody has as graded, where no source has a price for that company and grade. They count with the price of a card that isn't graded. This page never says who has them, or how many.</p>
+    <p th:if="${page.paging.total > 0}"><a class="button" th:href="${to.MISSING_GRADED + '/csv'}" th:text="'Download as CSV, ' + ${format.count(page.paging.total, 'line')}">Download as CSV</a></p>
+  </header>
+  <p th:if="${page.rows.isEmpty()}">None.</p>
+  <div class="table" th:unless="${page.rows.isEmpty()}" tabindex="0">
+    <table class="cards">
+      <thead><tr><th>Number</th><th>Name</th><th>Set</th><th>Version</th><th>Grade</th></tr></thead>
+      <tbody>
+        <tr th:each="row : ${page.rows}">
+          <td th:text="${row.card.number}">004</td>
+          <td class="title"><a th:href="${row.card.address}" th:text="${row.card.name}">Pebblit</a></td>
+          <td class="title"><a th:href="${row.card.setAddress}" th:text="${row.card.setName}">Moss Hollow</a> <span class="more" th:text="${format.language(row.card.language)}">English</span></td>
+          <td th:text="${row.version}">normal</td>
+          <td th:text="${row.grade}">PSA 9</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <nav th:replace="~{backoffice/pager :: pager(${page.paging})}"></nav>
+</main>
+</body>
+</html>

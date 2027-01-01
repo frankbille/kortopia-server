@@ -9,8 +9,10 @@ class GradedCardService(
 ) {
 
     /** Those that a price can be delivered for. A portfolio keeps codes that this version doesn't know. */
-    fun findCards(): List<GradedCard> =
-        gradedCardRepository
-            .findHeld()
-            .filter { GradingCompany.find(it.company)?.hasGrade(it.grade) == true }
+    fun findCards(): List<GradedCard> = gradedCardRepository.findHeld().filter(::isKnown)
+
+    /** Those of [findCards] that no source has a price for, by card, version, company and grade. */
+    fun findCardsWithoutPrice(): List<GradedCard> = gradedCardRepository.findHeldWithoutPrice().filter(::isKnown)
+
+    private fun isKnown(card: GradedCard) = GradingCompany.find(card.company)?.hasGrade(card.grade) == true
 }

@@ -5,6 +5,7 @@ import dk.frankbille.kortopia.server.backoffice.CardRow
 import dk.frankbille.kortopia.server.backoffice.CardRowService
 import dk.frankbille.kortopia.server.backoffice.CatalogStatisticsService
 import dk.frankbille.kortopia.server.backoffice.Format
+import dk.frankbille.kortopia.server.backoffice.GradeLabel
 import dk.frankbille.kortopia.server.backoffice.PageAddresses
 import dk.frankbille.kortopia.server.backoffice.Reach
 import dk.frankbille.kortopia.server.backoffice.SetCounts
@@ -20,6 +21,8 @@ import dk.frankbille.kortopia.server.card.CorrectedFields
 import dk.frankbille.kortopia.server.card.index.CardIndexService
 import dk.frankbille.kortopia.server.image.CardImage
 import dk.frankbille.kortopia.server.image.CardImageRepository
+import dk.frankbille.kortopia.server.portfolio.grading.GradingCompany
+import dk.frankbille.kortopia.server.price.graded.GradedPriceSeries
 import org.springframework.data.domain.Pageable
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
@@ -124,8 +127,40 @@ class CardPageService(
             pictures = pictures,
             extra = extra,
             corrections = describeCorrections(cardId, delivered, body as ObjectNode, fields, correction),
+            gradedPrices = findGradedPrices(cardId),
         )
     }
+
+    /** By version, and then in the order of the companies and their grades, with what this version doesn't know last. */
+    private fun findGradedPrices(cardId: String): List<GradedPriceRow> =
+        cardPageRepository
+            .findGradedPrices(cardId)
+            .sortedWith(
+                compareBy<GradedPriceSeries> { it.version }
+                    .thenBy { GradingCompany.find(it.company)?.ordinal ?: Int.MAX_VALUE }
+                    .thenBy { it.company }
+                    .thenBy { placeOfGrade(it) }
+                    .thenBy { it.grade }
+                    .thenBy { it.source }
+                    .thenBy { it.currency },
+            ).map {
+                GradedPriceRow(
+                    version = it.version,
+                    grade = GradeLabel.write(it.company, it.grade),
+                    source = it.source,
+                    currency = it.currency,
+                    day = it.day.toLong(),
+                    market = it.market?.toLong(),
+                    low = it.low?.toLong(),
+                )
+            }
+
+    private fun placeOfGrade(series: GradedPriceSeries): Int =
+        GradingCompany
+            .find(series.company)
+            ?.grades
+            ?.indexOfFirst { it.code == series.grade }
+            ?.takeIf { it >= 0 } ?: Int.MAX_VALUE
 
     /** The corrections of the card, as the section of the page shows them and the form sends them. */
     private fun describeCorrections(
