@@ -91,7 +91,7 @@ class GradedMissingPageTest {
         for (answer in listOf(page().html, page("$LIST/csv").html)) {
             assertThat(answer).doesNotContain("anna", "bert", "12345678", "23456789", "87654321")
         }
-        assertThat(page().text).contains("It isn't said who has them, or how many.", "Download as CSV, 1 line")
+        assertThat(page().text).contains("This page never says who has them, or how many.", "Download as CSV, 1 line")
     }
 
     @Test
