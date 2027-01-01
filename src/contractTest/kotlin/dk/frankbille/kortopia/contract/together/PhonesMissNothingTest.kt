@@ -6,6 +6,7 @@ import dk.frankbille.kortopia.contract.world.Fingerprints
 import dk.frankbille.kortopia.contract.world.ManyCards
 import dk.frankbille.kortopia.contract.world.MossHollow
 import dk.frankbille.kortopia.contract.world.PretendPortfolio
+import dk.frankbille.kortopia.contract.world.Slabs
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
@@ -27,6 +28,7 @@ class PhonesMissNothingTest {
     fun fill() {
         MossHollow.deliverCards(deliverer)
         MossHollow.deliverPrices(deliverer)
+        Slabs.deliver(deliverer, MossHollow.FIRST_DAY, *gradedPrices(4000).toTypedArray())
         deliverer.deliver("/ingest/sets", listOf(ManyCards.set)).expect(200)
         deliverer.deliver("/ingest/cards", (0 until CARDS).map { card(it, "at first") }).expect(200)
         anna.post("/portfolio/import", PretendPortfolio.import).expect(200)
@@ -58,6 +60,8 @@ class PhonesMissNothingTest {
             writer(::deliverFingerprints),
             writer(::changePortfolioOnTheTablet),
             writer(::changePortfolioOnTheComputer),
+            writer(::deliverGradedPrices),
+            writer(::sellAndBuyBackOnTheWeb),
             *phones.map { phone ->
                 {
                     while (left.get() > 0) {
@@ -70,7 +74,10 @@ class PhonesMissNothingTest {
 
         val everything = Phone(anna).also { it.syncAll() }.contents()
         assertThat(everything.getValue("cards")).hasSize(MossHollow.cards.size + CARDS * 19 / 20)
-        assertThat(everything.getValue("copies")).hasSize(3 + ROUNDS)
+        // Also the card that came and went.
+        assertThat(everything.getValue("copies")).hasSize(3 + ROUNDS + 1)
+        assertThat(everything.getValue("gradedPrices")).isNotEmpty()
+        assertThat(everything.getValue("gradedValues").values).anyMatch { "slabsales" in it }
         assertThat(everything.getValue("fingerprints")).hasSize(FINGERPRINTED.size * 9 / 10)
         for (phone in phones) {
             phone.syncAll()
@@ -107,6 +114,25 @@ class PhonesMissNothingTest {
             slow = { deliverer.deliver(MossHollow.pricesAddress("2024-06-20"), prices(777)).expect(200) },
             quick = { deliverer.deliver(otherSource, prices(888)).expect(200) },
             sync = Phone::syncPrices,
+        )
+    }
+
+    @Test
+    fun `graded prices of a slow delivery`() {
+        val quick = listOf(Slabs.price("en/moss1-001", Slabs.PSA_9, market = 888))
+
+        checkThatNothingIsMissed(
+            lock = """
+                SELECT 1 FROM graded_price_series
+                WHERE card_id = 'en/moss1-001' AND company = 'psa' AND grade = '9' AND source = 'slabsales'
+                FOR UPDATE
+            """.trimIndent(),
+            slow = { Slabs.deliver(deliverer, "2024-06-20", *gradedPrices(777).toTypedArray()) },
+            quick = { deliverer.deliver(Slabs.address("2024-06-20", "gradebook", "EUR"), quick).expect(200) },
+            sync = {
+                it.syncPortfolio()
+                it.syncGradedPrices()
+            },
         )
     }
 
@@ -202,6 +228,39 @@ class PhonesMissNothingTest {
     ): Map<String, Any> =
         Fingerprints.line("en/many1-%03d".format(number), 1000 * round + number)
 
+    /** The days are among those of the ordinary prices. Now and then the source no longer has one of them. */
+    private fun deliverGradedPrices(round: Int) {
+        val lines = gradedPrices(4000 + round).mapIndexed { index, line ->
+            if (index == round % 4) line - "market" else line
+        }
+        Slabs.deliver(deliverer, "2024-07-%02d".format(round), *lines.toTypedArray())
+    }
+
+    private fun gradedPrices(market: Int): List<Map<String, Any>> =
+        listOf(
+            Slabs.price("en/moss1-001", Slabs.PSA_9, market = market),
+            Slabs.price("en/moss1-001", Slabs.PSA_10, market = market + 1),
+            Slabs.price("en/moss1-002", Slabs.CGC_PRISTINE, market = market + 2),
+            Slabs.price("en/moss1-002", Slabs.PSA_9, market = market + 3),
+        )
+
+    /**
+     * The only copy of a card, which is graded: its card leaves the portfolio and comes back, and in the end it is
+     * there.
+     */
+    private fun sellAndBuyBackOnTheWeb(round: Int) {
+        val copy = 4000
+        val changes = buildList {
+            if (round == 1) {
+                val add = PretendPortfolio.add(change = 40_000, copy = copy, card = PretendPortfolio.fernling)
+                add(add + ("grading" to Slabs.CGC_PRISTINE))
+            }
+            add(PretendPortfolio.remove(change = 40_000 + 2 * round - 1, copy = copy, at = PretendPortfolio.noon(1)))
+            add(PretendPortfolio.restore(change = 40_000 + 2 * round, copy = copy))
+        }
+        changes.forEach { anna.post("/portfolio/sync", mapOf("changes" to listOf(it))).expect(200) }
+    }
+
     private fun prices(market: Int): List<Map<String, Any>> =
         listOf(
             MossHollow.price("en/moss1-001", market = market),
@@ -215,14 +274,21 @@ class PhonesMissNothingTest {
         val changes = listOf(
             PretendPortfolio.add(change = 10 * copy, copy = copy, at = PretendPortfolio.noon(round)),
             PretendPortfolio.change(change = 10 * copy + 1, copy = copy, condition = "good"),
+            PretendPortfolio.change(change = 10 * copy + 3, copy = copy) + ("grading" to Slabs.PSA_10),
             PretendPortfolio.remove(change = 10 * copy + 2, copy = copy, at = PretendPortfolio.noon(round + 1)),
         )
         changes.forEach { anna.post("/portfolio/sync", mapOf("changes" to listOf(it))).expect(200) }
     }
 
     private fun changePortfolioOnTheComputer(round: Int) {
-        val change = PretendPortfolio.add(change = 3000 + round, copy = 3000 + round, version = "reverse")
+        val add = PretendPortfolio.add(change = 3000 + round, copy = 3000 + round)
+        // Graded when added, graded afterwards, or not at all.
+        val change = if (round % 3 == 0) add + ("grading" to Slabs.PSA_9) else add
         anna.post("/portfolio/sync", mapOf("changes" to listOf(change))).expect(200)
+        if (round % 3 == 1) {
+            val grade = PretendPortfolio.change(change = 3500 + round, copy = 3000 + round) + ("grading" to Slabs.PSA_9)
+            anna.post("/portfolio/sync", mapOf("changes" to listOf(grade))).expect(200)
+        }
     }
 
     private fun card(
@@ -244,7 +310,7 @@ class PhonesMissNothingTest {
 
         const val CARDS = 200
         const val ROUNDS = 12
-        const val WRITERS = 6
+        const val WRITERS = 8
 
         /** Cards that are never removed, as those with odd numbers aren't. */
         val FINGERPRINTED = (1..79 step 2).toList()

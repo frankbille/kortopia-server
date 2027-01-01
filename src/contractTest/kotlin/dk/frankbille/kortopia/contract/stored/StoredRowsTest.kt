@@ -12,6 +12,7 @@ import dk.frankbille.kortopia.contract.world.Fingerprints
 import dk.frankbille.kortopia.contract.world.MossHollow
 import dk.frankbille.kortopia.contract.world.PretendPortfolio
 import dk.frankbille.kortopia.contract.world.Scans
+import dk.frankbille.kortopia.contract.world.Slabs
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
 
@@ -76,6 +77,18 @@ class StoredRowsTest {
             """{"DKK":7.46,"EUR":1,"USD":1.08}""",
         )
         deliverFingerprints(deliverer)
+        deliverGradedPrices(deliverer)
+    }
+
+    /** For copies that a user gets below. One of the prices is gone the day after. */
+    private fun deliverGradedPrices(deliverer: Client) {
+        Slabs.deliver(
+            deliverer,
+            MossHollow.FIRST_DAY,
+            Slabs.price("en/moss1-001", mapOf("company" to "psa", "grade" to "8.5"), market = 4200, low = 4000),
+            Slabs.price("en/moss1-001", Slabs.CGC_PRISTINE, market = 7000),
+        )
+        Slabs.deliver(deliverer, MossHollow.SECOND_DAY, Slabs.price("en/moss1-001", Slabs.CGC_PRISTINE))
     }
 
     /** One card has had its fingerprint taken away again. */

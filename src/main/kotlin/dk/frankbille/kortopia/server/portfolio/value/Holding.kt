@@ -13,6 +13,14 @@ class Holding(
     ) {
         changes.merge(day, count, Int::plus)
     }
+
+    /** One copy more for as long as this. */
+    fun add(period: CopyPeriod) {
+        add(1, period.from)
+        if (period.until != Long.MAX_VALUE) {
+            add(-1, period.until)
+        }
+    }
 }
 
 /** How many there are of all of these at the end of each day. The first place is for [before] and everything earlier. */

@@ -1,0 +1,11 @@
+GET /api/v1/portfolio/graded-prices?limit=0
+
+400
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 400,
+  "code": "invalid",
+  "detail": "limit must be from 1 to 10000"
+}

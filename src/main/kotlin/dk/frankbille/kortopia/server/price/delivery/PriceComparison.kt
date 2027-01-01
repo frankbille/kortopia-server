@@ -6,6 +6,8 @@ import dk.frankbille.kortopia.server.feed.Change
 class PriceComparison(
     private val priceDay: PriceDay,
     private val change: Change,
+    /** Do phones hear of it when only the day is another? */
+    private val isNewDayChange: Boolean,
     private val takeSeriesId: () -> Int,
 ) {
 
@@ -27,9 +29,9 @@ class PriceComparison(
         if (point?.amounts != price.amounts) {
             points.add(StoredPoint(stored.seriesId, price.amounts))
         }
-        // An older day only corrects the history. Phones only hear of an amount that is another, not of a new day.
-        val isAnotherPrice = price.amounts != stored.amounts
-        if (isAnotherPrice && priceDay.epochDay >= stored.day) {
+        // An older day only corrects the history.
+        val isChange = price.amounts != stored.amounts || (isNewDayChange && priceDay.epochDay > stored.day)
+        if (isChange && priceDay.epochDay >= stored.day) {
             latestPrices.add(
                 stored.copy(day = priceDay.epochDay, amounts = price.amounts, revision = change.revision),
             )

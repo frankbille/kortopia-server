@@ -11,6 +11,8 @@ class PortfolioValueCalculationService(
     private val portfolioValueWorkRepository: PortfolioValueWorkRepository,
     private val portfolioValueRepository: PortfolioValueRepository,
     private val portfolioValueBatchRepository: PortfolioValueBatchRepository,
+    private val portfolioGradedValueRepository: PortfolioGradedValueRepository,
+    private val gradedPartJsonService: GradedPartJsonService,
     private val userRepository: UserRepository,
     private val transaction: TransactionOperations,
 ) {
@@ -18,14 +20,14 @@ class PortfolioValueCalculationService(
     /** Holds nobody up while it works them out. */
     fun calculate(userId: String) {
         val marks = portfolioValueWorkRepository.findMarks(userId) ?: return
-        val days = portfolioHistoryService.calculateDays(userId, marks.fromDay)
-        transaction.executeWithoutResult { save(userId, marks, days) }
+        val history = portfolioHistoryService.calculateDays(userId, marks.fromDay)
+        transaction.executeWithoutResult { save(userId, marks, history) }
     }
 
     private fun save(
         userId: String,
         marks: PortfolioValueMarks,
-        days: List<ValueDay>,
+        history: PortfolioHistory,
     ) {
         // The user's row first, as when a portfolio is written or a user deleted, so that two can't wait for each other.
         if (userRepository.lock(userId) == 0) {
@@ -38,8 +40,14 @@ class PortfolioValueCalculationService(
         if (now.marks != marks.marks) {
             return
         }
-        val isWritten = saveChangedDays(userId, days, now.revision + 1)
-        portfolioValueWorkRepository.finish(userId, if (isWritten) now.revision + 1 else now.revision)
+        // Each view has a number of its own, so that who asks for one hears nothing of what only changed in the other.
+        val isWritten = saveChangedDays(userId, history.days, now.revision + 1)
+        val isGradedWritten = saveChangedGradedDays(userId, history.gradedDays, now.gradedRevision + 1)
+        portfolioValueWorkRepository.finish(
+            userId = userId,
+            revision = if (isWritten) now.revision + 1 else now.revision,
+            gradedRevision = if (isGradedWritten) now.gradedRevision + 1 else now.gradedRevision,
+        )
     }
 
     /** Only the days that are another than before, so that the phones hear of nothing else. */
@@ -57,6 +65,28 @@ class PortfolioValueCalculationService(
                 .toHashSet()
         val changed = days.filterNot { it in before }
         portfolioValueBatchRepository.saveDays(userId, changed, revision)
+        return changed.isNotEmpty()
+    }
+
+    private fun saveChangedGradedDays(
+        userId: String,
+        days: List<GradedValueDay>,
+        revision: Long,
+    ): Boolean {
+        if (days.isEmpty()) {
+            return false
+        }
+        val before =
+            portfolioGradedValueRepository
+                .findFrom(userId, days.minOf { it.day.day })
+                .mapTo(HashSet()) {
+                    GradedValueDay(it.toValueDay(), gradedPartJsonService.read(checkNotNull(it.graded)))
+                }
+        val changed =
+            days
+                .filterNot { it in before }
+                .map { GradedDayRow(it.day, gradedPartJsonService.write(it.graded)) }
+        portfolioValueBatchRepository.saveGradedDays(userId, changed, revision)
         return changed.isNotEmpty()
     }
 }

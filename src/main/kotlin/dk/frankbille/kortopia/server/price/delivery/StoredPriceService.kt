@@ -12,24 +12,24 @@ class StoredPriceService(
     private val cardRepository: CardRepository,
     private val storedPriceRepository: StoredPriceRepository,
     private val priceBatchRepository: PriceBatchRepository,
-) {
+) : PriceStore {
 
-    fun findPresentCardIds(cardIds: Collection<String>): Set<String> =
+    override fun findPresentCardIds(cardIds: Collection<String>): Set<String> =
         cardRepository.findPresentIds(cardIds.toTypedArray())
 
-    fun findPrices(
+    override fun findPrices(
         cardIds: Collection<String>,
         priceDay: PriceDay,
     ): List<StoredPrice> = storedPriceRepository.findPrices(cardIds.toTypedArray(), priceDay.source, priceDay.currency)
 
-    fun findPoints(
+    override fun findPoints(
         seriesIds: Collection<Int>,
         priceDay: PriceDay,
     ): List<StoredPoint> = storedPriceRepository.findPoints(seriesIds.toTypedArray(), priceDay.epochDay)
 
-    fun findHighestSeriesId(): Int = storedPriceRepository.findHighestSeriesId()
+    override fun findHighestSeriesId(): Int = storedPriceRepository.findHighestSeriesId()
 
-    fun savePrices(
+    override fun savePrices(
         comparison: PriceComparison,
         priceDay: PriceDay,
     ) {

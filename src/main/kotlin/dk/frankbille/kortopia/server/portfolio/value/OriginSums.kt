@@ -14,9 +14,17 @@ class OriginSums(
         series: HeldSeries,
         prices: SeriesPrices,
         before: Long,
+        // Copies of the card and version that count with a graded price instead, per day.
+        covered: IntArray? = null,
     ) {
         for (holding in series.holdings) {
             val counts = countPerDay(listOf(holding), before, value.size)
+            // Graded copies are all among those with the whole price.
+            if (covered != null && holding.share == WHOLE_PRICE) {
+                for (place in counts.indices) {
+                    counts[place] -= covered[place]
+                }
+            }
             var yesterday: Int? = null
             for (place in counts.indices) {
                 val worth =

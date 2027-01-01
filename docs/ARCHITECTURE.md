@@ -18,9 +18,11 @@ the European Central Bank <--- once a day --- exchange rates
 | `card.delivery`, `price.delivery`, `image.delivery`, `fingerprint.delivery` | What is special for each kind. A `LineHandler` checks a line, and a service writes what differs |
 | `card.index` | What is inside a card's JSON and has to be searched or counted |
 | `card.correction` | Correcting a single card for an administrator, kept beside what was delivered |
+| `price.graded`, `price.graded.delivery` | Prices for a company and a grade, and how they are delivered |
 | `price.statistics` | The totals of prices for each day |
 | `portfolio.copy`, `portfolio.change` | The copies of each user, what they were before, the conditions they can have, and the ids of the changes that were taken in. `PortfolioWriteService` gives a writer its turn |
 | `portfolio.grading` | The companies that grade cards, with their grades, and the check of a grading that is sent. `GradingCompany` is the list |
+| `portfolio.graded` | The graded prices of the cards a user has, and the list of which graded cards need one |
 | `portfolio.sync`, `portfolio.importing` | `/portfolio/sync`, and `/portfolio/import` |
 | `portfolio.value` | What each portfolio was worth on each day |
 | `portfolio.move` | Gives a whole portfolio to another user, for an administrator |
@@ -66,7 +68,7 @@ the European Central Bank <--- once a day --- exchange rates
 
 ## How sync works
 
-**Every change gets the next number.** `feed` has the last number for cards, for prices and for fingerprints, and each user has one for their portfolio (`app_user.portfolio_rev`). Rows have the number of
+**Every change gets the next number.** `feed` has the last number for cards, for prices, for graded prices and for fingerprints, and each user has one for their portfolio (`app_user.portfolio_rev`). Rows have the number of
 their last change in `rev`. A cursor is a place in that order, and "what changed" is the rows after it.
 
 - **A writer takes the row in `feed` first and keeps it until it commits.** So there is one writer at a time for each feed, and numbers become visible in order. With an ordinary sequence, change 8
@@ -137,6 +139,7 @@ and how they are delivered and fetched in [API.md](API.md#fingerprints).
    again meanwhile (`marks`), the result is thrown away and it begins again.
 3. **Only days that became another get a new `rev`**, so the phones hear of nothing else. A day is never removed, as the phones wouldn't hear of it.
 
+- It is all done twice, without and with the prices for graded copies: see [Prices for graded cards](#prices-for-graded-cards).
 - Anything new that changes a copy or a price has to mark it too. Otherwise the days are wrong until something else touches them.
 - `portfolio_copy_past` has what a copy was before each change, and goes along when a portfolio is moved. When it came and went is in `portfolio_copy`.
 - **The points of each series are looked up over the primary key, one series at a time** (`SeriesPriceRepository`). With an ordinary list of series, the database can choose to go through all of `price_point`.
@@ -204,6 +207,21 @@ What the scanner in the app answered, sent by users who said yes. How an app doe
 - **The pages are in `backoffice.scan`, and only count.** No query there reads a user, and no address has one. Two versions are compared by their replays of the same scans.
 - **One can go back to an image from before this.** It ignores the three tables, and deleting a user there deletes the scans too. The app gets `404` meanwhile, and what was sent is there when one goes forward again. Nothing is cleaned until then.
 
+## Prices for graded cards
+
+`graded_price_series` and `graded_price_point` are as `price_series` and `price_point`, with a company and a grade. Why they are by themselves is in [DECISIONS.md](DECISIONS.md#prices-for-graded-cards), and what goes over the wire in
+[API.md](API.md#prices-for-graded-copies).
+
+- **Nothing that reads ordinary prices reads these**, and a delivery of them touches neither `price_source`, `price_series` nor the totals of each day. So no address from before, and no older version of the server, can give one out. Keep it so: anything new that reads them says `graded` in its name.
+- **A delivery uses the same code as the ordinary ones** to compare and save. There is one difference: a new day is a change that phones hear of.
+- **`GET /portfolio/graded-prices` has a cursor made of two numbers**, the last one of the feed and the last one of the user's portfolio. A price comes when it is newer than the first, or when a copy of its card is newer than the second. That is how a card that was added today gets a price from last
+  week. Both numbers are read before the rows. In the middle of several pages the cursor also has the two that the next round begins from, which are from before the first page. So what changes meanwhile comes in the next round.
+- **Every query there is limited to the cards the user has.** What the sync and the backoffice get has a card, a version, a company and a grade, and no query for it gives a user or counts copies.
+- **The value of each day is worked out in two ways in one go**: `portfolio_value` as it always was, and `portfolio_graded_value` with these prices, each with its own number in `portfolio_value_work` (`rev` and `graded_rev`). A graded price never raises the first one. A delivery marks the owners of the
+  cards from its day on, with `markCards`, and days before that aren't touched.
+- **`Holdings` keeps graded and other copies together where they have the same share**, as `portfolio_value` always did, and the graded ones once more beside it. Don't divide the first: `fromPrices` would become another for apps that are out.
+- **One can go back to an image from before this.** It ignores the new tables and works out only `portfolio_value`. After going forward again, the days from meanwhile are missing in the other one: run `UPDATE portfolio_value_work SET from_day = 0, marks = marks + 1;` by hand and start the server again.
+
 ## The totals of prices for each day
 
 `price_day` has a row for each source, currency, language and day: how many prices, what they add up to, and how they compare with the last day before that had any. `price_jump` has the prices that look like faults. Only the
@@ -231,6 +249,7 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 - **The pages about cards are in `backoffice.card`, and those about what is missing in `backoffice.missing`.** What both show is in `backoffice`: `CatalogStatisticsService` (sets, with what there is of their cards), `CardRowService` (lines of cards)
   and `PriceConditions` (the JPQL for "has a price" and "has had one"). Nothing that is counted is stored. Whether a card has a price comes from `price_series`, which has the latest of each. Why, and what "missing" means, is in
   [DECISIONS.md](DECISIONS.md#pages-about-cards).
+- **`/backoffice/missing/graded` is the only one that reads portfolios**, through `GradedCardService`, which gives a card, a version, a company and a grade, and nothing else. It never shows who or how many.
 - **Only the counting over all cards is SQL** (`CatalogStatisticsRepository`), and the lists are JPQL. The search is built with JPA's criteria (`CardSearchRepository`), as the number of words differs.
   `HAS_HAD_PRICE` is `IN` and not `EXISTS` on purpose: with `EXISTS` the list of cards without a price took several times as long.
 - **`card_index` has what is inside a card's JSON and has to be searched or counted**: names without accents and capitals, and the number. `CardIndexService` writes it with the card, from the body with any corrections applied, and compares all of it with the cards each time the server starts.
@@ -264,7 +283,6 @@ Pages are made on the server with Thymeleaf (`templates/backoffice`), without Ja
 
 - **Japanese and Chinese cards**: the language is in every id and row, and sets and cards have `names` for other languages. Nothing is known about any source; references are only stored.
 - **Real prices for each condition** would be a new column in `price_series`, used instead of the share where there is one.
-- **Prices for graded cards** would be for a card, a version, a company and a grade. `HeldCopy` and `PastCopy` have what is needed to find them, and `findShare` is where a graded copy gets the ordinary price until then.
 - **Trade mode**: a trade is one request to `/portfolio/sync`.
 - **More sources of prices**: `source` and `currency` are part of what a price is for.
 - **Other ways to sign in**: add to `signin`; a session is the same however it began.

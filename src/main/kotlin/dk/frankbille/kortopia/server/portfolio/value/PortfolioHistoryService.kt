@@ -3,85 +3,84 @@ package dk.frankbille.kortopia.server.portfolio.value
 import dk.frankbille.kortopia.server.price.PriceSourceRepository
 import org.springframework.stereotype.Service
 
-private const val POINTS_AT_A_TIME = 100_000
-private const val MOST_SERIES_AT_A_TIME = 1000
-private const val CARDS_AT_A_TIME = 5000
-
 /** Works out days from the copies and the prices. It only reads. */
 @Service
 class PortfolioHistoryService(
     private val priceSourceRepository: PriceSourceRepository,
     private val portfolioHoldingRepository: PortfolioHoldingRepository,
     private val portfolioValueRepository: PortfolioValueRepository,
+    private val portfolioGradedValueRepository: PortfolioGradedValueRepository,
     private val seriesPriceRepository: SeriesPriceRepository,
+    private val portfolioGradedHistoryService: PortfolioGradedHistoryService,
 ) {
 
     /** The days from [fromDay] to the newest delivery of each source. The days before it must be right already. */
     fun calculateDays(
         userId: String,
         fromDay: Int,
-    ): List<ValueDay> {
+    ): PortfolioHistory {
+        val none = PortfolioHistory(emptyList(), emptyList())
         val lastDays =
             priceSourceRepository
                 .findAll()
                 .associate { PriceOrigin(it.id.source, it.id.currency) to it.day.toLong() }
-        val last = lastDays.values.maxOrNull() ?: return emptyList()
+        val last = lastDays.values.maxOrNull() ?: return none
         if (fromDay > last) {
-            return emptyList()
+            return none
         }
 
         val holdings = findHoldings(userId)
-        val knownDays =
-            portfolioValueRepository
-                .findFirstDays(userId)
-                .associate { PriceOrigin(it.source, it.currency) to it.day.toLong() }
-        val held = findSeries(holdings)
+        val knownDays = byOrigin(portfolioValueRepository.findFirstDays(userId))
+        val knownGradedDays = byOrigin(portfolioGradedValueRepository.findFirstDays(userId))
+        val held = findSeries(holdings.all)
+        val gradedSeries = portfolioGradedHistoryService.findSeries(holdings.graded)
         // A copy can have been added long before there were prices.
-        val earliest = listOfNotNull(held.firstDay, knownDays.values.minOrNull()).minOrNull() ?: return emptyList()
+        val earliest =
+            listOfNotNull(
+                held.firstDay,
+                gradedSeries.mapNotNull { it.firstDay }.minOrNull()?.toLong(),
+                knownDays.values.minOrNull(),
+                knownGradedDays.values.minOrNull(),
+            ).minOrNull() ?: return none
         val first = maxOf(fromDay.toLong(), earliest)
         if (first > last) {
-            return emptyList()
+            return none
         }
 
         val before = first - 1
         val size = (last - before + 1).toInt()
-        val sums = addUp(held.series, before, size)
-        val copies = countPerDay(holdings.values.flatten(), before, size)
+        val graded = portfolioGradedHistoryService.addUp(gradedSeries, holdings.graded, before, size)
+        val sums = addUp(held.series, graded.covered, before, size)
+        val window = DayWindow(before, countPerDay(holdings.all.values.flatten(), before, size))
 
-        return lastDays.flatMap { (origin, lastDay) ->
-            val known = knownDays[origin]
-            val sum = sums[origin] ?: if (known == null) return@flatMap emptyList() else OriginSums(size)
-            // The days begin when a copy first had a price. One that has been given out stays, whatever became of it.
-            val firstPriced = (1 until size).firstOrNull { sum.priced[it] > 0 }?.let { before + it }
-            val begin = listOfNotNull(known, firstPriced).minOrNull() ?: return@flatMap emptyList()
-            (maxOf(begin, first)..lastDay).map { day ->
-                val place = (day - before).toInt()
-                val fromPrices = sum.fromPrices[place].takeIf { day > begin }
-                ValueDay(
-                    source = origin.source,
-                    currency = origin.currency,
-                    day = day.toInt(),
-                    value = sum.value[place],
-                    copies = copies[place],
-                    unpriced = copies[place] - sum.priced[place],
-                    olderPrice = sum.older[place],
-                    fromPrices = fromPrices,
-                    fromCards = fromPrices?.let { sum.value[place] - sum.value[place - 1] - it },
-                )
+        val days =
+            lastDays.flatMap { (origin, lastDay) ->
+                window.findDays(origin, lastDay, sums.ordinary[origin], knownDays[origin]).map { it.day }
             }
-        }
+        val gradedDays =
+            lastDays.flatMap { (origin, lastDay) ->
+                window
+                    .findDays(origin, lastDay, sums.withGraded[origin], knownGradedDays[origin], graded.copies)
+                    .map { GradedValueDay(it.day, graded.findParts(it.place, it.isFirst)) }
+            }
+        return PortfolioHistory(days, gradedDays)
     }
 
-    private fun findHoldings(userId: String): Map<CardVersion, List<Holding>> {
+    private fun byOrigin(firstDays: List<OriginFirstDay>) =
+        firstDays.associate { PriceOrigin(it.source, it.currency) to it.day.toLong() }
+
+    private fun findHoldings(userId: String): CardHoldings {
         val past =
             portfolioHoldingRepository
                 .findPast(userId)
                 .groupBy { it.copyId }
         val holdings = Holdings()
+        val gradedHoldings = GradedHoldings()
         for (copy in portfolioHoldingRepository.findCopies(userId)) {
             holdings.addCopy(copy, past[copy.id].orEmpty())
+            gradedHoldings.addCopy(copy, past[copy.id].orEmpty())
         }
-        return holdings.findByCardVersion()
+        return CardHoldings(holdings.findByCardVersion(), gradedHoldings.findByKey())
     }
 
     /** The prices there are for what is held, and the first day of any of them. */
@@ -92,32 +91,42 @@ class PortfolioHistoryService(
             holdings.keys
                 .map { it.cardId }
                 .distinct()
-        for (part in cardIds.chunked(CARDS_AT_A_TIME)) {
+        for (part in cardIds.chunked(CARDS_ASKED_AT_A_TIME)) {
             for (dated in seriesPriceRepository.findSeries(part.toTypedArray())) {
-                val holding = holdings[CardVersion(dated.cardId, dated.version)] ?: continue
-                series += HeldSeries(dated.id, PriceOrigin(dated.source, dated.currency), holding)
+                val cardVersion = CardVersion(dated.cardId, dated.version)
+                val holding = holdings[cardVersion] ?: continue
+                series += HeldSeries(dated.id, cardVersion, PriceOrigin(dated.source, dated.currency), holding)
                 dated.firstDay?.toLong()?.let { firstDay = minOf(firstDay ?: it, it) }
             }
         }
         return SeriesOfHoldings(series, firstDay)
     }
 
+    /** @param covered the copies that count with a graded price instead */
     private fun addUp(
         series: List<HeldSeries>,
+        covered: Map<CardVersion, IntArray>,
         before: Long,
         size: Int,
-    ): Map<PriceOrigin, OriginSums> {
-        val sums = HashMap<PriceOrigin, OriginSums>()
-        // As many at a time as fit in little memory, however many years it is.
-        for (part in series.chunked((POINTS_AT_A_TIME / size).coerceIn(1, MOST_SERIES_AT_A_TIME))) {
+    ): OriginViews {
+        val ordinary = HashMap<PriceOrigin, OriginSums>()
+        // Without a graded price, everything needn't be added up twice.
+        val withGraded = if (covered.isEmpty()) ordinary else HashMap()
+        for (part in series.chunked(findSeriesAtATime(size))) {
             val prices = findPrices(part, before, size)
             for (one in part) {
-                sums
+                val points = prices.getValue(one.id)
+                ordinary
                     .getOrPut(one.origin) { OriginSums(size) }
-                    .add(one, prices.getValue(one.id), before)
+                    .add(one, points, before)
+                if (withGraded !== ordinary) {
+                    withGraded
+                        .getOrPut(one.origin) { OriginSums(size) }
+                        .add(one, points, before, covered[one.cardVersion])
+                }
             }
         }
-        return sums
+        return OriginViews(ordinary, withGraded)
     }
 
     private fun findPrices(

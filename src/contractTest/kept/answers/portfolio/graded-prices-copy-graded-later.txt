@@ -1,0 +1,22 @@
+GET /api/v1/portfolio/graded-prices?cursor=<epoch>.<Cille's graded prices>.2.2
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Cille's graded prices>.2.3",
+  "more": false,
+  "prices": [
+    {
+      "card": "en/moss1-002",
+      "version": "normal",
+      "company": "cgc",
+      "grade": "pristine-10",
+      "source": "slabsales",
+      "currency": "USD",
+      "day": "2024-06-10",
+      "low": 900
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+GET /api/v1/portfolio/values?graded=true&cursor=<epoch>.<Astri's values>.2.
+
+410
+cache-control: no-store
+content-type: application/problem+json
+
+{
+  "status": 410,
+  "code": "cursor_expired",
+  "detail": "Begin again without a cursor"
+}

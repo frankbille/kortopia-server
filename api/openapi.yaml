@@ -623,11 +623,39 @@ paths:
         changes, a moment after the answer to that. If one isn't here yet, it comes next time.
 
         `410 cursor_expired`: begin again without a cursor, and forget the days from before.
+
+        **With `graded=true`**, graded copies count with the price for their company and grade where there is one. Those are in `graded` of each day, in their own currency, and
+        not in `value`. Without it, all copies count with the ordinary price, and nothing in the answer says that there are others. A cursor is only good for the one it came
+        from, so an app that begins to send `graded=true` gets a `410` and then all days.
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { name: graded, in: query, description: "Count graded copies with the price for their company and grade", schema: { type: boolean, default: false } }
+      responses:
+        "200": { description: "Days in the order they changed", content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioValues" } } } }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "410": { $ref: "#/components/responses/Problem" }
+  /portfolio/graded-prices:
+    get:
+      tags: [Portfolio]
+      operationId: getPortfolioGradedPrices
+      summary: Prices for a company and a grade, of the cards in the user's portfolio
+      description: |
+        All such prices of each card that the user has now, whatever the company and the grade, and also when no copy of it is graded. Without `cursor` all of them come, and then
+        those that are new or another, and all of a card that was added, brought back or changed since. So ask after `/portfolio/sync`. While `more` is true, ask again at once.
+
+        Only of the user's own cards: that there is such a price says that somebody has had the card graded.
+
+        A price without amounts is gone. Nothing is said about the prices of a card that the user no longer has. They all come again if the card does.
+
+        `410 cursor_expired`: begin again without a cursor, and forget the prices that don't come.
       parameters:
         - { $ref: "#/components/parameters/Cursor" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
-        "200": { description: "Days in the order they changed", content: { application/json: { schema: { $ref: "#/components/schemas/PortfolioValues" } } } }
+        "200": { description: "The prices", content: { application/json: { schema: { $ref: "#/components/schemas/GradedPriceChanges" } } } }
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
@@ -720,6 +748,38 @@ paths:
         description: Lines as `PriceLine`. May be compressed, with `Content-Encoding gzip`
         content: { application/x-ndjson: { schema: { type: string } } }
       responses: *delivery
+  /ingest/graded-prices:
+    post:
+      tags: [Delivery]
+      operationId: deliverGradedPrices
+      summary: The prices for companies and grades, of one source on one day. One line of JSON for each
+      description: |
+        Works as `/ingest/prices`, and is kept apart from it: none of these is ever given as an ordinary price.
+        A company or a grade that the server doesn't know is refused with `invalid`, line by line.
+      security: [{ syncKey: [] }]
+      parameters:
+        - { name: source, in: query, required: true, schema: { type: string, pattern: "^[a-z0-9-]{1,40}$" }, example: slabsales }
+        - { name: currency, in: query, required: true, schema: { type: string, pattern: "^[A-Z]{3}$" }, example: USD }
+        - { name: day, in: query, required: true, description: "The day the prices are from. Not in the future", schema: { $ref: "#/components/schemas/Day" } }
+        - { $ref: "#/components/parameters/Strict" }
+      requestBody:
+        required: true
+        description: Lines as `GradedPriceLine`. May be compressed, with `Content-Encoding gzip`
+        content: { application/x-ndjson: { schema: { type: string } } }
+      responses: *delivery
+  /ingest/graded-cards:
+    get:
+      tags: [Delivery]
+      operationId: listGradedCards
+      summary: Which cards need a price for a company and a grade. One `GradedCard` for each
+      description: |
+        What somebody has in their portfolio now, each card, version, company and grade once. It doesn't say who, how many, or the number on a label.
+        Only cards, companies and grades that a price can be delivered for. Ordered by card, so the order says nothing either.
+      security: [{ syncKey: [] }]
+      responses:
+        "200": { description: "Lines of JSON", content: { application/x-ndjson: { schema: { type: string } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
   /ingest/images:
     post:
       tags: [Delivery]
@@ -1289,6 +1349,29 @@ components:
         day: { $ref: "#/components/schemas/Day", description: "The last day the source gave this price" }
         market: { $ref: "#/components/schemas/Amount", description: "What it usually sells for: Cardmarket's trend, TCGplayer's market price" }
         low: { $ref: "#/components/schemas/Amount", description: "The lowest offer" }
+    GradedPrice:
+      type: object
+      description: |
+        What a copy with this grade from this company is worth, whatever its condition: `market`, or else `low`. It is never the price of another grade or company, nor of a card that
+        isn't graded. Without `market` and `low`, the source no longer has a price.
+      required: [card, version, company, grade, source, currency, day]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        version: { $ref: "#/components/schemas/Version" }
+        company: { type: string, description: "A `code` from `gradingCompanies`", example: psa }
+        grade: { type: string, description: "A `code` from the grades of the company", example: "9" }
+        source: { type: string }
+        currency: { type: string }
+        day: { $ref: "#/components/schemas/Day", description: "The last day the source gave this price. It is renewed every few days, so some days ago isn't old" }
+        market: { $ref: "#/components/schemas/Amount", description: "What it usually sells for" }
+        low: { $ref: "#/components/schemas/Amount", description: "The lowest offer" }
+    GradedPriceChanges:
+      type: object
+      required: [cursor, more, prices]
+      properties:
+        cursor: { type: string }
+        more: { type: boolean }
+        prices: { type: array, items: { $ref: "#/components/schemas/GradedPrice" } }
     PriceChanges:
       type: object
       required: [cursor, more, sources, prices]
@@ -1558,6 +1641,22 @@ components:
         olderPrice: { type: integer, minimum: 0, description: "Copies that are in `value` with the last price from before, as there was none that day. When a whole day is missing, that is all that have a price" }
         fromPrices: { type: integer, format: int64, description: "The change in `value` since the day before that came from prices: of copies that had one on both days. Left out on the first day" }
         fromCards: { type: integer, format: int64, description: "The rest of the change: copies that were added, removed or changed, that got their first price, or that no longer have one. Left out on the first day" }
+        graded:
+          type: array
+          description: |
+            Only with `graded=true`, and then always: what the graded copies with a price for their company and grade are worth, for each source and currency of those prices. They are
+            counted in `copies`, but are in none of the other numbers of the day. What all is worth is `value` and each `value` here, converted to one currency and added up.
+          items: { $ref: "#/components/schemas/GradedValue" }
+    GradedValue:
+      type: object
+      required: [source, currency, value, copies]
+      properties:
+        source: { type: string }
+        currency: { type: string }
+        value: { type: integer, format: int64, minimum: 0, description: "In hundredths of this currency" }
+        copies: { type: integer, minimum: 0, description: "0 on the day when the last of them went" }
+        fromPrices: { type: integer, format: int64, description: "As in `PortfolioDay`, of this value" }
+        fromCards: { type: integer, format: int64, description: "As in `PortfolioDay`, of this value. A copy that gets its first such price is here with all of it, and with minus the ordinary price in that of the day" }
     PortfolioImport:
       type: object
       additionalProperties: false
@@ -1631,6 +1730,28 @@ components:
         version: { $ref: "#/components/schemas/Version" }
         market: { $ref: "#/components/schemas/Amount" }
         low: { $ref: "#/components/schemas/Amount" }
+    GradedPriceLine:
+      type: object
+      description: A line for `/ingest/graded-prices`
+      additionalProperties: false
+      required: [card, version, company, grade]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        version: { $ref: "#/components/schemas/Version" }
+        company: { type: string, description: "A `code` from `gradingCompanies`", example: psa }
+        grade: { type: string, description: "A `code` from the grades of the company. It is text, as two companies can give the same number for different things", example: "9" }
+        market: { $ref: "#/components/schemas/Amount" }
+        low: { $ref: "#/components/schemas/Amount" }
+    GradedCard:
+      type: object
+      description: A line from `/ingest/graded-cards`
+      additionalProperties: false
+      required: [card, version, company, grade]
+      properties:
+        card: { $ref: "#/components/schemas/CardId" }
+        version: { $ref: "#/components/schemas/Version" }
+        company: { type: string }
+        grade: { type: string }
     ImageLine:
       type: object
       description: A line from `/ingest/images`

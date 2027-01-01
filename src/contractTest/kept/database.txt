@@ -169,6 +169,33 @@ table feed
   constraint feed_pkey: PRIMARY KEY (name)
   index feed_pkey: CREATE UNIQUE INDEX feed_pkey ON public.feed USING btree (name)
 
+table graded_price_point
+    series_id       integer not null
+    day             integer not null
+    market          integer
+    low             integer
+  constraint graded_price_point_pkey: PRIMARY KEY (series_id, day)
+  constraint graded_price_point_series_id_fkey: FOREIGN KEY (series_id) REFERENCES graded_price_series(id)
+  index graded_price_point_pkey: CREATE UNIQUE INDEX graded_price_point_pkey ON public.graded_price_point USING btree (series_id, day)
+
+table graded_price_series
+    id              integer not null
+    card_id         text not null
+    version         text not null
+    company         text not null
+    grade           text not null
+    source          text not null
+    currency        text not null
+    day             integer not null
+    market          integer
+    low             integer
+    rev             bigint not null
+  constraint graded_price_series_card_id_fkey: FOREIGN KEY (card_id) REFERENCES card(id)
+  constraint graded_price_series_card_id_version_company_grade_source_cu_key: UNIQUE (card_id, version, company, grade, source, currency)
+  constraint graded_price_series_pkey: PRIMARY KEY (id)
+  index graded_price_series_card_id_version_company_grade_source_cu_key: CREATE UNIQUE INDEX graded_price_series_card_id_version_company_grade_source_cu_key ON public.graded_price_series USING btree (card_id, version, company, grade, source, currency)
+  index graded_price_series_pkey: CREATE UNIQUE INDEX graded_price_series_pkey ON public.graded_price_series USING btree (id)
+
 table identity
     id              text not null
     user_id         text not null
@@ -280,6 +307,24 @@ table portfolio_copy_past
   constraint portfolio_copy_past_user_id_copy_id_fkey: FOREIGN KEY (user_id, copy_id) REFERENCES portfolio_copy(user_id, id) ON DELETE CASCADE
   index portfolio_copy_past_pkey: CREATE UNIQUE INDEX portfolio_copy_past_pkey ON public.portfolio_copy_past USING btree (user_id, copy_id, until_at)
 
+table portfolio_graded_value
+    user_id         text not null
+    source          text not null
+    currency        text not null
+    day             integer not null
+    value           bigint not null
+    copies          integer not null
+    unpriced        integer not null
+    older_price     integer not null
+    from_prices     bigint
+    from_cards      bigint
+    graded          text not null
+    rev             bigint not null
+  constraint portfolio_graded_value_pkey: PRIMARY KEY (user_id, source, currency, day)
+  constraint portfolio_graded_value_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
+  index portfolio_graded_value_pkey: CREATE UNIQUE INDEX portfolio_graded_value_pkey ON public.portfolio_graded_value USING btree (user_id, source, currency, day)
+  index portfolio_graded_value_rev: CREATE INDEX portfolio_graded_value_rev ON public.portfolio_graded_value USING btree (user_id, rev, day, source, currency)
+
 table portfolio_value
     user_id         text not null
     source          text not null
@@ -302,6 +347,7 @@ table portfolio_value_work
     rev             bigint not null
     from_day        integer
     marks           bigint not null
+    graded_rev      bigint not null default 0
   constraint portfolio_value_work_pkey: PRIMARY KEY (user_id)
   constraint portfolio_value_work_user_id_fkey: FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE
   index portfolio_value_work_pkey: CREATE UNIQUE INDEX portfolio_value_work_pkey ON public.portfolio_value_work USING btree (user_id)
@@ -510,3 +556,4 @@ migrations, with Flyway's checksum of each
   V13__grading.sql 1892879954 done
   V14__scans.sql -477175831 done
   V15__card_corrections.sql -839399892 done
+  V16__graded_prices.sql -1530708855 done

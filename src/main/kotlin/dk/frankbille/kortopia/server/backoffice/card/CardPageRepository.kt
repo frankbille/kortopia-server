@@ -3,6 +3,7 @@ package dk.frankbille.kortopia.server.backoffice.card
 import dk.frankbille.kortopia.server.backoffice.HAS_NO_PICTURE
 import dk.frankbille.kortopia.server.backoffice.HAS_PRICE_NOW
 import dk.frankbille.kortopia.server.card.Card
+import dk.frankbille.kortopia.server.price.graded.GradedPriceSeries
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.Repository
@@ -29,6 +30,9 @@ interface CardPageRepository : Repository<Card, String> {
         setId: String,
         pageable: Pageable,
     ): List<String>
+
+    @Query("SELECT series FROM GradedPriceSeries series WHERE series.cardId = :cardId")
+    fun findGradedPrices(cardId: String): List<GradedPriceSeries>
 
     /** The plain numbers from 1 to [highest] that a card of the set has, each once. */
     @Query(

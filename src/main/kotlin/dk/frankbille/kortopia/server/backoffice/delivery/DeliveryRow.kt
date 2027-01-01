@@ -44,6 +44,7 @@ data class DeliveryRow(
             "cards" -> "Cards"
             "prices" -> "Prices"
             "fingerprints" -> "Fingerprints"
+            "graded_prices" -> "Prices for graded cards"
             else -> "Pictures"
         }
 

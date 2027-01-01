@@ -21,12 +21,15 @@ import java.time.Clock
 @RequestMapping(PageAddresses.MISSING)
 class MissingPageController(
     private val missingPageService: MissingPageService,
+    private val gradedMissingPageService: GradedMissingPageService,
     private val clock: Clock,
 ) {
 
     @GetMapping
-    fun showMissing(): ModelAndView =
-        ModelAndView("backoffice/missing", "page", MissingPage(missingPageService.findRows()))
+    fun showMissing(): ModelAndView {
+        val page = MissingPage(missingPageService.findRows(), gradedMissingPageService.findCards().size.toLong())
+        return ModelAndView("backoffice/missing", "page", page)
+    }
 
     @GetMapping("/{kind}")
     fun showList(

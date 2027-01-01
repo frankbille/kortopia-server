@@ -3,6 +3,7 @@ package dk.frankbille.kortopia.contract.together
 import dk.frankbille.kortopia.contract.http.Answer
 import dk.frankbille.kortopia.contract.http.Client
 import dk.frankbille.kortopia.contract.world.Fingerprints
+import dk.frankbille.kortopia.contract.world.Slabs
 import tools.jackson.databind.JsonNode
 import java.util.TreeMap
 
@@ -22,13 +23,17 @@ class Phone(
     private val copies = TreeMap<String, String>()
     private val values = TreeMap<String, String>()
     private val fingerprints = TreeMap<String, String>()
+    private val gradedPrices = TreeMap<String, String>()
+    private val gradedValues = TreeMap<String, String>()
     private val cursors = mutableMapOf<String, String>()
 
     fun syncAll() {
         syncCards()
         syncPrices()
         syncPortfolio()
+        syncGradedPrices()
         syncValues()
+        syncGradedValues()
         syncFingerprints()
     }
 
@@ -69,10 +74,36 @@ class Phone(
         } while (page.get("more").asBoolean())
     }
 
+    /** After the portfolio, as the contract says. */
+    fun syncGradedPrices() {
+        everyPage(Slabs.PRICES) { page ->
+            for (price in page.get("prices").values()) {
+                val name = listOf("card", "version", "company", "grade", "source", "currency")
+                    .joinToString(" ") { price.get(it).asString() }
+                if (price.get("market") == null && price.get("low") == null) {
+                    gradedPrices.remove(name)
+                } else {
+                    gradedPrices[name] = price.toString()
+                }
+            }
+        }
+    }
+
     fun syncValues() {
-        everyPage("/portfolio/values") { page ->
+        everyDay("/portfolio/values", values)
+    }
+
+    fun syncGradedValues() {
+        everyDay(Slabs.VALUES, gradedValues)
+    }
+
+    private fun everyDay(
+        path: String,
+        days: MutableMap<String, String>,
+    ) {
+        everyPage(path) { page ->
             for (day in page.get("days").values()) {
-                values[listOf("source", "currency", "day").joinToString { day.get(it).asString() }] = day.toString()
+                days[listOf("source", "currency", "day").joinToString { day.get(it).asString() }] = day.toString()
             }
         }
     }
@@ -90,7 +121,10 @@ class Phone(
         }
     }
 
-    /** Everything the phone has, by what it is. */
+    /**
+     * Everything the phone has, by what it is. Prices for graded cards are only those of cards in the portfolio: the
+     * server says nothing when a card leaves it, and a phone may keep what it has.
+     */
     fun contents(): Map<String, Map<String, String>> =
         mapOf(
             "sets" to sets.toMap(),
@@ -99,7 +133,12 @@ class Phone(
             "copies" to copies.toMap(),
             "values" to values.toMap(),
             "fingerprints" to fingerprints.toMap(),
+            "gradedPrices" to gradedPrices.filterKeys { it.substringBefore(' ') in heldCards() },
+            "gradedValues" to gradedValues.toMap(),
         )
+
+    private fun heldCards(): Set<String> =
+        copies.values.map { Answer.mapper.readTree(it).get("card").get("id").asString() }.toSet()
 
     private fun everyPage(
         path: String,

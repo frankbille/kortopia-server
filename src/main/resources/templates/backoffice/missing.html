@@ -29,6 +29,7 @@
       </table>
     </div>
   </th:block>
+  <p>Graded cards without a price of their own: <a th:if="${page.gradedWithoutPrice > 0}" th:href="${to.MISSING_GRADED}" th:text="${format.number(page.gradedWithoutPrice)}">3</a><th:block th:unless="${page.gradedWithoutPrice > 0}">0</th:block></p>
 </main>
 <table th:remove="all"><tr>
 <td th:fragment="gap(gap, kind, nowhere)" class="number">

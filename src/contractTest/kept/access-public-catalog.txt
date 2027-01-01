@@ -35,12 +35,15 @@ GET /api/v1/changes/fingerprints                   | 400 invalid            | 40
 GET /api/v1/images/{language}/{card}/{size}        | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found          | 404 not_found
 POST /api/v1/portfolio/sync                        | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
 GET /api/v1/portfolio/values                       | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
+GET /api/v1/portfolio/graded-prices                | 401 not_signed_in      | 401 not_signed_in      | 200                    | 200                    | 403 not_allowed
 POST /api/v1/portfolio/import                      | 401 not_signed_in      | 401 not_signed_in      | 400 invalid            | 400 invalid            | 403 not_allowed
 POST /api/v1/ingest/sets                           | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
 GET /api/v1/ingest/sets                            | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
 POST /api/v1/ingest/cards                          | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
 GET /api/v1/ingest/cards                           | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
 POST /api/v1/ingest/prices                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
+POST /api/v1/ingest/graded-prices                  | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
+GET /api/v1/ingest/graded-cards                    | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
 POST /api/v1/ingest/images                         | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid
 GET /api/v1/ingest/images                          | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 200
 POST /api/v1/ingest/fingerprints                   | 401 not_signed_in      | 401 not_signed_in      | 403 not_allowed        | 403 not_allowed        | 400 invalid

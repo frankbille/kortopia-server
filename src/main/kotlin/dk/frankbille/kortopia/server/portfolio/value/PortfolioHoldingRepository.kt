@@ -14,7 +14,8 @@ interface PortfolioHoldingRepository : Repository<PortfolioCopy, PortfolioCopyId
         """
         SELECT new dk.frankbille.kortopia.server.portfolio.value.HeldCopy(
             portfolioCopy.id, portfolioCopy.cardId, portfolioCopy.version, portfolioCopy.condition,
-            portfolioCopy.grading.company, portfolioCopy.addedAt, portfolioCopy.removedAt
+            portfolioCopy.grading.company, portfolioCopy.grading.grade, portfolioCopy.addedAt,
+            portfolioCopy.removedAt
         )
         FROM PortfolioCopy portfolioCopy
         WHERE portfolioCopy.userId = :userId

@@ -1,0 +1,11 @@
+GET /api/v1/portfolio/values?graded=true&cursor=<epoch>.<Astri's graded values>.2.
+
+200
+cache-control: no-store
+content-type: application/json
+
+{
+  "cursor": "<epoch>.<Astri's graded values>.2.",
+  "more": false,
+  "days": []
+}

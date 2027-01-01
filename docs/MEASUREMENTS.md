@@ -312,6 +312,37 @@ The request doesn't wait for the answer. What it costs is that the server does t
 | All days of the first 90 (63 days) | 3 ms | 6 KB, compressed |
 | All days of a year | not measured | 24 KB, compressed |
 
+## Prices for graded cards
+
+1 January 2027, the same way. 300 of the 1,000 copies are graded. There are prices for 500 graded cards, 12 grades each, with one every third day for a year (732,000 rows, 52 MB).
+
+| What | Time | Sent, compressed |
+|---|---|---|
+| Deliver 6,000 such prices | 255 ms | 37 KB |
+| The same again | 74 ms | 37 KB |
+| The list of which graded cards need a price, 300 lines | 14 ms | 1 KB |
+| A phone's first sync: 3,600 prices for graded copies | 37 ms | 25 KB |
+| Daily sync: the same, when nothing changed | 4 ms | 66 bytes |
+| The same, after one copy changed | 5 ms | 265 bytes |
+| A phone's first sync: all days, with `graded=true` | 7 ms | 9 KB |
+| All 365 days worked out again with these prices, after the answer to a delivery | 688 ms |  |
+| Backoffice: graded cards without a price | 4 ms | 819 bytes |
+
+**What the rest takes**, compared with the version before, measured just before it on the same machine:
+
+| What | Before | After |
+|---|---|---|
+| The next day's prices | 2.0 s | 2.1 s |
+| The new day's value, after the answer to that delivery | 76 ms | 85 ms |
+| A phone's first sync: all days, without `graded=true` | 7 ms | 6 ms |
+| A card added a year ago, late from a phone: until the 366 days are right | 571 ms | 656 ms |
+| Grade 300 copies (median of 3) | 50 ms | 61 ms |
+| Memory of the server, after all of it | 464 MB | 461 MB |
+
+- Working out the days takes about a tenth longer, as it is done in two ways. It is after the answer, so no phone waits for it.
+- The machine was slower that day than on the others, so compare the two columns with each other and not with the tables above.
+- Not measured: several sources of graded prices.
+
 ## What was tried
 
 **Starting faster was tried and turned down.** With Java's AOT cache the server, then without JPA, started in 1.1 instead of 1.9 seconds, but used 270 instead of 237 MB of memory, and the image grew from 132 to 156 MB.

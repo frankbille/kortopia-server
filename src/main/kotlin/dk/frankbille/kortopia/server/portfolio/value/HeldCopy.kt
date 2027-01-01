@@ -9,6 +9,7 @@ class HeldCopy(
     val version: String,
     val condition: CardCondition?,
     val gradingCompany: String?,
+    val gradingGrade: String?,
     val addedAt: Long,
     val removedAt: Long?,
 )

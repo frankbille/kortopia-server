@@ -22,27 +22,21 @@ class PortfolioValueBatchRepository(
         .chunked(DAYS_AT_A_TIME)
         .forEach { savePart(userId, it, revision) }
 
+    /** As [saveDays], for the days with graded prices. */
+    fun saveGradedDays(
+        userId: String,
+        days: List<GradedDayRow>,
+        revision: Long,
+    ) = days
+        .chunked(DAYS_AT_A_TIME)
+        .forEach { saveGradedPart(userId, it, revision) }
+
     private fun savePart(
         userId: String,
         days: List<ValueDay>,
         revision: Long,
     ) {
-        val rows =
-            days.map { day ->
-                MapSqlParameterSource()
-                    .addValue("userId", userId)
-                    .addValue("source", day.source)
-                    .addValue("currency", day.currency)
-                    .addValue("day", day.day)
-                    .addValue("value", day.value)
-                    .addValue("copies", day.copies)
-                    .addValue("unpriced", day.unpriced)
-                    .addValue("olderPrice", day.olderPrice)
-                    // With the type, so that the driver needn't ask the database what kind of nothing it is.
-                    .addValue("fromPrices", day.fromPrices, Types.BIGINT)
-                    .addValue("fromCards", day.fromCards, Types.BIGINT)
-                    .addValue("revision", revision)
-            }
+        val rows = days.map { describe(userId, it, revision) }
         jdbcTemplate.batchUpdate(
             """
             INSERT INTO portfolio_value
@@ -58,4 +52,45 @@ class PortfolioValueBatchRepository(
             rows.toTypedArray(),
         )
     }
+
+    private fun saveGradedPart(
+        userId: String,
+        days: List<GradedDayRow>,
+        revision: Long,
+    ) {
+        val rows = days.map { describe(userId, it.day, revision).addValue("graded", it.graded) }
+        jdbcTemplate.batchUpdate(
+            """
+            INSERT INTO portfolio_graded_value
+                (user_id, source, currency, day, value, copies, unpriced, older_price, from_prices, from_cards, graded,
+                    rev)
+            VALUES
+                (:userId, :source, :currency, :day, :value, :copies, :unpriced, :olderPrice, :fromPrices, :fromCards,
+                    :graded, :revision)
+            ON CONFLICT (user_id, source, currency, day) DO UPDATE SET
+                value = excluded.value, copies = excluded.copies, unpriced = excluded.unpriced,
+                older_price = excluded.older_price, from_prices = excluded.from_prices,
+                from_cards = excluded.from_cards, graded = excluded.graded, rev = excluded.rev
+            """,
+            rows.toTypedArray(),
+        )
+    }
+
+    private fun describe(
+        userId: String,
+        day: ValueDay,
+        revision: Long,
+    ) = MapSqlParameterSource()
+        .addValue("userId", userId)
+        .addValue("source", day.source)
+        .addValue("currency", day.currency)
+        .addValue("day", day.day)
+        .addValue("value", day.value)
+        .addValue("copies", day.copies)
+        .addValue("unpriced", day.unpriced)
+        .addValue("olderPrice", day.olderPrice)
+        // With the type, so that the driver needn't ask the database what kind of nothing it is.
+        .addValue("fromPrices", day.fromPrices, Types.BIGINT)
+        .addValue("fromCards", day.fromCards, Types.BIGINT)
+        .addValue("revision", revision)
 }
