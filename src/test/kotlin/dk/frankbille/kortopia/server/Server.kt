@@ -79,6 +79,8 @@ class Server(
                 "price_day_work",
                 "price_point",
                 "price_series",
+                "graded_price_point",
+                "graded_price_series",
                 "price_source",
                 "card_image",
                 "card_fingerprint",
